@@ -1,7 +1,7 @@
 # plan.md — 南京工业职业技术大学产业数据库与人才需求预测系统（技术方案）
 
-> **状态：** 草案 v0.19（待评审）
-> **上游依据：** `spec.md` v1.8（唯一需求事实来源）、`constitution.md`、`AGENTS.md`
+> **状态：** 草案 v0.28（待评审）
+> **上游依据：** `spec.md` v2.3（唯一需求事实来源）、`constitution.md`、`AGENTS.md`
 > **优先级链：** `constitution.md` > `AGENTS.md` > `spec.md` > **本文件** > `tasks.md` > 既有代码
 > **本文件不做的事：** 不新增、不修改业务需求。凡本文件与 `spec.md` 冲突，一律以 `spec.md` 为准，并将冲突登记在 12.3。本文件只回答四个问题：**用什么技术、怎么分层、数据怎么落、约束怎么达成**。
 
@@ -12,14 +12,14 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目代号 | TalentInsight |
-| 文档版本 | v0.19 |
-| 上游版本 | `spec.md` v1.8 |
-| 日期 | 2026-11-26 |
+| 文档版本 | v0.28 |
+| 上游版本 | `spec.md` v2.3 |
+| 日期 | 2026-11-27 |
 | 技术栈来源 | 《AI实战项目需求》2.1.2.2 技术架构、2.1.2.6 技术选型与配置建议（表3）、1.3 系统组件（表1）、技术架构图；**本文档只做最小必要修改，逐项登记于第 2 章** |
-| 覆盖范围 | spec 中 P0、P1 需求全部；P2 需求只保留接入点，不展开实现 |
+| 覆盖范围 | spec **v2.3** 中 P0（18 条）、P1（18 条）需求全部；P2（3 条）只保留接入点，不展开实现。**v2.0 裁撤的预测场景（SCN-05）仍不覆盖；SCN-07 于 v2.3 恢复，但只恢复分析能力**——本文件给出的形态是 1 接口 + 1 只读视图 + 1 页面、零建表，不含建议包、审批流与年度归档 |
 | 下游文档 | `tasks.md` |
 
-**与 spec 的覆盖关系：** spec 的 9 个 SCN、46 条 REQ 在本文件中都有归属模块（见 3.2）。其中 SCN-04、SCN-06 在 spec v1.6 中已由「条款待确认」升为「已确认（目标级）」，本文件因此可给出实现方案；仍未定的细则（抽取字段全集、标签基线词表、热度三项权重）按 OI-01、OI-11、OI-13 挂起，本文件不替它定值——依据不足时不设计，这是 `constitution.md` 的硬约束。
+**与 spec 的覆盖关系：** spec **v2.3** 的 8 个有效 SCN（SCN-05 已裁撤，编号留空）、39 条 REQ、54 条 AC 在本文件中都有归属模块（见 3.2）。其中 SCN-04、SCN-06 在 spec v1.6 中已由「条款待确认」升为「已确认（目标级）」，本文件因此可给出实现方案；仍未定的细则（抽取字段全集、标签基线词表、热度三项权重）按 OI-01、OI-11、OI-13 挂起，本文件不替它定值——依据不足时不设计，这是 `constitution.md` 的硬约束。**SCN-07 于 spec v2.3 恢复，但只恢复缺口分析（REQ-27），不含审批流与年度归档**，故本文件只补一个分析接口与一个视图，不加任何表。
 
 **本文件与 plan-prompt v3.1 六项要求的对照，见文末「附录 A」。** 附录 A 逐条给出「要求 → 本文位置」，用于评审时按 checklist 走查；本章先补齐该 prompt 要求、而早期版本缺失的三块内容（1.1~1.4）。
 
@@ -27,9 +27,9 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 系统定位 | 面向长三角（苏浙沪皖）软件和信息技术服务业的**产业数据库 + 人才需求预测**，服务于专业建设与课程调整决策 |
+| 系统定位 | 面向长三角（苏浙沪皖）软件和信息技术服务业的**产业数据库 + 人才需求分析**，服务于专业建设与课程调整决策（v2.0 起不含预测建模，项目名称沿用课题原名） |
 | 使用方 | 六角色（spec 4.4）：系统管理员、安全管理员、审计员、专业负责人、教师、数据分析员；采购人是需求方而非系统角色，只提供数据与验收 |
-| 文档链路 | `spec.md`（需求唯一事实源）→ **本文（技术方案）** → `tasks.md`（360 条任务）→ 代码 → 验证；`db-design.md` 是本文 4.2 的下钻，不是并列文档 |
+| 文档链路 | `spec.md`（需求唯一事实源）→ **本文（技术方案）** → `tasks.md`（任务清单）→ 代码 → 验证；`db-design.md` 是本文 4.2 的下钻，不是并列文档 |
 | 技术栈一句话 | Vue 3 + TS + Vite + Pinia + Element Plus；Spring Boot 3.x（Java 17）+ Spring Cloud Alibaba + Gateway；MySQL 8.0 为唯一权威源，Redis 缓存，ES 仅检索，RocketMQ + XXL-Job 异步；Docker + Nginx 部署 |
 | 本文**不**覆盖 | UI 视觉细节、完整 OpenAPI 文件、DDL 全文（→ `db-design.md`）、原子任务拆分（→ `tasks.md`）、测试用例全文（→ `tasks.md` 与代码） |
 
@@ -37,9 +37,9 @@
 
 | 类别 | 结论 | 处置 |
 | --- | --- | --- |
-| 已明确 | 9 个 SCN、46 条 REQ、64 条 AC、12 条 BI、MET-01~10、4.4 权限矩阵、NFR-01~10 | 全部有归属章节（3.2 服务映射、附录 A 对照）；无一条需求「无处安放」 |
+| 已明确 | **8 个有效 SCN**（05 空号）、**39 条 REQ**、**54 条 AC**、12 条 BI、MET-01~04 + 06~10（**9 项**）、4.4 权限矩阵、NFR-01~10 | 全部有归属章节（3.2 服务映射、附录 A 对照）；无一条需求「无处安放」。**v2.0 删 SCN-05/07 后 REQ 由 46 降 37、AC 由 64 降 50、MET 由 10 降 9；v2.2 恢复 REQ-41/AC-48 后为 38 / 51；v2.3 恢复 REQ-27/AC-33~35 后为 39 / 54（表仍 24 张）** |
 | 缺失但影响架构 | 需求原文只到「指标2」，指标3 及之后正文缺失；**新兴技能预警、岗位明细紧缺指数本期不做**（D-22/D-23） | 前者按已确认决策排除，**不留空接口**（留接口等于承诺）；后者全案不出现 |
-| 关键假设 | A-01 目标企业清单由采购人提供；A-02 大模型 API 可达；A-03 本地 Redis 无 RediSearch（已实测）；A-04 仅 1 台服务器 | 不成立的后果：MET-05 恒不可计算 / 抽取全量降级（5.3）/ 向量退化为应用层余弦（DV-03）/ NFR-09 不达标（9.5） |
+| 关键假设 | A-02 大模型 API 可达；A-03 本地 Redis 无 RediSearch（已实测）；A-04 仅 1 台服务器 | 不成立的后果：抽取全量降级（5.3）/ 向量退化为应用层余弦（DV-03）/ NFR-09 不达标（9.5）。**注：原列首的「MET-05 恒不可计算」已随该指标在 spec v2.0 删除而移除**——删掉一个指标反而消除了本条假设的一处失败面 |
 | 阻塞项 | **无** | 不存在「直接影响核心领域、事务边界、权限模型」的缺口，可继续设计 |
 | 关键开放问题 | OI-01/07/11/12/13/19 | 12.2 逐条给「占位方式 + 裁决后改动点」，均不阻塞开工 |
 | 核心不变量 | 12 条 BI | 3.5 逐条给出守护位置与违反表现 |
@@ -184,8 +184,8 @@ TalentInsight/                     # 项目根 = 仓库根（tasks.md 全部相�
 ├── ti-gateway/                    # 网关（WebFlux）；路由表在 resources/gateway-routes.yml
 ├── ti-collection/                 # 采集：发布帖、导入任务、字段映射；并持有唯一的迁移脚本目录
 ├── ti-governance/                 # 治理：企业/标准岗位/职位归一、技能标签、质量台账
-├── ti-analysis/                   # 分析：指标计算、技能抽取、月度需求物化、预测
-├── ti-resource/                   # 教学侧：课程、知识技能点、项目案例、覆盖率、调整建议
+├── ti-analysis/                   # 分析：指标计算、技能抽取、月度需求物化
+├── ti-resource/                   # 教学侧：课程、知识技能点、项目案例、覆盖率、课程更新建议
 ├── ti-report/                     # 报告：年度报告生成与三格式导出
 ├── ti-system/                     # 系统：认证、账号角色、权限审批、审计、参数
 ├── ti-arch-test/                  # ArchUnit 分层门禁 + 数据库权限断言；`packaging=jar` 但不进部署产物
@@ -212,7 +212,7 @@ ti-<service>/
     ├── main/resources/
     │   ├── bootstrap.yml          # Nacos 注册与配置（8.4）
     │   ├── application.yml        # 本服务配置；profile：es / mq / fake-llm（DV-07）
-    │   └── db/migration/          # 仅 ti-collection 存在：V1__init_schema.sql、V2__grants_and_views.sql、R__seed*.sql
+    │   └── db/migration/          # 仅 ti-collection 存在：V1__init_schema.sql、V2__grants_and_views.sql、V3~V4__{teaching,report}_schema.sql、R__seed*.sql（分段建表见 4.5 与 db-design §12.8）
     └── test/java/com/njuit/ti/<service>/   # 与主源集镜像；InMemory*Repository 替身放 repository/ 下
 ```
 
@@ -243,7 +243,7 @@ ti-<service>/
 | --- | --- | --- |
 | 用户展现层 | Vue 3 SPA（Vite 构建），Nginx 托管静态资源 | 浏览器直接访问，免客户端（NFR-01） |
 | 业务应用层 | 6 个 Spring Boot 微服务 | 见 3.2 |
-| AI 能力层 | 大模型服务 API 网关（Spring AI 封装）＋ XXL-Job 调度 | 抽取、预测、报告生成三类能力 |
+| AI 能力层 | 大模型服务 API 网关（Spring AI 封装）＋ XXL-Job 调度 | 抽取、报告生成两类能力 |
 | 数据资源层 | MySQL（权威数据源）＋ Redis（缓存）＋ ES（检索）＋ 文件存储（原始文件、导出件） | 见第 4 章 |
 | 基础设施层 | Docker ＋ Nginx ＋ 校内服务器 | 见第 9 章 |
 
@@ -258,16 +258,17 @@ ti-<service>/
 | **gateway** | 路由转发、限流、JWT 校验、负载均衡 | — | NFR-03、NFR-04 |
 | **collection**（数据采集） | 文件导入、接口接入、字段映射、来源校验 | SCN-01 | REQ-01~04 |
 | **governance**（数据治理） | 质量检测、去重、企业归一、岗位归一、标签映射、校正留痕 | SCN-01（归一）、SCN-02、SCN-04（映射） | REQ-05~09、REQ-15~16 |
-| **analysis**（AI 分析，核心） | 指标计算、趋势、排行、技能热度、预测、紧缺统计 | SCN-03、SCN-04（抽取）、SCN-05 | REQ-10~14、REQ-17~22、REQ-37~46 |
-| **resource**（资源管理） | 课程体系、知识技能点、项目资源、调整建议 | SCN-06、SCN-07 | REQ-23~29 |
+| **analysis**（AI 分析，核心） | 指标计算、趋势、排行、技能热度、紧缺统计、**课程缺口归纳** | SCN-03、SCN-04（抽取）、**SCN-07** | REQ-10~14、REQ-17、**REQ-27**、REQ-37~40、REQ-42~46 |
+| **resource**（资源管理） | 课程体系、知识技能点、项目资源、课程更新建议 | SCN-06 | REQ-23~26 |
 | **report**（报告系统） | 报告生成、多格式导出、归档 | SCN-08 | REQ-30~32 |
-| **system**（系统管理） | 账号、角色、权限、审计、参数、字典 | SCN-09 | REQ-33~36 |
+| **system**（系统管理） | 账号、角色、审计、参数 | SCN-09 | REQ-33~36 |
 
 **边界判定规则（用于后续新增需求的归属）：**
 
 1. 一个需求若同时涉及两个服务，**归到「数据产生方」**，消费方只读。
 2. **统计口径只在 analysis 内实现一次**（BI-11）。其他服务需要指标值时，调 analysis 的接口，不得自行聚合。
 3. 治理动作（归一、映射、校正）只发生在 governance，其他服务不直接改这些字段。
+4. **课程缺口分析（SCN-07 / REQ-27）归 analysis，不归 resource。** 它同时用到两侧数据——需求侧是 MET-02 紧缺与 MET-07 热度（analysis 自算），供给侧是课程覆盖（resource 的表）——但「缺口」的判定基准是**指标口径**，按规则 2 必须在 analysis 实现一次；若放 resource，等于让它复制一份 MetricCalculator，同一条紧缺数会出现两个值。resource 侧只提供只读视图 `v_course_skill_coverage`（`db-design` §6.4），不改任何表。
 
 **实体归属（按「数据产生方」划定，逐条对应 spec 附录 B）：**
 
@@ -277,11 +278,11 @@ ti-<service>/
 | 标准岗位（B.2） | governance | 系统基线 + 人工校正产出（D-15） |
 | 企业职位（B.3） | governance | 归一对象本身，未归一者不得生成月度需求（BI-04） |
 | 发布帖（B.4） | collection | 采集的最小单元与去重对象（BI-02） |
-| 月度需求（B.5） | analysis | 派生聚合实体，被趋势、预测、紧缺共同引用（4.4） |
+| 月度需求（B.5） | analysis | 派生聚合实体，被趋势、紧缺共同引用（4.4） |
 | 技能标签词表（B.6） | governance | 两层标签结构与外部标签映射（D-18、REQ-15~16） |
 | 发布帖-技能关联 | analysis | 抽取产出，与 `job_post.skill_extract_state` 分属两处，靠回写接口对齐（6.2） |
 | 课程 / 知识技能点 / 项目案例（B.7） | resource | 教学侧资源，案例与技能点多对多（D-30） |
-| 调整建议 / 报告 | resource / report | 各自场景的产出 |
+| 年度报告 | report | SCN-08 的产出（v2.0 起调整建议已裁撤） |
 
 **两处容易划错的，单独说明：**
 
@@ -295,7 +296,7 @@ ti-<service>/
 | --- | --- | --- |
 | R1 | **禁止跨服务写库**。跨服务**读**只允许通过显式授权的只读视图（4.1）。数据交换（写）只走 HTTP 接口或 RocketMQ 消息 | 表结构一改就全线崩，微服务退化为分布式单体 |
 | R2 | 只允许 gateway → 服务、服务 → 服务 两级调用，禁止服务反向调 gateway | 鉴权绕行、循环依赖 |
-| R3 | 同步调用只用于「读」与「必须立即返回」的写；导入、抽取、报告、预测一律异步 | 长任务拖死线程池 |
+| R3 | 同步调用只用于「读」与「必须立即返回」的写；导入、抽取、报告一律异步 | 长任务拖死线程池 |
 | R4 | 服务间调用带 traceId 透传，日志按 traceId 可串 | 排障只能靠猜 |
 
 **R1 为什么要把读写分开。** 一期的现实是：`analysis` 要从 `job_post` 聚合出月度需求，`report` 要读多方数据出报告。若连读都禁止，只剩两条不好的路——把二十万条帖子用 HTTP 拉到内存里算（NFR-07 的 3 秒看板撑不住），或者为了"守规矩"写一层纯转发的接口（零收益，还多一次序列化）。
@@ -317,10 +318,10 @@ ti-<service>/
 | 企业职位 `job_title` | 实体 | 归一状态的载体；`std_position_id` 为空即未归一（BI-04） | governance |
 | 发布帖 `job_post` | 实体 / 聚合根 | 采集最小单元，含 `snapshot_version`；BI-02 的作用对象 | collection |
 | 月度需求 `mth_demand` | 实体 | 派生聚合实体，键为（企业 × 标准岗位 × 自然月）（BI-03） | analysis |
-| 技能标签 `skill_tag` | 实体 | 两层结构，`mapped_to_id` 自引用且**单向**（BI-10） | governance |
+| 技能标签 `skill_tag` | 实体 | 一词一条、**分类维度单值**（`category`：技能/工具/工程能力，BI-05 v2.1）；`tag_type` 承载「课程锚点 / 外部词」两层（D-18）；`mapped_to_id` 自引用且**单向**（BI-10） | governance |
 | 课程 `course` | 聚合根 | 聚合内含知识技能点（`knowledge_point`） | resource |
-| 项目案例 `project_case` | 聚合根 | 与知识技能点**多对多**（D-30），案例可被多条调整建议引用 | resource |
-| 调整建议 `adj_suggestion` | 实体 | 挂在年度包 `adj_package` 聚合下，与配套案例同事务 | resource |
+| 项目案例 `project_case` | 聚合根 | 与知识技能点**多对多**（D-30），可被多门课程复用 | resource |
+| 课程更新建议 `course_update_suggestion` | 实体 | 教师提交 + 专业负责人审批；`approver_id <> proposer_id` 由 CHECK 保证 | resource |
 | 年度报告 `annual_report` | 聚合根 | 一年一份（D-17），含三格式文件 | report |
 
 **值对象**（无独立标识、不可变、按值比较）
@@ -357,7 +358,7 @@ stateDiagram-v2
     待归一 --> 已归一: 数据分析员确认（写 std_position_id + 操作人 + 时间）
     已归一 --> 待归一: 改判 / 撤销（保留原确认留痕）
     note right of 待归一
-        不参与排行、趋势、预测
+        不参与排行、趋势
         不生成月度需求
     end note
     note right of 已归一
@@ -433,7 +434,6 @@ prompt 要求的「显式事务边界」在此逐操作给出。原则：**事�
 | 归一确认 | 单条 `job_title` 一个事务 | 条件更新（`WHERE std_position_id IS NULL`），改判走显式撤销 | 已归一 → 返回 `40901` 状态冲突 |
 | 标签映射确认 | 单条 + 唯一键 | 条件更新（仅未映射可映射） | 同上 `40901` |
 | 月度需求物化 | **每个统计月份一个事务**（TR-07） | 幂等 UPSERT；同月先删后插在同一事务内 | 单月失败不影响其他月份 |
-| 预测批次 | 批次头 + 结果同一事务 | `batch_no` 唯一，重复触发复用同一批次 | 失败置 `status=失败` 并保留原因 |
 | 报告生成 | 状态行一个事务 + 文件落盘补偿 | `report_year` 唯一，同版本覆盖而非并列 | 失败保留半成品与原因，可重跑 |
 | 抽取状态回写 | 每 500 条一个事务（6.2 内部接口） | 幂等置值，非增量 | 重试无副作用 |
 | 权限变更 | **申请与生效分离**：审批通过才写生效表 | 双人复核（BI-07） | 申请态不生效，可撤回 |
@@ -506,15 +506,15 @@ prompt 要求的「显式事务边界」在此逐操作给出。原则：**事�
 | 企业 | `ent_enterprise` | |
 | 标准岗位 | `std_position` | |
 | 企业职位 | `job_title` | 含待归一区 |
-| 发布帖 | `job_post` | 最小采集单元，含快照版本 |
-| 月度需求 | `mth_demand` | 统计与预测的基本单元 |
+| 发布帖 | `job_post` | 最小采集单元；重复采集覆盖同一行并递增 `snapshot_version` |
+| 月度需求 | `mth_demand` | 统计的基本单元 |
 | 技能标签 | `skill_tag` | 自引用实现映射（BI-10 单向） |
 | 课程 / 知识技能点 / 项目案例 | `course` / `knowledge_point` / `project_case` | 案例与技能点为多对多（D-30），关联表 `case_kp` |
-| 导入任务 / 字段映射 | `imp_task` / `imp_field_map` | 支撑表，对应 SCN-01 |
+| 导入任务 | `imp_task` | 支撑表，对应 SCN-01（逐行结果在 `imp_row_result`；**字段映射不建表**，db-design v0.10 DB-CUT-02） |
 | 质量问题台账 | `dq_issue` | 支撑表，SCN-02 |
-| 调整建议 | `adj_suggestion` | 支撑表，SCN-07 |
+| 课程更新建议 | `course_update_suggestion` | 支撑表，SCN-06 |
 | 年度报告 | `annual_report` | 支撑表，SCN-08 |
-| 账号 / 角色 / 权限 | `sys_user` / `sys_role` / `sys_perm`（含两张关联表） | SCN-09 |
+| 账号 / 角色 | `sys_user` / `sys_role`（含 `sys_user_role` 关联表） | SCN-09；v2.0 取消 `sys_perm` 与 `sys_role_perm`，功能权限由角色枚举 + Spring Security 注解承载 |
 | 操作日志 | `sys_op_log` | SCN-09、NFR-10 |
 
 **关键表要点**
@@ -526,10 +526,10 @@ prompt 要求的「显式事务边界」在此逐操作给出。原则：**事�
 | `job_title` | `id` | —（不设业务唯一键，同一企业同名职位可多条） | `std_position_id` 为空即未归一（BI-04）；`raw_name` 原样存储不可改写 |
 | `job_post` | `id` | `(source_channel, source_url)` 或 `(source_channel, external_no)` | `snapshot_version` 递增；`original_publish_time` ≤ `collect_time`；`headcount` 允许 NULL 表示未标注 |
 | `mth_demand` | `id` | `(enterprise_id, std_position_id, stat_month)` | 唯一键即 BI-03；`headcount` 允许 NULL 表示不可计算；`valid_post_count ≥ 1` |
-| `skill_tag` | `id` | `name_norm` | `tag_type` 二值（课程锚点 / 外部）；`mapped_to_id` 指课程标签，为空即未映射（BI-10） |
+| `skill_tag` | `id` | `name_norm` | `tag_type` 二值（课程锚点 / 外部）；`category` 三值（技能 / 工具 / 工程能力，单值，BI-05 v2.1）；`mapped_to_id` 指课程标签，为空即未映射（BI-10） |
 | `knowledge_point` | `id` | `(course_id, code)` | `code` 形如 `KP-GE-01` |
 
-**发布帖与快照的实现方式：** 同一帖多次采集**不新增行**，而是更新同一行的内容字段并将 `snapshot_version + 1`。若需保留历史快照（审计追溯），另建 `job_post_history` 追加表，**统计只读主表**。这样 BI-02「一帖一快照、仅最新生效」在主表层面天然成立，不需要查询时再加版本过滤——少一个过滤条件就少一处出错可能。
+**发布帖与重复采集的实现方式（v2.0 简化）：** 同一帖多次采集**不新增行**，而是更新同一行的内容字段并将 `snapshot_version + 1`。**不再另建 `job_post_history` 快照表**——BI-02 在 v2.0 已改为「一帖一记录、重复采集覆盖」，主表天然只有一行，统计不需要额外的版本过滤。代价是丢失「这条帖子历史上改成什么样」的追溯能力：`sys_op_log` 记录了覆盖动作（`biz_type=job_post`、`biz_id`），但不再保留覆盖前的字段值。课程项目接受该取舍。
 
 ### 4.3 索引与分区决策
 
@@ -538,7 +538,7 @@ prompt 要求的「显式事务边界」在此逐操作给出。原则：**事�
 | `job_post` | `(stat_month)`、`(work_city, stat_month)`、`(skill_extract_state, extract_next_retry_at)`、`(job_title_id)`、`(original_publish_time)` | 趋势聚合、区域对比、待补抽队列、归一结果回溯、有效期判定 |
 | `mth_demand` | `(stat_month)`、`(std_position_id, stat_month)`、`(enterprise_id, stat_month)` | 看板全部时间序列查询 |
 | `job_title` | `(std_position_id)` 普通索引 | 待归一队列（`IS NULL` 走 range），以及岗位维度聚合 |
-| `skill_tag` | `(tag_type)`、`(mapped_to_id)` | 未映射统计（REQ-21 紧缺） |
+| `skill_tag` | `(tag_type, mapped_to_id)`、`(tag_type, category)` | 未映射统计（REQ-17 紧缺）；按分类维度筛选（AC-18） |
 
 **为什么 `job_post` 上没有 `(stat_month, std_position_id)` 与 `(enterprise_id, stat_month)`：** 附录 B.4 的发布帖**没有**「标准岗位」「企业」两列，归属关系挂在 `job_title` 上。若为凑这两条索引而在 `job_post` 冗余 `std_position_id` / `enterprise_id`，归一改判时就要双写两处，漏一次就出现「帖子指向 A 岗位、职位指向 B 岗位」的对立状态，直接违反 BI-04 与 BI-11。因此岗位/企业维度索引落在 `job_title`，月度序列索引落在 `job_post(stat_month)`，两者在 SQL 里 join 一次即可。这是有意取舍，不是遗漏（db-design DB-DV-02）。
 
@@ -567,7 +567,7 @@ DC-08 规定同比、环比、PP、热度分、质量分**不落库**。落地�
 | 归一结果 | 企业、标准岗位、职位、标签映射 | 是 | governance |
 | **中间聚合实体** | **月度需求（B.5）** | **是** | **analysis** |
 | 指标值 | 同比、环比、PP、热度分、质量分 | **否**（Redis 缓存 ≤10 分钟） | analysis |
-| 分析结果 | 预测、紧缺统计、关联分析 | 是（含模型版本与数据范围） | analysis |
+| 分析结果 | 紧缺统计、关联分析 | 是（含数据范围） | analysis |
 
 判据只有一句：**会被别的计算或别的实体引用的，必须落库；只给人看的，不落库。**
 
@@ -585,14 +585,15 @@ DC-08 规定同比、环比、PP、热度分、质量分**不落库**。落地�
 | --- | --- | --- |
 | 迁移工具 | **Flyway** | Spring Boot 原生集成；迁移脚本是纯 SQL，评审可直读、可 diff。Liquibase 的 XML/YAML 变更集对「结构评审」不友好。迁移与启动绑定——漏跑会启动失败，而不是静默少一列 |
 | 脚本位置 | `db/migration/V{版本}__{描述}.sql` | 与 spec 第 14 章版本号对齐：改结构的 CR 必须同时产出迁移脚本 |
-| 基线 | `V1__init_schema.sql` 一次建全附录 B 的 **9 个实体表**与支撑表（B.1~B.7，B.7 含课程、知识技能点、项目案例） | 全新库从 V1 起，不做历史兼容 |
-| 账号与视图 | `V2__grants_and_views.sql`：建 `ti_migrator` 与 7 个运行账号，授各表 DML、建跨服务只读视图（4.1）。**授权集中在此，不散落在部署脚本里** | R1 落到数据库层才能 `SHOW GRANTS` 验证；权限变更也走迁移，有据可查 |
+| 基线 | **分 4 段建表**（v2.0 由 5 段压缩）：`V1__init_schema.sql` 建 M0/M1 所需的 **17 张**（主题库核心 7 + 采集 2 + 治理 2 + 系统 6）；`V2__grants_and_views.sql` 建账号、授权与只读视图（**只授 `V1` 的表**）；`V3`（M3）6 张（课程资源 5 + 课程更新建议 1）、`V4`（M4）1 张（年度报告），每段自带本段 `GRANT`。表清单与准入条件见 `db-design.md` §12.8 | 切分锚点是**里程碑**（该表第一次被真实数据写入），不是 `tasks.md` 的 Phase 号——Phase 是技术分层切片，所有 SCN 在 Phase 3 就写完代码，按 Phase 切会两头不落地。M0 就锁死 M4 的结构，等于把最不确定的部分（三态、缺失语义）提前固化。全新库从 `V1` 起，不做历史兼容 |
+| 分段冻结 | **每段迁移一经发布即冻结**，后续结构调整只能追加更高版本，绝不编辑已发布的脚本 | 分段后这条比"全局只有一次机会"更强：原来是整库一次，现在是每段各一次，已发布的段永久不可回改（4.5 硬约束 2） |
+| 账号与视图 | `V2__grants_and_views.sql`：建 `ti_migrator` 与 7 个运行账号，授 **`V1` 的 17 张表**的 DML、建跨服务只读视图（4.1）；**`V3`~`V4` 的授权写在各段自己的迁移里**。权限变更一律走迁移，不散落在部署脚本 | R1 落到数据库层才能 `SHOW GRANTS` 验证；**给尚未建的表授权不报错但会写进 `mysql.tables_priv`**，`SHOW GRANTS` 显示已授而实际无对象，审计时误导——所以授权必须随段走 |
 | 禁止项 | 应用启动时 `ddl-auto=update` | Hibernate 自动改表在生产是事故源：只加不删、类型变更不可控、且不留迁移记录 |
 
 四条硬约束：
 
 1. `spring.jpa.hibernate.ddl-auto` 一律 `validate`——Hibernate 只校验、不改表。
-2. 迁移脚本**只前进不修改**：已发布的 `V*.sql` 不得编辑，改错只能追加新版本。
+2. 迁移脚本**只前进不修改**：已发布的 `V*.sql` 不得编辑，改错只能追加新版本。分段建表后这条对 `V1` 尤其关键——`V1` 冻结的不只是 24 张表的结构，还有 `db-design.md` §8.3 的逐列缺失语义结论；语义若变，只能在 `V3+` 里 `ALTER`。
 3. 种子数据（角色、字典、MET 参数默认值）用 `R__` 可重复脚本，幂等执行。
 4. **迁移执行者唯一：只有 `ti-collection` 执行迁移**，其余六个服务 `spring.flyway.enabled=false`。7 个服务同时启动会争 `flyway_schema_history` 的行锁，表现是启动随机超时、偶发 `FlywayException`，且难以复现。指定单点后其余服务只做 `validate`——**这不会削弱保护**：「漏跑迁移」仍会在启动时被 Hibernate 的列校验拦住，只是报错从 Flyway 变成 `SchemaManagementException`。启动顺序由 compose 的 `depends_on: condition: service_healthy` 保证，collection 排在最前。
 
@@ -678,14 +679,14 @@ spec 明确：AI 不可用时**数据照常入库、标记「未抽取」、恢�
 
 > 这条如果实现成「失败就留空」，所有技能类指标会系统性偏低，而且**没有任何地方看得出偏低**。所以它不是容错细节，是不变量的落地。
 
-**调用形态与提示词模板见 `ai-prompts.md`**（T-01~T-06）。与本节直接相关的四条口径：
+**调用形态与提示词模板见 `ai-prompts.md`**（**T-01 / T-02 / T-03 / T-04 / T-05 / T-06**；**T-04 于 v0.12 恢复为极简版「企业赛道判定」**，输入企业名 + 最近 5 条 JD，输出 `{track, reason}` 落 `ent_enterprise.track`，**不再计算覆盖率、不建清单表、不判「是否目标企业」**——目标企业占比由 `MET-04` 查询时按赛道分布派生；**T-06 于 v0.13 恢复为极简版「课程缺口归纳」**，输入「需求侧 Top N 标签 + 供给侧课程覆盖标签集」，输出缺口方向数组，**只做归纳、不虚构课程、结论不落库**）。与本节直接相关的四条口径：
 
 1. **抽取与标准化分两步。** T-01 只产「原文词」（保留 `SpringBoot2.x` 的原样），T-02 才做「外部标签 → 课程标签」的建议映射。合并会让模型既抽取又判断，错误无法归因，且 `map_suggested_id` / `mapped_to_id` 两列语义会混。
 2. **按字符数切批，不按固定条数。** `jd_text` 长度差异可达百倍，固定条数会让单批 token 数在 3k~40k 之间浮动。
 3. **解析失败（非法 JSON、id 对不上、字段类型不符）归「未抽取」并进同一退避队列**，不新增第四态。**已裁决（2026-11-26）：不与「服务不可用」区分**，理由是改 B.8 枚举的代价大于排障便利。落地要求：每次失败必须记日志，字段至少含 `traceId`、`batchId`、`postId`、失败类型（超时/HTTP 错误/JSON 非法/字段不符）、原始响应前 500 字符；验收被问「怎么证明是模型问题」时用日志 + `traceId` 回答，而不是靠库里多一个状态。
-4. **判定类任务输出三态，不落 0 兜底。** T-03 按**标准岗位**判定（输入取该岗位下代表 JD 的聚合结果），结果写 `std_position.is_ai_related`：1=是 / 0=否 / NULL=未判定。调用失败、置信度不足、人工未复核一律留 NULL，**不得写 0**；MET-03 分子只数 1，NULL 在返回中单列「未判定」，占比无法计算时按 BI-12 显式返回「不可计算」，不输出 0%（D-35、DC-07）。
+4. **判定类任务输出三态，不落 0 兜底。** T-03 按**标准岗位**判定（输入取该岗位下代表 JD 的聚合结果），结果写 `std_position.is_ai_related`：1=是 / 0=否 / NULL=未判定。调用失败、置信度不足、人工未复核一律留 NULL，**不得写 0**；MET-03 分子只数 1，NULL 在返回中单列「未判定」，占比无法计算时按 BI-12 显式返回「不可计算」，不输出 0%（D-35、DC-07）。**T-04 同此口径**：`ent_enterprise.track` 可空，判不出留 NULL，**不得用「其他」代位**（「其他」是判过但不属四类）。
 
-### 5.4 看板指标查询（SCN-03、MET-01~10）
+### 5.4 看板指标查询（SCN-03、MET-01~04、MET-06~10）
 
 ```
 请求（指标 + 筛选条件）
@@ -699,7 +700,7 @@ spec 明确：AI 不可用时**数据照常入库、标记「未抽取」、恢�
 **必须做的三件事：**
 
 1. **每个指标返回 `calculatorVersion`**，界面在关键指标上展示口径版本（或至少可查）。这解决「同一数字不同人算出不同值」的争议。
-2. **不可计算要显式**：分母为 0、清单缺失（MET-05 目标企业清单）、有效期未定义（BI-06）时，返回 `{ value: null, reason: "..." }`，界面显示「不可计算」+原因，**不得显示 0**（BI-12）。
+2. **不可计算要显式**：分母为 0、有效期未定义（BI-06）、样本量不足时，返回 `{ value: null, reason: "..." }`，界面显示「不可计算」+原因，**不得显示 0**（BI-12）。
 3. **计数单位写在接口字段里**（posts / positions / demands），因为 MET-06 与 MET-01 的数值必然不同，界面要能解释差异（spec 讨论过这一点）。
 
 ### 5.5 报告生成（SCN-08）
@@ -744,30 +745,27 @@ spec 明确：AI 不可用时**数据照常入库、标记「未抽取」、恢�
 | `/api/v1/governance/dq-issues` | GET | [SCN-02] 质量问题台账 | `status`、`issueType`、`page` | `{list, total}` | `403/40301` |
 | `/api/v1/governance/dq-issues/{id}/handle` | POST | [SCN-02] 处理并留痕 | `{action, remark}` | `{}` | `404/40401`、`409/40901` |
 | `/api/v1/governance/posts/{id}/trace` | GET | [SCN-02] 逐条溯源 | — | `{source, snapshots[], fixes[]}` | `404/40401` |
-| `/api/v1/analysis/metrics/{metricCode}` | GET | [SCN-03] 单项指标（MET-01~10） | `region`、`positionId`、`from`、`to` | `{value, delta, deltaType, reason, calculatorVersion}` | `400/40001`、`404/40401` 指标编码不存在 |
-| `/api/v1/analysis/metrics/batch` | GET | [SCN-03] 看板首屏批量取（一次请求取 10 项） | `metricCodes`（逗号分隔）、`region`、`from`、`to` | `{metricCode: MetricValue}` | `400/40001` |
+| `/api/v1/analysis/metrics/{metricCode}` | GET | [SCN-03] 单项指标（MET-01~04、MET-06~10，MET-05 已于 v2.0 删除） | `region`、`positionId`、`from`、`to` | `{value, delta, deltaType, reason, calculatorVersion}`；**MET-04 另含 `trackBreakdown`（各赛道企业数，含「未判定」）与 `targetRate`（目标企业占比）** | `400/40001`、`404/40401` 指标编码不存在 |
+| `/api/v1/analysis/metrics/batch` | GET | [SCN-03] 看板首屏批量取（一次请求取 9 项） | `metricCodes`（逗号分隔）、`region`、`from`、`to` | `{metricCode: MetricValue}` | `400/40001` |
 | `/api/v1/analysis/trends` | GET | [SCN-03] 趋势序列 | `metricCode`、`granularity`、`from`、`to` | `{points[{period, value}]}` | `400/40001` |
-| `/api/v1/analysis/metric-catalog` | GET | [SCN-03] 口径目录（审计与前端展示） | — | `[{metricCode, version, params, isConfirmed}]` | — |
+| `/api/v1/analysis/metric-catalog` | GET | [SCN-03] 口径目录（审计与前端展示）。**数据源为 `ti-common` 的 `MetricCatalog` 常量类，不读表**（db-design v0.10 裁撤 `metric_catalog`，DB-CUT-04）；`isConfirmed` 由 `sys_param` 推导 | — | `[{metricCode, version, params, isConfirmed}]` | — |
 | `/api/v1/analysis/extract/retry` | POST | [SCN-04] 批量补抽未抽取数据 | `{postIds[]}` | `{queued}` | `400/40001` |
 | `/api/v1/governance/tags/unmapped` | GET | [SCN-04] 未映射外部标签（紧缺口径输入） | `page` | `{list, total}` | `403/40301` |
 | `/api/v1/governance/tags/{id}/map` | POST | [SCN-04] 确认映射（人工优先于系统建议） | `{targetTagId}` | `{}` | `409/40901` 已映射 |
-| `/api/v1/analysis/skills/{tagId}/cooccurrence` | GET | [SCN-04] 单技能 Top N 同现（D-31） | `topN`、`dimension` | `{items[{tagId, count, support}]}` | `404/40401` |
+| `/api/v1/analysis/skills/{tagId}/cooccurrence` | GET | [SCN-04] 单技能 Top N 同现（D-31） | `topN`、`category`（按分类维度过滤） | `{items[{tagId, count, support}]}` | `404/40401` |
+| `/api/v1/analysis/curriculum-gap` | GET | [SCN-07] 课程缺口分析（REQ-27）：需求侧取 MET-07 热度 Top N + MET-02 紧缺标签，供给侧读 `v_course_skill_coverage`，由 **T-06** 归纳缺口方向。**结论不落库，按筛选条件缓存**（键含数据版本）。**依据不足与 AI 不可用都返回 200 + `status`，不走 5xx**——它们是业务状态而非请求失败（BI-09、BI-12） | `region`、`from`、`to`、`topN`（默认 50） | `{status: 正常\|依据不足\|分析不可用, reason, gaps[{title, tagIds[], postCount, enterpriseCount, partiallyCoveredCourses[]}], basis{hotTagCount, shortageTagCount, coveredTagCount}}` | `400/40001` 参数非法 |
 | `/api/v1/collection/posts/skill-extract-status` | PUT | [SCN-04] **内部**：批量回写抽取状态 | `{items[{postId, state, retryCount, nextRetryAt}]}` ≤500 条 | `{updated}` | `403/40301`（非服务间令牌） |
-| `/api/v1/analysis/forecast-jobs` | POST | [SCN-05] 发起预测（异步） | `{scope, horizon}` | `{batchId, status}` | `400/40001` |
-| `/api/v1/analysis/forecast-jobs/{id}` | GET | [SCN-05] 取预测结果与所用数据范围 | — | `{status, scope, results[]}` | `404/40401` |
-| `/api/v1/analysis/model-versions` | POST | [SCN-05] 登记模型版本与调整理由（人工优化留痕，D-34） | `{modelCode, version, reason}` | `{modelVersionId}` | `409/40901` 版本重复 |
 | `/api/v1/resource/courses` | GET / POST | [SCN-06] 课程列表 / 新建课程 | `page`；`{code, name, ...}` | `{list, total}`；`{courseId}` | `400/40001` |
 | `/api/v1/resource/courses/{id}` | PUT | [SCN-06] 修改课程 | 课程字段 | `{}` | `404/40401` |
 | `/api/v1/resource/knowledge-points` | GET / POST / PUT | [SCN-06] 知识技能点（含与标签关联） | `courseId`；`{code, name, tagIds[]}` | `{list}`；`{kpId}` | `400/40001`、`404/40401` |
 | `/api/v1/resource/project-cases` | GET / POST / PUT | [SCN-06] 项目案例（与知识点多对多，D-30） | `{name, kpIds[], resources[]}` | `{list}`；`{caseId}` | `400/40001`、`404/40401` |
 | `/api/v1/resource/coverage` | GET | [SCN-06] 知识技能点覆盖率（D-32） | `courseId` | `{covered, total, rate, reason}` | `400/40001` |
-| `/api/v1/resource/suggestions` | GET / POST | [SCN-07] 调整建议（含依据与配套案例清单） | `year`、`status`；`{content, basis, caseIds[]}` | `{list}`；`{suggestionId}` | `400/40001` |
-| `/api/v1/resource/suggestions/{id}/review` | POST | [SCN-07] 审批（通过 / 驳回，须填理由） | `{decision, reason}` | `{}` | `409/40901` 状态冲突 |
+| `/api/v1/resource/course-suggestions` | GET / POST | [SCN-06] 课程更新建议（须附依据，REQ-25） | `courseId`、`status`；`{courseId, content, basis}` | `{list}`；`{suggestionId}` | `400/40001` 缺依据 |
+| `/api/v1/resource/course-suggestions/{id}/review` | POST | [SCN-06] 审批（通过 / 驳回，须填理由） | `{decision, reason}` | `{}` | `409/40901` 状态冲突、`403/40301` 自批 |
 | `/api/v1/report/generate` | POST | [SCN-08] 生成年度报告（异步，三格式） | `{reportYear, formats[]}` | `{reportId, status}` | `400/40001`、`409/40901` 已锁版 |
 | `/api/v1/report/{id}` | GET | [SCN-08] 报告元数据与数据范围快照 | — | `{meta, snapshot}` | `404/40401` |
 | `/api/v1/report/{id}/download` | GET | [SCN-08] 下载（pdf / docx / xlsx） | `format` | 文件流 | `404/40401` |
 | `/api/v1/system/users` | GET / POST | [SCN-09] 账号列表 / 新建账号 | `page`；`{username, roles[]}` | `{list}`；`{userId}` | `403/40301`、`409/40901` |
-| `/api/v1/system/roles/{id}/perms` | PUT | [SCN-09] 角色权限点维护 | `{permIds[]}` | `{}` | `403/40301` |
 | `/api/v1/system/perm-requests` | POST | [SCN-09] 授权申请（系统管理员提交） | `{userId, permIds[], reason}` | `{requestId}` | `403/40301` |
 | `/api/v1/system/perm-requests/{id}/approve` | POST | [SCN-09] 二级审批（安全管理员） | `{decision}` | `{}` | `403/40301`、`409/40901` |
 | `/api/v1/system/op-logs` | GET | [SCN-09] 审计查询（仅审计员，只读） | `userId`、`bizType`、`from`、`to` | `{list, total}` | `403/40301` |
@@ -799,13 +797,13 @@ frontend/
 ├── .env.development / .env.production   # VITE_API_BASE_URL 与 Nginx location /api 同源（6.4）
 └── src/
     ├── main.ts、App.vue
-    ├── router/index.ts       # 19 条路由，以本小节表格为准（与 tasks.md 1.5.4 的「19 条路由占位」一致）
+    ├── router/index.ts       # 20 条路由，以本小节表格为准（与 tasks.md 1.5.4 的「20 条路由占位」一致）
     ├── layouts/              # 侧边栏 + 顶栏；菜单按权限点渲染，仅控制可见性，不作安全边界（7.1）
     ├── views/                # 页面：只做布局与交互，不写取数逻辑
     ├── components/           # 可复用展示件：图表、筛选器、状态标签、空态
     ├── composables/          # useAsync（三态与请求取消在此统一）；分页归 DataTable，筛选态归 useFilterStore
     ├── api/                  # 每域一个 *.ts，与 6.2 一一对应
-    ├── stores/               # Pinia：auth、metric、import、normalize、issue、tag、forecast、course、suggestion、report
+    ├── stores/               # Pinia：auth、metric、import、normalize、issue、tag、course、gap、suggestion、report
     ├── types/                # 由后端 OpenAPI 生成或逐字段核对（6.4）
     └── styles/               # 变量、Element Plus 主题覆盖
 ```
@@ -820,13 +818,13 @@ frontend/
 | 查询分析 | `/analysis/query` | `AnalysisView.vue` | `useFilterStore` + `api/query.ts` | 五维组合查询；汇总表与分布图共用一次请求；省→市下钻，合计不一致时显式告警 |
 | 技能分析 | `/analysis/skills` | `SkillAnalysisView.vue` | `useFilterStore` + `api/skills.ts` | 热度榜 + 趋势 + 单技能 Top N 同现（共现次数/支持度，D-31）；**不显示紧缺指数**（D-23） |
 | 紧缺 | `/analysis/shortage` | `ShortageView.vue` | `useFilterStore` + `api/skills.ts` | 课程覆盖缺口口径（D-32）+ 下钻到技能与原文；**无「紧缺指数」列、无状态分级**（D-23） |
-| 预测 | `/analysis/forecast` | `ForecastView.vue` | `useForecastStore` | 提交后轮询；展示所用数据范围与模型版本（D-34） |
 | 待归一区 | `/governance/normalize` | `NormalizeView.vue` | `useNormalizeStore` | 建议排序 + 命中依据展示（D-11）；批量确认；键盘可达 |
 | 质量台账 | `/governance/issues` | `GovernanceView.vue` | `useIssueStore` | 质量评分卡 + 问题台账；待处理优先，处理后仍可溯源（AC-12） |
 | 标签映射 | `/governance/tags` | `TagMappingView.vue` | `useTagStore` | 未映射数量作为待办角标（R-08）；改选率由 `map_suggested_id` 与 `map_confirmed_*` 差异统计 |
 | 课程与知识点 | `/resource/courses` | `CourseView.vue` | `useCourseStore` | 左侧课程树 / 右侧知识点与标签；未关联标签单独标出 |
 | 项目案例 | `/resource/cases`（覆盖率为页内 Tab，不单开路由） | `ProjectCaseView.vue` | `useCourseStore` | 与知识点多对多维护（D-30）；覆盖率 Tab 显示分子/分母/未关联标签数（D-32） |
-| 调整建议 | `/resource/suggestions` | `SuggestionView.vue` | `useSuggestionStore` | 草稿→提交→审批；驳回须填理由；年度 ≥4 条校验 |
+| 课程更新建议 | `/resource/course-suggestions` | `SuggestionView.vue` | `useSuggestionStore` | 提交须附依据；专业负责人审批；同一人不可自批 |
+| 课程缺口分析 | `/resource/curriculum-gap` | `CurriculumGapView.vue` | `useGapStore` + `api/gap.ts` | 筛选（区域/时间/Top N）→ 缺口方向卡片（缺口名称、依据标签、支撑岗位/企业数、部分覆盖的课程）→ 下钻标签与岗位明细；**三种状态都要有界面**：正常 / 依据不足（写明缺什么）/ 分析不可用（AC-34、AC-35）；缺口结论不是审批对象，页内给「去提交课程更新建议」的跳转而非「确认」按钮 |
 | 年度报告 | `/reports` | `ReportView.vue` | `useReportStore` | 生成中/成功/失败三态；三格式分别下载；归档标注当时的指标口径版本 |
 | 账号与角色 | `/system/users` | `UserRoleView.vue` | `useAuthStore` + `api/system.ts` | 账号与角色维护；冲突授权即时提示违反的约束（BI-07） |
 | 授权审批 | `/system/approvals` | `ApprovalView.vue` | `useAuthStore` + `api/system.ts` | 申请与生效分离，二级审批；驳回须填理由；申请态不生效 |
@@ -834,12 +832,14 @@ frontend/
 | 审计日志 | `/system/audit-logs` | `AuditLogView.vue` | `api/system.ts` | 界面无编辑/删除入口；查询与导出本身即为审计对象（REQ-36） |
 | 个人信息 | `/profile` | `ProfileView.vue` | `useAuthStore` | 本人改密（7.4）；**不在 `/system/*` 下**——六角色均可达，菜单可见性 ≠ 安全边界（7.1） |
 
-**19 个视图 = 19 条路由，本表与 `tasks.md` 的 19 个 `views/*.vue`、1.5.4 的「19 条路由占位」一一对应**（原 14 条与 19 个视图的差异即 P-01，已于 2026-11-26 闭合：补 3 页、拆 1 行、合 2 行）。四处判断需要说明：
+**20 个视图 = 20 条路由，本表与 `tasks.md` 的 20 个 `views/*.vue`、1.5.4 的「20 条路由占位」一一对应**（原 14 条与 19 个视图的差异即 P-01，已于 2026-11-26 闭合：补 3 页、拆 1 行、合 2 行；**v0.28 再补 1 页**：`CurriculumGapView.vue`）。六处判断需要说明：
 
 1. **`/system/*` 拆成 5 行，不再用通配。** 通配写法掩盖了 5 页的权限面差异——账号角色是系统管理员、授权审批是安全管理员、审计日志是审计员、参数是系统管理员、个人信息是**全部六角色**。写在一行里，评审无法核对「谁该看到哪一页」，也容易把 `/profile` 误当作管理端页面。五页的菜单与按钮一律由权限点控制**可见性**，但**不作为安全边界**——真正的边界在网关与服务端（7.1）。
 2. **「逐行结果」保留路由、不另立视图。** AC-01/AC-02 的验收对象就是这一屏，因此它必须有**独立可分享的 URL**（`/import/:taskId/rows`）；但它是导入四步流程的第 4 步，独立文件会让「同一任务」被拆成两处状态。故同一 `ImportView.vue` 按路由参数渲染结果态，`ImportErrorTable.vue`（6.5.5）承载逐行明细。
 3. **「覆盖率」并入项目案例页。** 两者共用 `courseId` 这一个筛选维度、数据同源（`resource/coverage`），单开页面会让同一筛选传两遍、且两处各存一份筛选态；做成 Tab 后切页不重新取整页。
 4. **命名口径统一为两类，不再混用。** 跨页筛选态在 Pinia（`useFilterStore`，即 `tasks.md` 1.5.5 的 `stores/filter.ts`）；页面级取数编排在 `composables/`（`useAsync`，6.2.6）。分页状态归 `DataTable.vue`（6.2.3），不另立 `usePagination`——否则同一件事会存在 store、composable、组件三份实现。
+5. **「课程缺口分析」独立成页，不并入课程更新建议。** 二者同属专业建设，但触发方式与产物性质相反：缺口是「系统告诉你缺什么」（可反复重算的派生结论，无状态），建议是「人提交一条、等人审批」（有状态机的单据）。做成 Tab 会让一份随时重算的分析和一条待审批记录挤在同一屏，页内 Tab 名还会与项目案例页的「覆盖率」Tab 撞名。独立页另有一个硬理由：AC-34/AC-35 要求把「依据不足」「分析不可用」讲清楚，这需要整屏空间说明缺什么，折叠在 Tab 里会被当成空态。
+6. **路由前缀按业务域，不按后端服务名。** 缺口页的路由是 `/resource/curriculum-gap`，而它的接口在 `/api/v1/analysis/curriculum-gap`——**两者前缀不同是刻意的，不是笔误**（2026-11-27 人类裁决：按业务域定，保持 `/resource/`）。两层前缀回答两个不同的问题：**前端路由回答「用户在侧栏哪一栏找到这一页」**，按业务域（岗位分析／课程资源／系统管理）组织；**后端路径回答「数据由哪个服务提供」**，按服务归属组织。让前端跟着服务名走，等于把用户视角的菜单分组交给后端拆分方案决定——后端一次合并或拆分就会逼前端改菜单、改用户书签，而这些 URL 是要能被分享和收藏的（同第 2 条对 `/import/:taskId/rows` 的要求）。跨服务页面必然出现两边都对不上的情况：缺口页读 analysis 的结论、跳转后写 resource 的建议，挂 `/resource/` 是按「用户来这儿做课程建设」归类，不是按调用链归类。**唯一的同名是 `/system/*` 与 `ti-system`，那是巧合，不构成规则**——不要拿它反推「前端前缀应等于服务名」。
 
 **四条统一策略**（避免每个页面各写一套）：
 
@@ -1161,7 +1161,7 @@ sudo systemctl isolate multi-user.target       # 本次立即切换（当前图�
 | 2 | 并发 100 / 统计并发 20 | NFR-07 | P95 ≤3s / ≤5s |
 | 3 | 备份恢复演练 | NFR-05 | 恢复到临时库，行数与关键指标一致，出演练记录 |
 | 4 | 权限矩阵抽检 | 4.4 矩阵、BI-07 | 6 角色 × 抽样功能，●○△— 与矩阵一致；管理员不能碰业务数据 |
-| 5 | 口径核对 | BI-11、MET-01~10 | 抽 3 个指标，手写 SQL 与接口返回一致；不可计算时返回原因码而非 0 |
+| 5 | 口径核对 | BI-11、MET-01~04、MET-06~10 | 抽 3 个指标，手写 SQL 与接口返回一致；不可计算时返回原因码而非 0 |
 | 6 | 重启后自愈 | NFR-09 相关 | 虚机重启后容器按 `unless-stopped` 自动恢复，数据不丢 |
 
 第 6 项要和 9.5 连起来读：**能自动恢复不等于 99% 高可用**——恢复过程是分钟级，且期间服务不可用。它是「可恢复」的证据，不是「高可用」的证据。
@@ -1202,13 +1202,13 @@ sudo systemctl isolate multi-user.target       # 本次立即切换（当前图�
 
 **表 2：指标不可计算（BI-12，最容易实现成「返回 0」的地方）**
 
-| 场景 | 本期值 | 同期值 | 目标企业清单 | 期望返回 |
-| --- | --- | --- | --- | --- |
-| 正常同比 | 120 | 100 | 有 | `value=120, delta=+20%, deltaType=同比` |
-| 基数为 0 | 120 | **0** | 有 | `value=120, delta=null, reason=基数为0` |
-| 清单缺失 | — | — | **无** | `value=null, reason=目标企业清单未提供`（MET-05） |
-| 有效期未定义 | 有数据 | — | — | 趋势返回 `reason=有效期长度未确认`（D-14、BI-06） |
-| 样本不足 | 3 | 2 | 有 | `delta=null, reason=样本不足`，**不输出伪精确值** |
+| 场景 | 本期值 | 同期值 | 期望返回 |
+| --- | --- | --- | --- |
+| 正常同比 | 120 | 100 | `value=120, delta=+20%, deltaType=同比` |
+| 基数为 0 | 120 | **0** | `value=120, delta=null, reason=基数为0` |
+| 分母缺失 | — | — | `value=null, reason=分母不可得`（凡以清单/标签总量为分母的指标） |
+| 有效期未定义 | 有数据 | — | 趋势返回 `reason=有效期长度未确认`（D-14、BI-06） |
+| 样本不足 | 3 | 2 | `delta=null, reason=样本不足`，**不输出伪精确值** |
 
 **表 3：归一建议匹配（D-11，建议必须可解释）**
 
@@ -1228,14 +1228,13 @@ sudo systemctl isolate multi-user.target       # 本次立即切换（当前图�
 | SCN-02 治理 | AC-07~12 | 6 | API + SQL | 4 条缺关键字段全部检出并逐条列出字段名 |
 | SCN-03 看板 | AC-13~17、44~53、56、57 | 17 | API + 口径对照 | 同指标接口值与手写 SQL 一致；不可计算返回原因码 |
 | SCN-04 技能 | AC-18~22、54、55、58 | 8 | application + API | 三态可区分；未抽取占比可见；共现支持度可算 |
-| SCN-05 预测 | AC-23~28、62~64 | 9 | application + API | 批次可重放；两期指标可比；模型版本留痕 |
 | SCN-06 课程资源 | AC-29~32、59~61 | 7 | API | 建议状态流转正确、审批留痕；覆盖率分母口径正确 |
-| SCN-07 调整建议 | AC-33~36 | 4 | API | 一年一包；≥4 条建议；配套案例可回溯 |
+| SCN-06 课程更新建议 | AC-31、AC-32 | 2 | API | 缺依据拒绝提交；不可自批 |
 | SCN-08 报告 | AC-37~39 | 3 | API + 文件 | 三格式内容同源，均可下载 |
 | SCN-09 权限 | AC-40~43 | 4 | API + 权限断言 | 越权返回 403；审计日志可查且不可改 |
 | **合计** | AC-01~64 | **64** | — | 每条 AC 至少一个自动化用例，或标注手工验收 + 判据 |
 
-> **逐条 Given/When/Then 的可执行矩阵在 `tasks.md` §13**（46 条 REQ × 64 条 AC 全覆盖）。本文只定「分层 + Done 判据」，不重复展开用例——这是本阶段的边界，也是避免两份文档各写一套 AC 的唯一办法。
+> **逐条 Given/When/Then 的可执行矩阵在 `tasks.md` §13**（**39 条 REQ × 54 条 AC** 全覆盖）。本文只定「分层 + Done 判据」，不重复展开用例——这是本阶段的边界，也是避免两份文档各写一套 AC 的唯一办法。
 
 ### 10.4 追踪闭环
 
@@ -1257,10 +1256,10 @@ sudo systemctl isolate multi-user.target       # 本次立即切换（当前图�
 
 | 里程碑 | 目标（端到端能力） | 退出判据 | 对应 `tasks.md` Phase |
 | --- | --- | --- | --- |
-| **M0 地基** | 空库一键建起、7 账号权限生效、网关 + 6 服务可启动、前端骨架可登录 | `flyway_schema_history` 有 `V1`/`R__`；`DbPrivilegeTest` 绿；`/actuator/health` UP | Phase 0~1 |
+| **M0 地基** | 空库一键建起、7 账号权限生效、网关 + 6 服务可启动、前端骨架可登录 | `flyway_schema_history` 有 `V1`/`V2`/`R__`；**表数恰为 17**（`V3`/`V4` 的 7 张尚不存在）；`DbPrivilegeTest` 绿；`/actuator/health` UP | Phase 0~1 |
 | **M1 数据入口** | 上传模板 → 逐行结果 → 归一确认 → 库里能查到一条完整帖子链路 | AC-01/02/06 通过；10 条样本 3 拒 7 入库且原因可查 | Phase 2~3 |
-| **M2 指标看板** | MET-01~10 可算、可筛、可下钻，不可计算显式 | AC-13/14/16/17 通过；接口值与手写 SQL 一致 | Phase 4 |
-| **M3 教学侧** | 课程 / 知识点 / 案例 / 覆盖率 / 建议审批闭环 | AC-29~36 通过；覆盖率分母口径可核对 | Phase 5 |
+| **M2 指标看板** | MET-01~04、MET-06~10 共 9 项可算、可筛、可下钻，不可计算显式（MET-05 已于 v2.0 删除） | AC-13/14/16/17 通过；接口值与手写 SQL 一致 | Phase 4 |
+| **M3 教学侧** | 课程 / 知识点 / 案例 / 覆盖率 / 课程更新建议审批闭环 | AC-29~32 通过；覆盖率分母口径可核对 | Phase 5 |
 | **M4 权限与报告** | 三员分立生效、年度报告三格式可下载 | AC-40~43、AC-37~39 通过；越权返回 403 | Phase 6 |
 | **M5 部署验收** | 9.2 规格环境跑完 9.7 回归 6 项 | 回归全绿 + 备份恢复演练记录 | Phase 7 |
 
@@ -1269,7 +1268,7 @@ sudo systemctl isolate multi-user.target       # 本次立即切换（当前图�
 - **硬依赖链**：建库（1.3.1）→ 导入与逐行受理（3.1）→ 归一（3.2）→ 月度需求物化（3.3.15~18）→ 指标查询（4.4）。这条链上任何一环延后，后面全部顺延。
 - **可并行**：权限与审计、报告模板、前端骨架在 M1 完成后即可并行——它们不依赖指标口径定稿。
 - **不可压缩**：M3 的资源验收不能早于 M2 的标签映射完成。知识点覆盖率的分子来自「知识点↔技能标签」关联，标签词表未定则分母无意义（D-32）。
-- **一次性动作**：数据库基线（1.3.1 / 1.3.6~1.3.10）与七账号授权只有一次机会——发布后改结构必须走新迁移版本（4.5），不能改 `V1`。
+- **分段冻结**：`V1`（1.3.1/1.3.6~1.3.8）与 `V2`（1.3.9/1.3.10，含七账号授权）在 M0 发布后即冻结；`V3`/`V4` 分别在 **M3 / M4 验收通过后**执行——**它们之前的里程碑经验可以改变这两段的结构**，这正是分段的收益所在。任何已发布的段要改结构，只能走更高版本迁移（4.5），不能编辑原脚本。
 
 ### 11.3 本期明确不引入的复杂度
 
@@ -1279,7 +1278,6 @@ sudo systemctl isolate multi-user.target       # 本次立即切换（当前图�
 | 领域事件 / Outbox | 无跨聚合最终一致性需求；抽取回写已用幂等接口解决 | 常驻 MQ 后可改为事件回写（6.2） |
 | BFF / 微前端 | 单一前端应用、六角色、页面数不足 20 | 出现多端时再抽 |
 | 独立向量库 | 千级标签，应用层余弦足够（DV-03） | 标签上万再评估 |
-| 自动重训 / 调参 | D-34 明确由人工依据评估记录执行 | 不在本期承诺 |
 | 配置化采集器 / 定时采集 | D-19 已裁决本期不响应 | 二期 |
 
 ---
@@ -1306,7 +1304,7 @@ sudo systemctl isolate multi-user.target       # 本次立即切换（当前图�
 | OI-07 | 有效期长度未定 | `mth_demand.is_in_valid_period` 字段留空为「未判定」，过滤逻辑做成开关，不写死天数 |
 | OI-10 | 「有效职位」定义 | 影响 5.4 的计数单位；接口已按 `posts/positions/demands` 区分返回，定义确定后只改一处计算函数 |
 | OI-11 | 热度三项权重 | `MetricCalculator` 中权重外置为配置项（默认 50/30/20 为建议值，非验收基准），改动留痕 |
-| OI-12 | 目标企业清单 | MET-05 分母缺失时返回「不可计算」，**不以系统内企业总数代替** |
+| ~~OI-12~~ | ~~目标企业清单~~ | **v2.0 已关闭**：覆盖率指标与清单表一并裁撤 |
 | OI-19 | 导入去重粒度（同日 vs 当月） | 影响 5.1 判重键；当前按 BI-03 实现（帖子级去重 + 月度聚合），同日合并逻辑封装为策略类，可切换 |
 
 ### 12.3 与 spec 的冲突登记
@@ -1387,7 +1385,7 @@ prompt 规定 6 章输出结构，本文保留 12 章骨架——原因是**章�
 | | 事务边界与并发控制（prompt 四·后端强制） | 3.7 | 已补 |
 | | Lombok / 代码生成工具边界（prompt 四·后端） | 3.8 | 已补 |
 | 3 前后端边界与 API 契约 | 页面与前端架构、路由、Store、三态策略 | 6.3 | 已补 |
-| | REST 路由骨架（**指定六列表格**） | 6.2（38 行 / 覆盖 9 个 SCN） | 已改 |
+| | REST 路由骨架（**指定六列表格**） | 6.2（覆盖 **8 个有效 SCN**；v2.0 删去 SCN-05 的接口，v2.3 恢复 SCN-07 的单条 `/curriculum-gap`） | 已改 |
 | | 前后端联动验证约束（5 条） | 6.4 | 已补 |
 | | 模型映射 | 6.5 | 已补 |
 | 4 非功能性设计 | 防御性 Fail-Fast：Result 与 Exception 边界 | 8.3 | 已补 |
@@ -1395,7 +1393,7 @@ prompt 规定 6 章输出结构，本文保留 12 章骨架——原因是**章�
 | | 可观测性 | 8.2 | 原有 |
 | 5 测试驱动与验收契约 | 各层测试目标与工具 | 10.1 | 已补 |
 | | **表格驱动测试设计示例** | 10.2（3 张表） | 已补 |
-| | AC 逐一映射到测试策略 | 10.3（64 条按 SCN 归集；逐条 Given/When/Then 矩阵在 `tasks.md` §13） | 已补 |
+| | AC 逐一映射到测试策略 | 10.3（**50 条**按 SCN 归集；逐条 Given/When/Then 矩阵在 `tasks.md` §13） | 已补 |
 | | Spec → Plan → Tests → Code 追踪闭环 | 10.4 | 已补 |
 | 6 实施路径与风险限制 | 里程碑划分（端到端可运行） | 11.1（M0~M5） | 已补 |
 | | 技术限制与假设、不引入的复杂设计 | 2.3/2.4/2.5、11.3、12.1 | 原有 + 已补 |
@@ -1405,6 +1403,15 @@ prompt 规定 6 章输出结构，本文保留 12 章骨架——原因是**章�
 | 偏离 | 原因 | 替代位置 |
 | --- | --- | --- |
 | 不按 1~6 章重排 | 218 处下游章节引用会失效（见上） | 本附录做等价对照 |
-| 不做详细数据库表设计 | prompt 一·阶段边界明确排除；且已单独成文 | `db-design.md`（48 张表） |
-| 不做原子化任务拆分、不写用例全文 | 同上，属下游阶段 | `tasks.md`（360 任务、64 条 AC 矩阵） |
+| 不做详细数据库表设计 | prompt 一·阶段边界明确排除；且已单独成文 | `db-design.md`（**24 张表**） |
+| 不做原子化任务拆分、不写用例全文 | 同上，属下游阶段 | `tasks.md`（**359 任务、54 条 AC** 矩阵） |
 | 前端测试仅覆盖 3 个核心页 | 全页面组件测试收益低（本项目交互复杂度集中在导入与看板） | 10.1 已注明边界 |
+| **v0.20** | **2026-11-26** | **仅同步下游任务数引用，技术方案零改动**：1 处文档链路行与附录 A 的「360 条任务」改为 **361**——`tasks.md` v2.8 在 1.2 公共能力落地时新增 1.2.12（`ti-common` 自动装配），任务总量 360 → 361。同时订正 `tasks.md` 1.2.2 的措辞（业务失败应为 HTTP 4xx/5xx + `code` 双重表达），与本文 6.1「不用 200 包业务失败」对齐 |
+| **v0.21** | **2026-11-27** | **承 db-design v0.10 的表数收敛，改两处与已裁撤表耦合的技术描述（表结构本身不在本文范围，故改动仅限引用）**：① 4.2「术语 → 表名映射」删除 `imp_field_map`——字段映射在 spec 附录 C.3 已被定性为"实现方式、非业务要求"，导入模板列固定，映射写在解析器常量里；② 6.2 的 `GET /analysis/metric-catalog` **保留接口、改数据源**：口径由 `ti-common` 的 `MetricCatalog` 常量类提供，不再读 `metric_catalog` 表（表已裁撤，DB-CUT-04），`isConfirmed` 由 `sys_param` 推导。**为什么保留接口而不删**：该接口的输出是口径版本 `version` 的唯一对外出口（`metrics/{metricCode}` 的 `calculatorVersion` 需要可解释来源），删接口会让"这个数用的哪版口径"无处可答——问题出在表，不在接口。未改动 9 个实体、未改动任何 REQ/AC |
+| **v0.22** | **2026-11-27** | **承 db-design v0.11 的分段建表，改写迁移基线与关键路径（表结构、REQ/AC 零改动）**。① **4.5 基线行**：由「`V1` 一次建全附录 B 的 9 个实体表与支撑表」改为**分 5 段**——`V1` 建 M0/M1 所需的 24 张、`V2` 账号授权与 4 视图（只授 `V1` 的表）、`V3`(M2) 6 张、`V4`(M3) 9 张、`V5`(M4) 1 张，每段自带本段 `GRANT`；并新增「分段冻结」一行。**为什么改**：原基线让 M0 就锁死 `forecast_*`/`adj_*`/`annual_report` 的结构，而这几处正是刚改过语义的地方（D-35 三态、DC-07 缺失），固化越早、返工越贵；切分锚点是里程碑而不是 tasks 的 Phase 号，因为 Phase 是技术分层切片（所有 SCN 在 Phase 3 就写完代码），按 Phase 切会"代码写完无表可测 / 表建完业务未验"两头不落地。② **硬约束 2 补一句**：`V1` 冻结的不只是列，还有 db-design §8.3 的逐列语义结论，语义若变只能在 `V3+` 里 `ALTER`。③ **11.1 M0 退出判据**：`flyway_schema_history` 补 `V2`，并加「表数恰为 24，S3~S5 的 16 张尚不存在」。④ **11.2「一次性动作」改为「分段冻结」**：`V1`/`V2` 在 M0 后冻结，`V3~V5` 在 M2/M3/M4 验收后执行、允许吸收前面里程碑的经验。联动：`tasks.md` **v3.0**（新增 1.3.0/1.3.11~1.3.13、收窄 1.3.1/1.3.6~1.3.9）、`db-design.md` **v0.11**（§8.3 逐列语义、§12.8 分段、DB-DV-06） |
+| **v0.23** | **2026-11-27** | **上游指针同步（技术方案零变更）**：`spec.md` v1.8 → **v1.9**（按 A 消解 B.0 / B.4 / DC-07 的「缺失」矛盾：B.4 学历与经验必填改「是」、人数与薪资改「缺失记空值」、B.0 与 DC-07 按类型分治）。**本文 4.2 / 4.3 未涉及这两列的可空性，故表结构、约束、索引、接口均无需复核**；同步更新头部与元信息的上游指针。联动：`db-design.md` **v0.13**（定性更正 + DBCR-06 闭环）、`tasks.md` **v3.2**（删去一处错误论断） |
+| **v0.24** | **2026-11-27** | **承 spec v2.0 范围收窄，删除预测与年度调整建议的技术设计（表结构、接口、页面、里程碑同步；未新增任何技术决策）**。① **3.2 服务划分**：`analysis` 去掉「预测」职责、承载需求收窄为 REQ-10~14/17/37~40/42~46；`resource` 去掉「调整建议」、收窄为 REQ-23~26；`system` 去掉「字典」。② **3.4 领域建模**：删 `adj_suggestion`，改列 `course_update_suggestion`；`skill_tag` 描述改为 v2.0 单类型口径。③ **3.7 事务边界**：删「预测批次」行。④ **4.2**：删 `adj_suggestion` 表映射、`sys_perm`/`sys_role_perm`，新增 `course_update_suggestion`；「发布帖与快照」段改写为「一帖一记录、覆盖更新」，明确放弃历史快照的代价。⑤ **4.5**：建表分段由 **5 段压回 4 段**——`V1` 17 张（主题库核心 7 + 采集 2 + 治理 2 + 系统 6）、`V2` 授权与视图、`V3`（M3）6 张、`V4`（M4）1 张。⑥ **5.4**：不可计算示例去掉 MET-05。⑦ **6.2 接口**：删 `forecast-jobs`×2 与 `model-versions`、`roles/{id}/perms`；`resource/suggestions` 两条改为 `resource/course-suggestions`（REQ-25/26）。⑧ **6.3/10.3**：删 `ForecastView`，`SuggestionView` 改指课程更新建议；测试映射表删 SCN-05/07 两行。⑨ **11.1 里程碑**：M0 表数 24 → 17，M2 指标 10 项 → 9 项，M3 验收 AC 收窄为 AC-29~32；**11.2** 分段冻结由 V3/V4/V5 改为 V3/V4。⑩ **11.3/12.2**：删「自动重训/调参」与 OI-12。**未改动**：技术选型、服务边界规则、4.1 存储分工、7 章安全设计、9 章部署拓扑、10.1/10.2 测试策略 ⑪ **同时订正任务数引用（361 → 365），技术方案零改动**——`tasks.md` v3.0 把建表拆为 5 段时新增 1.3.0 与 1.3.11~1.3.13 共 4 条，本文 2 处任务数引用随之更新。（依据：`spec.md` v2.0；联动 `db-design.md` **v0.15**、`tasks.md` **v4.1**） |
+| **v0.25** | **2026-11-27** | **承 spec v2.1 与 db-design v0.15（表数 40 → 24）：三处技术描述纠错，未新增技术决策**。① **2.6 目录树**：迁移文件名由 `V3~V5__{analysis,teaching,report}_schema.sql` 改为 **`V3~V4__{teaching,report}_schema.sql`**——分析域已无独立表（`mth_demand` 前移进 `V1`），`V5` 不存在；② **3.4 领域建模 `skill_tag`**：原文「`tag_type` 单类型（BI-05 v2.0 口径）」把「标签类型（课程锚点/外部）」与「分类维度（技能/工具/工程能力）」混为一个字段；改为**分类维度单值落 `category` 列**、`tag_type` 仍承载两层结构；③ **4.2 表映射与 4.3 索引**：`skill_tag` 补 `category` 三值说明，索引改为 `(tag_type, mapped_to_id)` + `(tag_type, category)`；④ **6.2 接口**：`cooccurrence` 的查询参数 `dimension` 更名为 `category`（与列名一致，避免一个词两种叫法）。**未改动**：服务划分、存储分工、安全设计、部署拓扑、测试策略、里程碑（依据：`spec.md` v2.1、`db-design.md` v0.15；联动 `tasks.md` **v4.1**） |
+| **v0.26** | **2026-11-27** | **补齐 v0.25 遗漏的六处过时数字（技术方案零改动）**——这些是 v0.24/v0.25 改表与改版本时留下的"数字影子"，不影响任何技术决策，但会误导读者：① **第 1 章「已明确」基线行**：`9 个 SCN、46 条 REQ、64 条 AC、MET-01~10` → **7 个有效 SCN（05/07 空号）、37 条 REQ、50 条 AC、MET 9 项**；② **同章「关键假设」后果列**：删去「MET-05 恒不可计算」——该指标已不存在，A-02 的失败面只剩「抽取全量降级」；③ **5.3 模板指针**：`T-01~T-06` → **T-01 / T-02 / T-03 / T-05**，并注明 T-04/T-06 已于 `ai-prompts` v0.11 废止；④ **正文 3 处 `MET-01~10`**（第 1 章基线、5.4 节标题、10.4 口径核对行）→ `MET-01~04、MET-06~10`；⑤ **10.4 前的矩阵说明**：`46 条 REQ × 64 条 AC` → **37 × 50**；⑥ **附录 A 对照表 3 处**：`覆盖 9 个 SCN` → **7 个有效 SCN**、`40 张表` → **24 张表**、`365 任务、64 条 AC` → **350 任务、50 条 AC**。**为什么不并入 v0.25**：v0.25 只改了 4 处与 `skill_tag.category` 直接相关的技术描述，本轮改的是"文档自述数字"，性质不同（前者是技术纠错，后者是自指性订正），合并会掩盖"结构改完后还要回头数一遍"这一步（依据 `spec.md` v2.1、`db-design.md` v0.16、`tasks.md` v4.2、`ai-prompts.md` v0.11） |
+| **v0.27** | **2026-11-27** | **承 spec v2.2：恢复 T-04 的调用口径（技术方案其余零改动）**。① **5.3 模板清单**由 `T-01 / T-02 / T-03 / T-05` 改为 `T-01 / T-02 / T-03 / T-04 / T-05`，并写明 T-04 的边界——输入企业名 + 最近 5 条 JD、输出 `{track, reason}` 落 `ent_enterprise.track`，**不算覆盖率、不建清单表、不判「是否目标企业」**（目标企业占比由查询派生）；② **5.3 第 4 条**补「T-04 同此口径」：`track` 判不出留 NULL，**不得用「其他」代位**（「其他」是判过但不属四类）；③ **6.2 接口**：`/metrics/{metricCode}` 的 MET-04 响应扩两个字段 `trackBreakdown` 与 `targetRate`，**不新开路由**——赛道分布与占比同属「数据覆盖企业」一张卡；④ **正文计数**：第 1 章覆盖关系与基线行、10.4 矩阵说明由 37/50 改 **38/51**，附录 A 由「350 任务、50 条 AC」改 **352 / 51**；⑤ 上游指针升 spec v2.2。**未改动**：服务划分、存储分工、安全设计、部署拓扑、里程碑（依据 `spec.md` v2.2、`ai-prompts.md` v0.12、`tasks.md` v4.3） |
+| **v0.28** | **2026-11-27** | **承 spec v2.3：恢复 SCN-07 的缺口分析（技术方案：1 接口 + 1 视图 + 1 页面，零建表）**。① **3.2 服务映射**：`analysis` 的承载场景加 SCN-07、承载需求加 REQ-27；**新增边界规则 4** 写清为什么归 analysis 而不归 resource——缺口判定基准是 MET-02/MET-07 的口径，按规则 2「统计口径只在 analysis 实现一次」（BI-11），放 resource 等于复制一份 MetricCalculator，同一条紧缺数会出现两个值；resource 侧只提供只读视图，不改表；② **5.3 模板清单**改为 `T-01 / T-02 / T-03 / T-04 / T-05 / T-06`，写明 T-06 的边界——输入「需求侧 Top N 标签 + 供给侧课程覆盖标签集」、输出缺口方向数组、**只归纳、不虚构课程、结论不落库**；③ **6.2 接口加 1 条** `GET /analysis/curriculum-gap`，并写明**依据不足与 AI 不可用都返回 200 + `status`，不走 5xx**（它们是业务状态而非请求失败，BI-09/BI-12）；④ **6.3 前端加第 20 个视图** `CurriculumGapView.vue`（`/resource/curriculum-gap`）与 `useGapStore` + `api/gap.ts`，并新增第 5 条判断说明为什么独立成页而不并入课程更新建议（一个可反复重算、一个是有状态机的单据；AC-34/35 的两种失败态需要整屏空间）；路由数与 `tasks.md` 1.5.4 的占位由 19 同步为 **20**；**并补第 6 条判断说明「路由前缀按业务域、不按后端服务名」**——缺口页挂 `/resource/curriculum-gap` 而其接口在 `/api/v1/analysis/curriculum-gap`，2026-11-27 人类裁决「按业务域定，保持 `/resource/` 不变」，前后端前缀不同属刻意设计而非笔误；⑤ **正文计数**：第 1 章覆盖关系与基线行、10.4 矩阵说明由 38/51 改 **39/54**，附录 A 由「352 任务」改 **359**、SCN 数由 7 改 **8**；⑥ 上游指针升 spec v2.3。**未改动**：服务划分（仍 6 个）、存储分工、安全设计、部署拓扑、里程碑，`adj_*` 三表仍不建（依据 `spec.md` v2.3、`db-design.md` v0.18、`ai-prompts.md` v0.13、`tasks.md` v4.4） |

@@ -1,10 +1,10 @@
 # tasks.md — 南京工业职业技术大学产业数据库与人才需求预测系统（开发任务清单）
 
-> **状态：** 草案 v2.7（待评审）
-> **上游依据：** `spec.md` v1.8（需求与验收唯一事实来源）、`plan.md` v0.19（技术方案唯一事实来源）、`constitution.md` v3.2、`AGENTS.md` v3.2
+> **状态：** 草案 v4.4（待评审）
+> **上游依据：** `spec.md` v2.3（需求与验收唯一事实来源）、`plan.md` v0.28（技术方案唯一事实来源）、`db-design.md` v0.18、`ai-prompts.md` v0.13、`constitution.md` v3.2、`AGENTS.md` v3.2
 > **生成依据：** `tasks-prompt-web.md` v3.2（Web 任务清单规范）；本文按其「四、输出格式要求」组织，偏差登记见 §0.6
 > **优先级链：** `constitution.md` > `AGENTS.md` > `spec.md` > `plan.md` > **本文件** > 既有代码
-> **本文件不做的事：** 不新增需求、不改技术方案、不定义验收标准。只把 46 条 REQ / 64 条 AC 拆成**可按文件交付、可独立评审、可独立验证**的任务，并写清依赖、验证方式与完成判据。
+> **本文件不做的事：** 不新增需求、不改技术方案、不定义验收标准。只把 39 条 REQ / 54 条 AC 拆成**可按文件交付、可独立评审、可独立验证**的任务，并写清依赖、验证方式与完成判据。
 
 ---
 
@@ -12,11 +12,11 @@
 
 ### 0.1 一致性检查：plan ↔ spec
 
-结论：**无阻塞性冲突**（plan 1.2 的「阻塞项：无」经本轮复核仍成立），但发现 **12 项任务层缺口或措辞不一致**：**4 项已在本轮补齐任务**（P-02、P-03、P-04、P-07），**3 项登记为回写项并已全部回写**（P-01/P-05/P-06 → R-01~R-05，2026-11-26），**1 项已裁决并补齐**（P-08 → 选 A1，补 5.7.3~5.7.5），**1 项随本轮顺手修正**（P-09，幽灵表）；**3 项在骨架搭建时实测发现并已裁决**（P-10~P-12，2026-11-26）。
+结论：**无阻塞性冲突**（plan 1.2 的「阻塞项：无」经本轮复核仍成立），但发现 **13 项任务层缺口或措辞不一致**：**4 项已在本轮补齐任务**（P-02、P-03、P-04、P-07），**3 项登记为回写项并已全部回写**（P-01/P-05/P-06 → R-01~R-05，2026-11-26），**1 项已裁决并补齐**（P-08 → 选 A1，补 5.7.3~5.7.5），**1 项随本轮顺手修正**（P-09，幽灵表）；**3 项在骨架搭建时实测发现并已裁决**（P-10~P-12，2026-11-26）；**1 项在 1.2 公共能力落地时实测发现并已裁决**（P-13，2026-11-26）。
 
 | 编号 | 发现 | 类型 | 处置 |
 | --- | --- | --- | --- |
-| P-01 | **前端视图数与 plan 路由表不符**：plan 6.3 原列 14 条路由，本文件 Phase 6 有 19 个 `views/*.vue`。根因是三处口径混用：`/system/*` 通配吞掉 5 页、「逐行结果」「覆盖率」有路由但无独立视图 | 措辞/登记缺口 | **已回写**（plan v0.15）：改为一行一视图共 19 行并新增「视图」列；补 3 页（查询分析/技能分析/紧缺）、拆 `/system/*` 为 5 页（含 `/profile`）、合 2 行（逐行结果留子路由、覆盖率并 Tab）。本文件 19 视图与 1.5.4 的「19 条路由占位」不变 |
+| P-01 | **前端视图数与 plan 路由表不符**：plan 6.3 原列 14 条路由，本文件 Phase 6 有 19 个 `views/*.vue`（v4.4 起 20 个）。根因是三处口径混用：`/system/*` 通配吞掉 5 页、「逐行结果」「覆盖率」有路由但无独立视图 | 措辞/登记缺口 | **已回写**（plan v0.15）：改为一行一视图共 19 行并新增「视图」列（v4.4 补第 20 页 `CurriculumGapView.vue`）；补 3 页（查询分析/技能分析/紧缺）、拆 `/system/*` 为 5 页（含 `/profile`）、合 2 行（逐行结果留子路由、覆盖率并 Tab）。本文件视图数与 1.5.4 的路由占位一致（v4.4 后为 20） |
 | P-02 | **前端测试层缺失**：plan 10.1 明确规定「前端 Vitest + Vue Test Utils，覆盖看板/导入/归一三页的交互与三态」，而本文件 v1.4 声明「Phase 6 无测试任务」，且无 Vitest 配置任务 | **结构性缺失** | **本轮补齐**：新增 1.5.9（Vitest 配置）、1.5.10（`request.ts` 错误分流测试前置）、6.3.1、6.5.1、6.7.1（三关键页交互测试前置）。依据 plan 10.1 优先于本文件旧表述 |
 | P-03 | **应用层依赖倒置 + 端口缺失**：Phase 3 的应用服务若直接用 Mapper 实现，则须等 Phase 5 才可验收；且 plan 3.6 定义的 `Repository`（domain 接口）在 v1.4 中**无任何任务负责创建** | **结构性缺失** | **本轮补齐**：新增 2.5「领域端口与测试替身」（2.5.1、2.5.2），并新增 5.8.6 验证「同一契约在替身与 MyBatis 实现下行为一致」。Phase 3 检查点改为「Mock 端口即可全绿」 |
 | P-04 | **类型契约同步无任务**：plan 6.4 要求「前端 `types/` 与后端 DTO 完全一致（OpenAPI 生成或逐字段核对）」，v1.4 只有 4.8.2 OpenAPI 配置，无 `frontend/src/types/` 产出与核对任务 | 任务缺口 | **本轮补齐**：新增 4.8.3 |
@@ -28,10 +28,11 @@
 | P-10 | **网关要复用 `ti-common` 的 `JwtUtils`，但 `ti-common` 依赖 `spring-boot-starter-web`**：tasks 1.2.11 要求「网关与六个服务共用同一套签发/解析」，而 Servlet 栈与 WebFlux 网关同进程会**直接启动失败**（Spring Cloud Gateway 检测到 spring-webmvc 即终止）。骨架搭建时实测确认了这条冲突 | **结构性冲突** | **已裁决**（2026-11-26，选 **A：排除 web starter**）：`ti-gateway` 依赖 `ti-common` 并 `<exclusions>` 掉 `spring-boot-starter-web`，只复用 `security`/`enums`；1.1.3 补明该排除方式与判据，1.1.12 增第 ⑥ 条规则「gateway 不得引用 `..common.web..`」。**未选 B**（拆 `ti-common-core`/`ti-common-web`：模块 9→10，须改 plan 2.6）、**未选 C**（网关自实现 JWT：违背「同一套签发/解析」，两处口径必然漂移） |
 | P-11 | **架构测试拿不到 fat jar 里的类**：1.1.11 要求 `ti-arch-test` 以 `test` scope 依赖全部业务模块，但运行模块被 `spring-boot-maven-plugin` 重新打包后，类位于 `BOOT-INF/classes`，普通依赖解析不到——**1.1.11 与 1.1.12 按原措辞无法实施** | **构建约束** | **已裁决**（2026-11-26，选 **A：exec 分类器**）：7 个运行模块配置 `<classifier>exec</classifier>`，主产物保持薄 jar 供 `ti-arch-test` 依赖，可执行包为 `*-exec.jar`；1.1.11 判据与 1.6.3 的 `build.sh` 取包口径同步。**未选 B**（ArchUnit `importDirectory` 扫 `target/classes`：依赖构建顺序与相对路径，IDE 内易失效） |
 | P-12 | **网关 starter 坐标已弃用**：`spring-cloud-starter-gateway` 在 Cloud 2025.0.x 启动即打 WARN「deprecated，下个大版本移除，请改用 `spring-cloud-starter-gateway-server-webflux`」——骨架冒烟测试实测到该警告 | **版本事实** | **已裁决**（2026-11-26，选 **A：换新坐标**）：1.1.3 改用 `spring-cloud-starter-gateway-server-webflux`（同产品、同能力，仅坐标改名）；**未选 B**（维持旧坐标，每服务启动都留一条弃用警告，且下个大版本前必须迁移） |
+| P-13 | **公共件靠「宽扫描」生效会把 optional 依赖拖进用不到它的服务**：`ti-common` 的 `GlobalExceptionHandler` 等类不在启动类扫描范围内（启动类只扫 `com.njuit.ti.<模块>`），最初用 `@SpringBootApplication(scanBasePackages = "com.njuit.ti")` 解决，结果把 `MybatisPlusConfig` 一并扫入，`ti-system` 与网关因没有 MyBatis-Plus **启动即 `NoClassDefFoundError`**（实测连续两次启动失败）。另 `@ConditionalOnClass(SomeClass.class)` 写类字面量时，条件求值前就要解析该类，同样触发同类错误 | 实现层取舍（文档未覆盖） | **已裁决并落码**：① 启动类一律回到默认扫描，公共件改由 `META-INF/spring/...AutoConfiguration.imports` 装配（新增任务 1.2.12）；② MyBatis-Plus 不进自动配置，改为需要 DB 的模块显式 `@Import`；③ Servlet 相关注册放进 `@ConditionalOnClass(name = "jakarta.servlet.Filter")` 的嵌套类，字符串形式避免类加载。**验证**：`ti-system` 与 `ti-gateway` 实起均 `UP`，前者响应头回传 traceId |
 
 **未发现的问题，逐条确认（避免「以为查了」）：**
 
-- 46 条 REQ 全部有归属任务与 AC 指向；64 条 AC 全覆盖（§REQ → 任务追溯 自检行）。
+- **39 条 REQ** 全部有归属任务与 AC 指向；**54 条 AC** 全覆盖（§REQ → 任务追溯 自检行）。
 - `D-22`（新兴技能预警）、`D-23`（紧缺指数与状态）、`D-34`（自动重训）在本文件中均无落地任务，且 §明确不在本文件范围 有对应行。
 - `D-35` 三态判定（`std_position.is_ai_related`）在 1.3.1、2.4.7、3.4.11/3.4.12、1.3.10（视图列）四处闭环。
 
@@ -48,7 +49,7 @@
 | 缓存 | Redis 7（alpine） | **不含 RediSearch** → 向量退化应用层余弦（DV-03） | plan 2.5 |
 | 检索 | Elasticsearch 8.x | **只检索、不参与统计**（DV-02）；服务端与 Java Client 同主版本；`profile=es` 启用 | plan 2.3 DV-02/DV-07 |
 | 消息 | RocketMQ 5.x | 不常驻；`profile=mq` 启用；藏在 `MessagePublisher` 后 | plan 2.2、3.6 |
-| 调度 | XXL-Job | 月度需求重算、抽取补抽、预测、模型评估 | plan 2.2 |
+| 调度 | XXL-Job | 月度需求重算、抽取补抽、指标缓存预热 | plan 2.2 |
 | 网关 | Spring Cloud Gateway（WebFlux） | **不与业务服务同进程**（plan 9.1 决定 0） | plan 9.1 |
 | 前端 | Vue 3.4+ / Vite 5+ / TypeScript / Pinia / Element Plus 2.6+ / ECharts 5 / axios / dayjs | 按官网兼容矩阵成套锁定 | plan 2.2、DV-04 |
 | 前端测试 | **Vitest + Vue Test Utils** | 覆盖看板/导入/归一三页交互与三态 | plan 10.1 |
@@ -90,7 +91,7 @@
 
 | 偏差 | 内容 | 理由 |
 | --- | --- | --- |
-| **D-1 编号** | 保留 `1.1.1` 层级编号，**不改为 `T001` 顺序号** | prompt 用「如 `T001`」举例；层级编号可与 `plan x.y` 章节对齐，且在 360 条规模下顺序号会让所有依赖引用变成对位置的硬编码，任何插入都要全表重编。可读性与稳定性优先 |
+| **D-1 编号** | 保留 `1.1.1` 层级编号，**不改为 `T001` 顺序号** | prompt 用「如 `T001`」举例；层级编号可与 `plan x.y` 章节对齐，且在 **359 条**规模下顺序号会让所有依赖引用变成对位置的硬编码，任何插入都要全表重编。可读性与稳定性优先 |
 | **D-2 前端测试范围** | 只覆盖 plan 10.1 点名的**三个关键页**（看板/导入/归一）+ `request.ts` 错误分流，**不为 11 个 `api/*.ts` 各造一份 mock 测试** | plan 10.1 是前端测试的事实来源，它只要求这三页；为纯转发型 api 封装写「mock 返回值等于返回值」的测试是凑数，违反 `constitution.md` §3「测试服务于业务行为与关键风险」 |
 | **D-3 测试任务的 AC 标签** | 多数测试任务带 `AC-*`；**确无对应 AC 的测试任务标 `AC —` 并写明依据**（如 `spec B.4` 的数据字典约束） | prompt 要求测试任务必须带 `[AC-*]`，但把字典约束类用例硬挂到一个行为 AC 上属伪造追踪——`constitution.md` §2 禁止。宁可显式留空，不可编造链路（`AGENTS.md` §4「失败显式」） |
 
@@ -119,8 +120,8 @@
 | `ti-gateway` | 路由、限流、JWT 校验 | 8080 | `com.njuit.ti.gateway` |
 | `ti-collection` | 导入、补录、接口接入、字段映射 | 8101 | `com.njuit.ti.collection` |
 | `ti-governance` | 归一、质量检测、清洗、标签映射、台账 | 8102 | `com.njuit.ti.governance` |
-| `ti-analysis` | 指标、趋势、抽取、预测、紧缺 | 8103 | `com.njuit.ti.analysis` |
-| `ti-resource` | 课程、知识技能点、项目案例、调整建议 | 8104 | `com.njuit.ti.resource` |
+| `ti-analysis` | 指标、趋势、抽取、紧缺 | 8103 | `com.njuit.ti.analysis` |
+| `ti-resource` | 课程、知识技能点、项目案例、课程更新建议 | 8104 | `com.njuit.ti.resource` |
 | `ti-report` | 报告生成、三格式导出、归档 | 8105 | `com.njuit.ti.report` |
 | `ti-system` | 账号、角色、权限、复核、审计、参数 | 8106 | `com.njuit.ti.system` |
 
@@ -137,7 +138,7 @@
 | 追踪 · 来源 | `SCN-*` / `REQ-*` / `AC-*` / `ARCH-AD-0x` + `spec`/`plan` 章号。测试任务的 `AC` 直接用作用例命名锚点 |
 | 验证 · 完成判据 | `验证：`可执行动作（命令 / 断言 / 人工核对项）；`判据：`可观察的客观 Done 标准，**不写「完成实现」这类不可验的措辞** |
 
-**所属阶段**：由小节标题的 `[Phase n]` 给出，表格内不重复逐行标注（360 行写 360 次同一值属噪声）。阶段口径与 prompt 3.2 的 1~7 阶段对应关系见 §0.7。
+**所属阶段**：由小节标题的 `[Phase n]` 给出，表格内不重复逐行标注（359 行写 359 次同一值属噪声）。阶段口径与 prompt 3.2 的 1~7 阶段对应关系见 §0.7。
 
 ### TDD 铁律
 
@@ -187,35 +188,47 @@
 
 | 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | 1.2.1 | [IMPL] [P] | `ApiResponse<T>`：`code/message/data/traceId` 四字段恒定；静态工厂 `ok()`/`fail(ErrorCode)` | S | `ti-common/.../web/ApiResponse.java` | 1.1.2 | AC — · plan 6.1 | 验证：由 1.2.4 用例覆盖。判据：四字段名与 plan 6.1 一致；`fail` 强制带 `traceId` |
-| [ ] | 1.2.2 | [IMPL] [P] | `ErrorCode` 枚举：`0` 成功、`40001` 参数、`40301` 无权限、`40401` 不存在、`40901` 状态冲突、`50000` 系统错误；**业务失败走 `code`，不拿 HTTP 状态表达** | S | `ti-common/.../web/ErrorCode.java` | 1.1.2 | AC — · plan 6.1、8.3 | 验证：1.2.4 用例断言各码映射。判据：六码齐全；无第 7 个未被 plan 定义的码 |
-| [ ] | 1.2.3 | [IMPL] [P] | `BusinessException`：携带 `ErrorCode` + 上下文参数，供 `message` 插值 | S | `ti-common/.../exception/BusinessException.java` | 1.2.2 | AC — · plan 6.1 | 验证：1.2.4 用例。判据：异常必须携带非空 `ErrorCode`（构造器不接受 null） |
-| [ ] | 1.2.4 | [TEST] | `GlobalExceptionHandlerTest`：业务异常映射正确 code；`MethodArgumentNotValidException` → `40001` 且列出字段名；未知异常 → `50000` 且**响应体不含堆栈** | S | `ti-common/.../web/GlobalExceptionHandlerTest.java` | 1.2.3 | AC — · plan 6.1、8.3 | 验证：`mvn -pl ti-common test -Dtest=GlobalExceptionHandlerTest`。判据：三类异常各有断言；堆栈泄露用 `jsonPath` 负向断言 |
-| [ ] | 1.2.5 | [IMPL] | `GlobalExceptionHandler`（`@RestControllerAdvice`） | S | `ti-common/.../web/GlobalExceptionHandler.java` | 1.2.4 | AC — · plan 6.1 | 验证：1.2.4 转绿。判据：无 `printStackTrace`、无吞异常后返回 200 |
-| [ ] | 1.2.6 | [IMPL] [P] | `PageQuery` / `PageResult<T>`：`page` 从 1 起、`size` 默认 20 上限 200，超限抛 `40001` | S | `ti-common/.../web/PageQuery.java`、`PageResult.java` | 1.2.2 | AC — · plan 6.1 | 验证：4.3.3 分页用例覆盖。判据：`size=201` 抛 `40001`；`page=0` 抛 `40001` |
-| [ ] | 1.2.7 | [IMPL] [P] | `TraceIdFilter`：入站取 `X-Trace-Id`，无则生成；写 MDC 与响应头 | S | `ti-common/.../trace/TraceIdFilter.java` | 1.1.2 | AC — · plan 3.3 R4、8.2 | 验证：Phase 1 检查点的「同一 traceId 串起一次调用」。判据：响应头回传 traceId；MDC 中同名键在日志里可见 |
-| [ ] | 1.2.8 | [IMPL] [P] | `JacksonConfig`：东八区、ISO-8601、`Long`→String（防前端精度丢失）、`null` 字段保留（不吞「未标注」） | S | `ti-common/.../config/JacksonConfig.java` | 1.1.2 | AC — · plan 6.1、spec B.0 | 验证：4.4.1 断言 `value=null` 仍在响应体中。判据：`null` 字段未被序列化器剔除；`Long` 输出为带引号字符串 |
-| [ ] | 1.2.9 | [IMPL] [P] | `MybatisPlusConfig`：分页插件、`createTime/updateTime` 自动填充、逻辑删除字段约定 | S | `ti-common/.../config/MybatisPlusConfig.java` | 1.1.2 | AC — · plan 4.2 | 验证：5.1.x Mapper 用例。判据：插入后两时间字段自动非空；删除为逻辑删（`deleted=1`） |
-| [ ] | 1.2.10 | [TEST] | `JwtUtilsTest`：签发/解析/过期/篡改签名四类用例；Claims 含 `userId/roles/dataScope` | S | `ti-common/.../security/JwtUtilsTest.java` | 1.2.2 | AC — · plan 7.1 | 验证：`mvn -pl ti-common test -Dtest=JwtUtilsTest`。判据：四类用例齐全；篡改 payload 后解析抛异常而非返回空 Claims |
-| [ ] | 1.2.11 | [IMPL] | `JwtUtils`（HS256、访问令牌 2h + 刷新令牌）；**放在 `ti-common`**，网关与六个服务共用同一套签发/解析（网关以排除 `spring-boot-starter-web` 的方式依赖，见 P-10 与 1.1.12 ⑥） | M | `ti-common/.../security/JwtUtils.java` | 1.2.10 | AC — · plan 7.4 | 验证：1.2.10 转绿 + 4.1.3 网关用例。判据：有效期取自配置而非硬编码；网关与服务的解析结果一致 |
+| [x] | 1.2.1 | [IMPL] [P] | `ApiResponse<T>`：`code/message/data/traceId` 四字段恒定；静态工厂 `ok()`/`fail(ErrorCode)` | S | `ti-common/.../web/ApiResponse.java` | 1.1.2 | AC — · plan 6.1 | 验证：由 1.2.4 用例覆盖。判据：四字段名与 plan 6.1 一致；`fail` 强制带 `traceId` |
+| [x] | 1.2.2 | [IMPL] [P] | `ErrorCode` 枚举：`0` 成功、`40001` 参数、`40301` 无权限、`40401` 不存在、`40901` 状态冲突、`50000` 系统错误；**业务失败用 HTTP 4xx/5xx + body `code` 双重表达，不用 200 包失败**（plan 6.1「禁止」栏、6.2 状态列） | S | `ti-common/.../web/ErrorCode.java` | 1.1.2 | AC — · plan 6.1、8.3 | 验证：1.2.4 用例断言各码映射及其 HTTP 状态。判据：六码齐全；每条码的 HTTP 状态与 plan 6.2 一致；无第 7 个未被 plan 定义的码 |
+| [x] | 1.2.3 | [IMPL] [P] | `BusinessException`：携带 `ErrorCode` + 上下文参数，供 `message` 插值 | S | `ti-common/.../exception/BusinessException.java` | 1.2.2 | AC — · plan 6.1 | 验证：1.2.4 用例。判据：异常必须携带非空 `ErrorCode`（构造器不接受 null） |
+| [x] | 1.2.4 | [TEST] | `GlobalExceptionHandlerTest`：业务异常映射正确 code；`MethodArgumentNotValidException` → `40001` 且列出字段名；未知异常 → `50000` 且**响应体不含堆栈** | S | `ti-common/.../web/GlobalExceptionHandlerTest.java` | 1.2.3 | AC — · plan 6.1、8.3 | 验证：`mvn -pl ti-common test -Dtest=GlobalExceptionHandlerTest`。判据：三类异常各有断言；堆栈泄露用 `jsonPath` 负向断言 |
+| [x] | 1.2.5 | [IMPL] | `GlobalExceptionHandler`（`@RestControllerAdvice`） | S | `ti-common/.../web/GlobalExceptionHandler.java` | 1.2.4 | AC — · plan 6.1 | 验证：1.2.4 转绿。判据：无 `printStackTrace`、无吞异常后返回 200 |
+| [x] | 1.2.6 | [IMPL] [P] | `PageQuery` / `PageResult<T>`：`page` 从 1 起、`size` 默认 20 上限 200，超限抛 `40001` | S | `ti-common/.../web/PageQuery.java`、`PageResult.java` | 1.2.2 | AC — · plan 6.1 | 验证：4.3.3 分页用例覆盖。判据：`size=201` 抛 `40001`；`page=0` 抛 `40001` |
+| [x] | 1.2.7 | [IMPL] [P] | `TraceIdFilter`：入站取 `X-Trace-Id`，无则生成；写 MDC 与响应头 | S | `ti-common/.../trace/TraceIdFilter.java` | 1.1.2 | AC — · plan 3.3 R4、8.2 | 验证：Phase 1 检查点的「同一 traceId 串起一次调用」。判据：响应头回传 traceId；MDC 中同名键在日志里可见 |
+| [x] | 1.2.8 | [IMPL] [P] | `JacksonConfig`：东八区、ISO-8601、`Long`→String（防前端精度丢失）、`null` 字段保留（不吞「未标注」） | S | `ti-common/.../config/JacksonConfig.java` | 1.1.2 | AC — · plan 6.1、spec B.0 | 验证：4.4.1 断言 `value=null` 仍在响应体中。判据：`null` 字段未被序列化器剔除；`Long` 输出为带引号字符串 |
+| [ ] | 1.2.9 | [IMPL] [P] | `MybatisPlusConfig`：分页插件、`createTime/updateTime` 自动填充、逻辑删除字段约定 | S | `ti-common/.../config/MybatisPlusConfig.java` | 1.1.2 | AC — · plan 4.2 | 验证：5.1.x Mapper 用例。判据：插入后两时间字段自动非空；删除为逻辑删（`deleted=1`）。**当前进度（2026-11-26）**：分页插件与时间填充已由 `MybatisPlusConfigTest` 3 例证明；逻辑删除依赖各表 `deleted` 列与全局配置，须待 1.3 建表后验证，故未勾选 |
+| [x] | 1.2.10 | [TEST] | `JwtUtilsTest`：签发/解析/过期/篡改签名四类用例；Claims 含 `userId/roles/dataScope` | S | `ti-common/.../security/JwtUtilsTest.java` | 1.2.2 | AC — · plan 7.1 | 验证：`mvn -pl ti-common test -Dtest=JwtUtilsTest`。判据：四类用例齐全；篡改 payload 后解析抛异常而非返回空 Claims |
+| [x] | 1.2.11 | [IMPL] | `JwtUtils`（HS256、访问令牌 2h + 刷新令牌）；**放在 `ti-common`**，网关与六个服务共用同一套签发/解析（网关以排除 `spring-boot-starter-web` 的方式依赖，见 P-10 与 1.1.12 ⑥） | M | `ti-common/.../security/JwtUtils.java` | 1.2.10 | AC — · plan 7.4 | 验证：1.2.10 转绿 + 4.1.3 网关用例。判据：有效期取自配置而非硬编码；网关与服务的解析结果一致 |
+| [x] | 1.2.12 | [IMPL] | `TiCommonAutoConfiguration` + `AutoConfiguration.imports`：注册 `GlobalExceptionHandler`、`TraceIdFilter`（仅 SERVLET 应用）、`JacksonConfig`、`JwtUtils`（仅当配 `ti.jwt.secret`）；**MyBatis-Plus 不在此注册**，改由需要数据库的模块显式 `@Import(MybatisPlusConfig.class)` | S | `ti-common/.../config/TiCommonAutoConfiguration.java`、`ti-common/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` | 1.2.5、1.2.7、1.2.8、1.2.11 | AC — · plan 2.6 S-01、6.1 | 验证：`mvn -pl ti-common test -Dtest=TiCommonAutoConfigurationTest`，并启动 servlet 服务看响应头回传 traceId。判据：Servlet 应用里四类 Bean 就位；网关（REACTIVE）启动无 `NoClassDefFoundError`；未配 `ti.jwt.secret` 时 `JwtUtils` 不注册 |
 
 ### 1.3 数据库基线 [Phase 1]
 
-> 本节按**建议执行序**排列（`1.3.1 → 1.3.6 → 1.3.7 → 1.3.8 → 1.3.2 → 1.3.9 → 1.3.10 → 1.3.4 → 1.3.5`），故 ID 非升序。原 1.3.1/1.3.3 因体积达 `L` 已按 prompt 规则 3 拆分（见 §变更记录 v2.0）。
+> 本节按**建议执行序**排列（`1.3.0 → 1.3.1 → 1.3.6 → 1.3.7 → 1.3.8 → 1.3.2 → 1.3.9 → 1.3.10 → 1.3.4 → 1.3.5`），故 ID 非升序。原 1.3.1/1.3.3 因体积达 `L` 已按 prompt 规则 3 拆分（见 §变更记录 v2.0）。
+
+> **v4.0 起本节分两组，表数由 24 降到 17。** **S1 组**（1.3.0~1.3.5，产出 `V1` + `V2`）在 **M0** 执行；**S3/S4 组**（1.3.11/1.3.12）分别在 **M3 / M4 验收通过后**执行。理由见 `db-design.md` §12.8：段后的表在里程碑未到时其结构仍在变，提前建等于把未验证的结构固化成基线，而 `V1` 一旦发布只能追加、不能修改。**它们仍列在本节，是因为都属"数据库基线"职责、不属任何业务 Phase**——执行时点以各行的准入条件为准，**不以所在 Phase 号为准**。
+>
+> **v4.0 的两处结构变化（相对 v3.0）：** ① `V3` 原为「M2 分析域 6 张」，因预测整域裁撤 + `mth_demand` 上移到 `V1`（M1 就要物化月度需求），该段取消；`V3` 现在是 **M3 教学域 6 张**、`V4` 是 **M4 报告域 1 张**，原 `V5` 不复存在。② `V1` 由 24 张降到 **17 张**（主题库 7 + 采集 2 + 治理 2 + 系统 6）。
 
 | 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | 1.3.1 | [IMPL] | `V1__init_schema.sql`（第 1 段）：附录 B **九个业务实体**（含 `job_post_history`、`case_kp` 关联表）。表名严格按 plan 4.2 映射，**不自造同义词**。结构要点：① `job_post` **不做年度 RANGE 分区**（分区表唯一键须含分区列且不支持外键，与 REQ-03/BI-02 去重冲突，见 db-design DBD-01/DB-DV-01）；② `job_post` 增 `url_hash BINARY(32)`（长 URL 超 3072 字节无法直接建唯一索引）、`job_title_id`（归一结果回溯）、生成列 `stat_month`（由发布时间推导，避免两处口径）；③ `mth_demand` 用 `headcount_state` / `validity_state` 三态列替代布尔（布尔装不下「未判定」，见 DB-CF-03/DBCR-04）；④ `std_position.is_ai_related` 为**可空三态** `TINYINT(1) NULL`（1=是 / 0=否 / NULL=未判定），**不得写 `NOT NULL DEFAULT 0`**（默认 0 会把未判定伪装成「否」，见 DB-CF-06、D-35） | M | `ti-collection/src/main/resources/db/migration/V1__init_schema.sql` | 1.2.9 | ARCH-AD-03/AD-04 · AC — · spec 附录 B · plan 4.2/4.3/4.5 · db-design §5 | 验证：`mvn -pl ti-collection flyway:info` 或空库启动迁移。判据：9 张业务表存在；`SHOW CREATE TABLE job_post` 无 `PARTITION`、有 `url_hash`/`stat_month`；`is_ai_related` 的 `IS_NULLABLE=YES` 且无 `DEFAULT 0` |
-| [ ] | 1.3.6 | [IMPL] | `V1__init_schema.sql`（第 2 段·组 A）：**采集与治理域**的支撑/关联表，按 `db-design.md` 表清单的服务归属逐张落地（表名、列名、类型照抄，不合并、不省略） | M | 同 1.3.1 | 1.3.1 | ARCH-AD-03 · AC — · plan 4.2（db-design §5、§9） | 验证：迁移后 `SELECT TABLE_NAME FROM information_schema.TABLES` 与 db-design 组 A 清单逐张比对。判据：组 A 表全部存在且列数与 db-design 一致，无多建/少建 |
-| [ ] | 1.3.7 | [IMPL] | `V1__init_schema.sql`（第 3 段·组 B）：**分析与教学、报告、系统域**的支撑/关联表，同 1.3.6 照抄规则；本段含 `imp_row_result`（逐行受理留痕，AC-01/AC-09 的落地点）与 `sys_param`（`is_confirmed` 列） | M | 同 1.3.1 | 1.3.6 | ARCH-AD-03 · AC — · plan 4.2/5.1（db-design §5） | 验证：同 1.3.6 的清单比对。判据：组 A+B 合计等于 db-design 支撑表总数（**39**，DB-DV-04）；`imp_row_result` 与 `sys_param.is_confirmed` 存在 |
-| [ ] | 1.3.8 | [IMPL] | `V1__init_schema.sql`（第 4 段）：全部索引、唯一键与外键。唯一键必须覆盖 BI-02（`source_channel+source_url` 等价于 `url_hash`）、BI-03（企业×标准岗位×自然月）、`annual_report(report_year)` | M | 同 1.3.1 | 1.3.7 | ARCH-AD-03/AD-04 · AC — · plan 4.3、db-design §6 | 验证：`SHOW INDEX FROM <各表>` + 重复插入用例。判据：三条业务唯一键各自对应的索引存在且非空；外键全部 `ON DELETE RESTRICT`（业务表禁物理删） |
-| [ ] | 1.3.2 | [IMPL] | `R__seed_dict.sql`：6 角色、24 行权限点、来源/学历/经验/资源类型字典、MET-01~10 指标编码与默认参数（热度权重 50/30/20 标注「建议值非验收基准」），并写入 `metric_catalog`（10 行）、`sys_param`（未被 spec 确认的参数置 NULL + `is_confirmed=0`，**不得填建议值冒充已确认**）。可重复执行（`INSERT … ON DUPLICATE KEY UPDATE`） | M | 同目录 `R__seed_dict.sql` | 1.3.8 | AC — · spec 4.4、plan 4.5、db-design §5.3 | 验证：连跑两次迁移 + `SELECT COUNT(*)`。判据：6 角色、24 权限点、`metric_catalog` = 10 行；未确认参数 `is_confirmed=0` 且值为 NULL；二次执行行数不变 |
-| [ ] | 1.3.9 | [IMPL] | `V2__grants_and_views.sql`（第 1 段）：`ti_migrator`（DDL，仅 Flyway 使用）+ 7 个运行账号；**各账号只对自己拥有的表有 DML**，跨服务读只授视图 `SELECT`；业务表一律不给物理 `DELETE`（只允许逻辑删除）；`sys_op_log` 对应用账号只 `INSERT/SELECT`；`ti_analysis` 需对 `post_skill_tag`、`mth_demand`、`forecast_batch`/`forecast_result`、`model_version`/`model_eval`、`metric_catalog` 有 DML（**分析侧写自己的表，不写 collection/governance 的表**） | M | `ti-collection/src/main/resources/db/migration/V2__grants_and_views.sql` | 1.3.8 | ARCH-AD-03 · AC — · plan 4.1/4.5、3.3 R1、NFR-10 | 验证：逐账号 `SHOW GRANTS FOR 'ti_x'@'%'`。判据：无任何运行账号被授 `DELETE`；`ti_analysis` 对 `job_post` 无 INSERT/UPDATE/SELECT；账号数 = 7 + 1 迁移账号 |
-| [ ] | 1.3.10 | [IMPL] | `V2__grants_and_views.sql`（第 2 段）：**四个**跨服务只读视图 `v_post_for_analysis`（只含最新快照版本；暴露 `stat_month`、`job_title_id`、`is_ai_related`（经 `job_title.std_position_id` join 得出，供 MET-03），企业/岗位归属经 `job_title` join 得出）、`v_title_for_analysis`、`v_enterprise_for_report`、**`v_post_pending_extract`（新增，供 5.7.5 的 `ExtractJob` 读待抽取行：列仅 `id`/`jd_text`/`skill_extract_state`/`extract_retry_count`/`extract_next_retry_at`，行过滤 `skill_extract_state = '未抽取'`）**，**全部显式声明 `SQL SECURITY DEFINER` 并由 `ti_migrator` 创建**（写成 INVOKER 会让 analysis 报权限错，进而被「修」成授表权限，边界失守） | M | 同 1.3.9 | 1.3.9 | ARCH-AD-03 · AC — · plan 4.1、db-design §6.4 | 验证：`SHOW CREATE VIEW` + 以 `ti_analysis` 身份查四个视图。判据：四个视图 `SECURITY_TYPE=DEFINER`；`v_post_for_analysis` 含 `stat_month/job_title_id/is_ai_related` 三列且只返最新快照；`v_post_pending_extract` 只返 `skill_extract_state='未抽取'` 的行且**不含薪资/企业/城市等业务列**；`ti_analysis` 仍无法读 `job_post` 表 |
+| [ ] | 1.3.0 | [IMPL] | **建表前置门禁（核对与签署，不含裁决）**：`db-design.md` §8.3 的 **DB-TBD-05** 已于 db-design v0.12 裁决为「`job_post.education` / `experience` 用枚举『未标注』+ `NOT NULL DEFAULT '未标注'`」（DB-CF-07），**本任务不做裁决**。要做的是：① 逐条核对 §8.3 的逐列清单与 §6.2 各表「空 / 默认」两列是否一致，不一致以 §8.3 为准回改 §6.2；② 核对 §6.0 的「缺失」总则与 §8.3 无冲突；③ 签署该节。**这是本节唯一一条产出文档而非代码的 IMPL 任务**：它不产出 DDL，但产出的是全部 DDL 的唯一输入。为什么必须先做——`V1` 一旦发布就是基线，之后只能追加迁移（plan 4.5「只前进不修改」） | S | `db-design.md` §8.3 / §12.1（核对与签署记录） | 无（本节起点） | DC-07、D-35、BI-12 · spec 附录 B.2/B.4/B.5/B.8 · db-design §8.3、§12.2 DB-CF-07 | 验证：逐列比对 §8.3 与 §6.2 的「空 / 默认」两列。判据：**§8.3 中不再出现「待裁决」字样**；逐列在 §6.2 均能查到对应字段且空/默认值一致（`education` / `experience` 须为 `否` / `'未标注'`）；§12.1 的 DB-TBD-05 标记为已裁决 |
+| [ ] | 1.3.1 | [IMPL] | `V1__init_schema.sql`（第 1 段·**主题库核心 7 张**）：`ent_enterprise`、`std_position`、`job_title`、`job_post`、`mth_demand`、`skill_tag`、`post_skill_tag`。表名严格按 plan 4.2 映射，**不自造同义词**。结构要点：① `job_post` **不做年度 RANGE 分区**（分区表唯一键须含分区列且不支持外键，与 REQ-03/BI-02 去重冲突，见 db-design DBD-01/DB-DV-01）；② `job_post` 增 `url_hash BINARY(32)`（长 URL 超 3072 字节无法直接建唯一索引）、`job_title_id`（归一结果回溯）、生成列 `stat_month`；③ `std_position.is_ai_related` 为**可空三态** `TINYINT(1) NULL`，**不得写 `NOT NULL DEFAULT 0`**（DB-CF-06、D-35）；④ `mth_demand` **在本段**（M1 就要物化），其 `headcount_state` / `validity_state` 三态随之落地（DB-CF-03）；⑤ 所有「可能没有值」的列按 §8.3 逐列清单落地，**不得自行新增默认值**；⑥ `job_post.education` / `experience` 为 **`NOT NULL DEFAULT '未标注'`**、CHECK 值域必须含「未标注」（DB-CF-07）；⑦ **`skill_tag` 增 `category VARCHAR(8) NOT NULL`**（`CK-31`：技能/工具/工程能力，单值），**`post_skill_tag` 不含 `dimension` 列**、`uk_pst` 只有 (`post_id`,`skill_tag_id`) 两列——维度是标签自身的 1:1 属性，原 `skill_tag_dimension` 表已裁撤（DB-CUT-09） | M | `ti-collection/src/main/resources/db/migration/V1__init_schema.sql` | 1.3.0 | ARCH-AD-03/AD-04 · AC-13/14 · spec 附录 B · plan 4.2/4.3/4.5 · db-design §5、§8.3、§12.8 | 验证：`mvn -pl ti-collection flyway:info` 或空库启动迁移。判据：7 张表存在；`SHOW CREATE TABLE job_post` 无 `PARTITION`、有 `url_hash`/`stat_month`；`is_ai_related` 的 `IS_NULLABLE=YES` 且无 `DEFAULT 0`；**`education` / `experience` 的 `IS_NULLABLE=NO` 且 `COLUMN_DEFAULT='未标注'`**；**`course`、`annual_report`、`forecast_batch` 均不存在**；`skill_tag.category` 存在且 `IS_NULLABLE=NO`；`SHOW CREATE TABLE post_skill_tag` 中**无 `dimension` 列** |
+| [ ] | 1.3.6 | [IMPL] | `V1__init_schema.sql`（第 2 段·组 A·**S1，M0 执行**）：**采集与治理域 4 张**（采集 2：`imp_task`、`imp_row_result`；治理 2：`dq_rule`、`dq_issue`），按 `db-design.md` §12.8 的 S1 清单逐张落地（表名、列名、类型照抄）。要点：**`dq_issue` 已吸收原 `dq_rule_run` 与 `dq_fix_log` 的字段**（`rule_id`、`before_value`、`after_value`、`detected_at`，db-design v0.15 **DB-CUT-16**）；**命中数不设 `hit_count` 列**，由 `GROUP BY rule_id COUNT(*)` 得出，索引 `ix_issue_rule(rule_id, detected_at)` 支撑。另：**`imp_task` 不含 `file_id`**，改存 `file_name` + `storage_path`（`resource_file` 已裁撤，DB-CUT-10）；**`imp_field_map` 不建**（DB-CUT-02） | M | 同 1.3.1 | 1.3.1 | ARCH-AD-03 · AC — · plan 4.2（db-design §5、§9、§12.8） | 验证：迁移后 `SELECT TABLE_NAME FROM information_schema.TABLES` 与 db-design S1 清单逐张比对。判据：组 A 4 张表全部存在且列数与 db-design 一致；`dq_issue` 含 `rule_id` / `before_value` / `after_value` / `detected_at` 且**无 `hit_count`**；`imp_task` **无 `file_id`** 而有 `file_name` / `storage_path`；**S1 累计 11 张**（7 + 4），无多建/少建 |
+| [ ] | 1.3.7 | [IMPL] | `V1__init_schema.sql`（第 3 段·组 B·**S1，M0 执行**）：**系统域 6 张**——`sys_user`、`sys_role`、`sys_user_role`、`sys_approval`、`sys_op_log`、`sys_param`，同 1.3.6 照抄规则。要点：`sys_param` 含 `is_confirmed`；`sys_op_log` 含 `event_type` / `user_agent`（`sys_login_log` 已并入）。**不建** `sys_perm` / `sys_role_perm`（功能权限由角色枚举 + 注解承载）、`sys_param_history`（变更记 `sys_op_log`）、`sys_dict` / `sys_dict_item` / `metric_catalog`。**本段不含教学与报告域的表**——分别归 1.3.11（M3）/1.3.12（M4） | M | 同 1.3.1 | 1.3.6 | ARCH-AD-03 · AC — · plan 4.2/5.1（db-design §5、§12.8） | 验证：同 1.3.6 的清单比对。判据：**S1 合计 17 张**（主题库 7 + 采集治理 4 + 系统 6）；`sys_param.is_confirmed`、`sys_op_log.event_type` 存在；**两条反向断言**：① **两轮（v0.10 与 v0.15）裁撤/合并的 24 个对象一张都不存在**——完整清单见 `db-design.md` §12.7.1（8 个：`sys_dict`/`sys_dict_item`/`imp_field_map`/`ent_alias`/`std_position_alias`/`metric_catalog`/`report_file`/`sys_login_log`）与 §12.7.2（16 个：`job_post_history`/`skill_tag_dimension`/`resource_file`/`target_enterprise`/`forecast_batch`/`forecast_result`/`model_version`/`model_eval`/`adj_package`/`adj_suggestion`/`adj_case`/`sys_perm`/`sys_role_perm`/`sys_param_history`/`dq_rule_run`/`dq_fix_log`）；② 延后到 M3/M4 的 7 张表也不存在（`course`、`knowledge_point`、`kp_skill_tag`、`project_case`、`case_kp`、`course_update_suggestion`、`annual_report`） |
+| [ ] | 1.3.8 | [IMPL] | `V1__init_schema.sql`（第 4 段·**仅 S1 的 17 张表**）：索引、唯一键与外键。唯一键须覆盖 BI-02（`url_hash` 承担 `source_channel+source_url` 的等价性，`UK-06`/`UK-07`）、BI-03（`mth_demand` 的 `UK-09`）、BI-05（`skill_tag.name_norm`）、BI-01（`CK-80`）。`annual_report(report_year)` 的 `UK-31` 随 1.3.12 建 | M | 同 1.3.1 | 1.3.7 | ARCH-AD-03/AD-04 · AC — · plan 4.3、db-design §6、§12.8 | 验证：`SHOW INDEX FROM <S1 各表>` + 重复插入用例。判据：`UK-06`/`UK-07`/`UK-09` 等 S1 内唯一键存在且非空；外键全部 `ON DELETE RESTRICT`；**S1 内不存在指向未建表的外键**（否则 `V1` 直接执行失败） |
+| [ ] | 1.3.2 | [IMPL] | `R__seed.sql`：**6 个角色**（含 `role_class` 与 `data_scope`）、`sys_param`（未被 spec 确认的参数置 NULL + `is_confirmed=0`，**不得填建议值冒充已确认**）。**不写入权限点**（`sys_perm` 已裁撤，功能权限由 `@PreAuthorize` 注解 + 角色枚举承载）。可重复执行（`INSERT … ON DUPLICATE KEY UPDATE`） | S | 同目录 `R__seed.sql` | 1.3.8 | AC-40 · spec 4.1/4.4、plan 4.5、db-design §5.3 | 验证：连跑两次迁移 + `SELECT COUNT(*)`。判据：`sys_role` 恰 6 行；未确认参数 `is_confirmed=0` 且值为 NULL；**不存在 `sys_perm` 或字典表的种子语句**；二次执行行数不变 |
+| [ ] | 1.3.9 | [IMPL] | `V2__grants_and_views.sql`（第 1 段·**只授 S1 的 17 张表**）：`ti_migrator`（DDL，仅 Flyway 使用）+ 7 个运行账号；**各账号只对自己拥有的表有 DML**，跨服务读只授视图 `SELECT`；业务表一律不给物理 `DELETE`（只允许逻辑删除）；`sys_op_log` 对应用账号只 `INSERT/SELECT`。`ti_analysis` 在本段拿到 `mth_demand`、`post_skill_tag` 的 DML（二者已在 `V1`） | M | `ti-collection/src/main/resources/db/migration/V2__grants_and_views.sql` | 1.3.8 | ARCH-AD-03 · AC — · plan 4.1/4.5、3.3 R1、NFR-10、db-design §12.8 | 验证：逐账号 `SHOW GRANTS FOR 'ti_x'@'%'`。判据：无任何运行账号被授 `DELETE`；`ti_analysis` 对 `job_post` 无 INSERT/UPDATE/SELECT；账号数 = 7 + 1 迁移账号；**不存在指向 M3/M4 表的授权记录**（比对 S1 清单） |
+| [ ] | 1.3.10 | [IMPL] | `V2__grants_and_views.sql`（第 2 段·**视图只依赖 S1 的表，故可在 M0 建**）：**四个**跨服务只读视图 `v_post_for_analysis`（暴露 `stat_month`、`job_title_id`、`is_ai_related`、企业/岗位归属）、`v_title_for_analysis`、`v_enterprise_for_report`、`v_post_pending_extract`（供 `ExtractJob` 读待抽取行），**全部显式 `SQL SECURITY DEFINER` 并由 `ti_migrator` 创建**（写成 INVOKER 会让 analysis 报权限错，进而被「修」成授表权限，边界失守） | M | 同 1.3.9 | 1.3.9 | ARCH-AD-03 · AC — · plan 4.1、db-design §6.4 | 验证：`SHOW CREATE VIEW` + 以 `ti_analysis` 身份查四个视图。判据：四个视图 `SECURITY_TYPE=DEFINER`；`v_post_for_analysis` 含 `stat_month/job_title_id/is_ai_related` 三列；`v_post_pending_extract` 只返 `skill_extract_state='未抽取'` 的行；`ti_analysis` 仍无法读 `job_post` 表 |
 | [ ] | 1.3.4 | [IMPL] [P] | `application-db.yml`：Hikari 池参数、Flyway 开关。**`ti-collection` 为唯一迁移执行者，其余服务 `spring.flyway.enabled=false`**（多服务并发迁移会争 `flyway_schema_history` 锁）；Flyway 的 `url/user/password` 单独指向 `ti_migrator`，**不复用运行账号** | S | `ti-collection/src/main/resources/application-db.yml` | 1.3.9 | ARCH-AD-03 · AC — · plan 4.5、E-01 | 验证：七服务同启。判据：仅 collection 日志出现 Flyway 迁移；其余六服务 `flyway.enabled=false` 且 `ddl-auto=validate` 通过 |
-| [ ] | 1.3.5 | [TEST] | `DbPrivilegeTest`（连真实库的集成测试）：`ti_analysis` 对 `job_post` 的 INSERT/UPDATE → `Access denied`；**对 `job_post` 的 SELECT 同样被拒**；对 `v_post_for_analysis` 与 `v_post_pending_extract` 的 SELECT 成功；`ti_collection` 写 `enterprise` 被拒；全库不存在物理 `DELETE` 授权 | M | `ti-arch-test/src/test/java/com/njuit/ti/arch/DbPrivilegeTest.java` | 1.3.10 | ARCH-AD-03 · AC — · plan 4.1、3.3 R1、db-design §6.4 | 验证：`mvn -pl ti-arch-test test -Dtest=DbPrivilegeTest`（需真实 MySQL）。判据：五类断言全绿；用例以真实账号连接，**不得用 root 运行** |
+| [ ] | 1.3.5 | [TEST] | `DbPrivilegeTest`（连真实库的集成测试）：`ti_analysis` 对 `job_post` 的 INSERT/UPDATE → `Access denied`；**对 `job_post` 的 SELECT 同样被拒**；对 `v_post_for_analysis` 与 `v_post_pending_extract` 的 SELECT 成功；`ti_collection` 写 `ent_enterprise` 被拒；全库不存在物理 `DELETE` 授权 | M | `ti-arch-test/src/test/java/com/njuit/ti/arch/DbPrivilegeTest.java` | 1.3.10 | ARCH-AD-03 · AC — · plan 4.1、3.3 R1、db-design §6.4 | 验证：`mvn -pl ti-arch-test test -Dtest=DbPrivilegeTest`（需真实 MySQL）。判据：五类断言全绿；用例以真实账号连接，**不得用 root 运行** |
 
-**1.3 检查点**：空库启动 `ti-collection` 自动建表成功；`ddl-auto=validate` 通过；重复启动不重复插种子；`flyway_schema_history` 有 `V1`、`V2` 与 `R__` 记录；`SHOW GRANTS` 与 1.3.9 的清单逐条相符。
+| [ ] | 1.3.11 | [IMPL] | `V3__teaching_schema.sql`（**S3 段·M3 验收通过后执行**）：6 张——`course`、`knowledge_point`、`kp_skill_tag`、`project_case`、`case_kp`、`course_update_suggestion`。要求：① 触发器 `TR-01`（删除案例时若 `case_kp` 计数为 0 则 `SIGNAL SQLSTATE '45000'`，DC-09）；② `course_update_suggestion` 的 `CK-57`（`approver_id IS NULL OR approver_id <> proposer_id`，教师不可自批）；③ **本段自带 `ti_resource` 对这 6 张表的授权**——权限随表走，不回头改已发布的 `V2`；④ `project_case` 用 `file_name` / `storage_path` / `content_type` / `size_bytes` 四列承载文件元信息，**无 `file_id`**（`resource_file` 已裁撤，DB-CUT-10）；⑤ **不得提前执行**：M2 未跑通真实指标时无法判断 `kp_skill_tag` 的列是否够用；⑥ **本段另建视图 `v_course_skill_coverage` 并授 `ti_analysis` SELECT**（`course` → `knowledge_point` → `skill_tag` 三表投影，列见 `db-design` §6.4）——REQ-27 的供给侧读通道；**必须建在本段**，因为三张底层表此时才存在，给不存在的表建视图会直接报错（与「给不存在的表授权会留假记录」同类） | M | `ti-collection/src/main/resources/db/migration/V3__teaching_schema.sql` | 1.3.5 **且** M2 验收通过 | REQ-23~26 · AC-29~32、AC-59~61 · **REQ-27（视图部分）** · plan 4.2、db-design §7.4、§6.4、§12.8 | 验证：`flyway:info` 到 V3 + 触发器用例 + `SHOW GRANTS FOR 'ti_analysis'@'%'`。判据：6 张表存在；`TR-01` 在 `information_schema.TRIGGERS` 中可见且 `ACTION_TIMING=BEFORE`；删光关联知识点的案例被拒；自批被 `CK-57` 拒绝；授权只新增这 6 张表 **+ 1 个视图**，`V2` 已授范围未被改动；`v_course_skill_coverage` 的 `DEFINER` 为 `ti_migrator`（非 `INVOKER`，否则 `ti_analysis` 读时无底层表权限而报错） |
+| [ ] | 1.3.12 | [IMPL] | `V4__report_schema.sql`（**S4 段·M4 验收通过后执行**）：1 张——`annual_report`，含 **`docx_path` / `pdf_path` / `xlsx_path`** 三列 `VARCHAR(500) NULL`（`report_file` 已裁撤 DB-CUT-05，`resource_file` 已裁撤 DB-CUT-10，故不再有 `*_file_id` 也不再有外键）、`snapshot_meta`（`CK-66` 非空，REQ-32「可追溯当时口径」）、`UK-31 (report_year)`（D-17 一年一份）。三列各存**文件存储相对路径**，NULL 表示该格式尚未导出。**本段自带 `ti_report` 授权** | S | `ti-collection/src/main/resources/db/migration/V4__report_schema.sql` | 1.3.11 **且** M3 验收通过 | REQ-30/31/32 · AC-37~39 · db-design §12.8 | 验证：`flyway:info` 到 V4 + 同年度重复插入。判据：`annual_report` 存在且 `docx_path`/`pdf_path`/`xlsx_path` 三列齐备、**无任何 `*_file_id` 列**；`UK-31` 使同 `report_year` 第二次插入报错；`snapshot_meta` 非空约束生效 |
+> **1.3.13 已废止。** 原 `V5__report_schema.sql`（S5 段，M4）在 v4.0 并入 `V4`（1.3.12）——建表段由 5 段压回 4 段后不存在 `V5`。保留编号是为了让「1.3.11~1.3.13 是那段表任务」的旧引用有个落点，**执行时跳过**。
+
+**1.3 检查点（M0 门禁）**：空库启动 `ti-collection` 自动建表成功；`ddl-auto=validate` 通过；重复启动不重复插种子；`flyway_schema_history` 有 `V1`、`V2` 与 `R__` 记录；`SHOW GRANTS` 与 1.3.9 的清单逐条相符；**表数恰为 17，且 M3/M4 的 7 张一张不存在**。
+
+**S3/S4 门禁**：执行 1.3.11/1.3.12 前，对应里程碑（M2/M3）的验收记录必须已存在；执行后 `flyway_schema_history` 多一条 `V3`/`V4`；**不得回改已发布的 `V1`**——`git log --oneline -- ti-collection/src/main/resources/db/migration/V1__init_schema.sql` 应只有一次提交（plan 4.5「只前进不修改」）。
 
 ### 1.4 网关、注册与日志 [Phase 1]
 
@@ -232,7 +245,7 @@
 | [ ] | 1.5.1 | [IMPL] [P] | Vite + Vue3 + TS 工程，依赖锁定显式版本：`vue`、`vue-router`、`pinia`、`axios`、`element-plus`、`echarts`、`dayjs` | S | `frontend/package.json`、`frontend/vite.config.ts` | — | AC — · plan 2.2、DV-04 | 验证：`npm ci && npm run build`。判据：`package.json` 全部为显式版本（无 `^`/`~`/`latest`）；产物可构建 |
 | [ ] | 1.5.2 | [IMPL] [P] | 目录树：`views/ components/ layouts/ api/ stores/ router/ styles/ composables/ types/` | S | `frontend/src/` 目录树 | 1.5.1 | AC — · plan 6.3 | 验证：`ls frontend/src`。判据：八个目录齐备；`types/` 存在（4.8.3 的产出位置） |
 | [ ] | 1.5.3 | [IMPL] [P] | `request.ts`：`baseURL=/api/v1`、注入 `Authorization` 与 `X-Trace-Id`、`code!=0` 统一提示、401 跳登录、**不吞错误只提示** | M | `frontend/src/api/request.ts` | 1.5.1、1.5.9、1.5.10 | AC — · plan 6.1、6.4 | 验证：1.5.10 转绿 + DevTools 观察一次 401。判据：4xxxx 走 Toast、5xxxx 走弹窗且带 traceId；组件层只处理 `ok` 分支 |
-| [ ] | 1.5.4 | [IMPL] [P] | 路由骨架：19 条路由占位（**与 plan 6.3 的 19 个视图一一对应**：含 `/import/:taskId/rows` 子路由、`/profile` 不在 `/system/*` 下）+ 守卫（未登录跳 `/login`；已登录按角色过滤菜单） | M | `frontend/src/router/index.ts` | 1.5.1 | AC — · plan 7.1、6.3 | 验证：匿名访问受保护路由 + 三角色登录后看菜单。判据：19 条路由可导航到占位页；越权菜单不渲染（**仅可见性，不作安全边界**，plan 7.1） |
+| [ ] | 1.5.4 | [IMPL] [P] | 路由骨架：20 条路由占位（**与 plan 6.3 的 20 个视图一一对应**：含 `/import/:taskId/rows` 子路由、`/profile` 不在 `/system/*` 下）+ 守卫（未登录跳 `/login`；已登录按角色过滤菜单） | M | `frontend/src/router/index.ts` | 1.5.1 | AC — · plan 7.1、6.3 | 验证：匿名访问受保护路由 + 三角色登录后看菜单。判据：20 条路由可导航到占位页；越权菜单不渲染（**仅可见性，不作安全边界**，plan 7.1） |
 | [ ] | 1.5.5 | [IMPL] [P] | Pinia：`stores/user.ts`（token/角色/数据范围）、`stores/dict.ts`（字典缓存）、`stores/filter.ts`（全局筛选条件与时间窗） | M | 3 个 store 文件 | 1.5.1 | AC — · plan 4.4 | 验证：6.1.2 登录后读 store。判据：三角色 `dataScope` 值不同；`filter` 时间窗默认为空（**不得预填「全部时间」**） |
 | [ ] | 1.5.6 | [IMPL] [P] | 设计变量与全局样式：颜色、间距、圆角、字号；**不引入 UI 框架默认主题覆盖以外的自定义皮肤** | S | `frontend/src/styles/variables.css`、`global.css` | 1.5.1 | AC — · spec D-29 | 验证：`npm run build` + 目视。判据：变量集中定义、组件内无散落色值；无额外皮肤包依赖 |
 | [ ] | 1.5.7 | [IMPL] [P] | `BaseChart.vue`：ECharts 按需引入封装，含自适应、空态、**不可计算态**（显示原因文案而非 0）、口径版本角标插槽 | M | `frontend/src/components/BaseChart.vue` | 1.5.1 | AC — · spec BI-12 · plan 5.4、6.3 | 验证：6.3.1 用例中的不可计算场景。判据：`value=null` 时渲染 `reason` 文案且**不渲染 0**；按需引入（产物不含全量 echarts） |
@@ -269,7 +282,7 @@
 | [ ] | 2.1.5 | [TEST] | 状态机枚举测试：`ImportTaskState`、`SuggestionState`、`ReportState`、`ReviewState`——合法转移通过、非法转移抛 `40901` | S | `ti-common/.../enums/StateMachineTest.java` | 1.2.3 | AC — · plan 5.1、3.5 | 验证：`mvn -pl ti-common test -Dtest=StateMachineTest`。判据：四张转移表逐条覆盖（合法 + 非法各一例），非法转移断言异常码 `40901` |
 | [ ] | 2.1.6 | [IMPL] | 上述 4 个状态枚举 + `canTransitTo()` | S | `ti-common/.../enums/` 下 4 文件 | 2.1.5 | AC — · plan 5.1 | 验证：2.1.5 转绿。判据：转移规则集中在枚举内（`Map` 或 `switch`），不存在散落到服务层的状态判断 |
 | [ ] | 2.1.7 | [TEST] | `MetricValue` 与 `MetricCode`：`value` 为 null 时**必带 `reason`**、`calculatorVersion` 必填；`deltaType` 只能是 `YOY/CHAIN/PP` | S | `ti-analysis/.../domain/metric/MetricValueTest.java` | 1.2.3 | AC — · spec BI-12 · plan 5.4 | 验证：`mvn -pl ti-analysis test -Dtest=MetricValueTest`。判据：`new MetricValue(null, null)` 构造即抛异常（**编译期或构造期拦住「返回 0」**）；三 `deltaType` 之外的值不可构造 |
-| [ ] | 2.1.8 | [IMPL] | `MetricCode`（MET-01~10）、`MetricValue`、`DeltaType` | S | `ti-analysis/.../domain/metric/` 下 3 文件 | 2.1.7 | AC — · spec MET-01~10 | 验证：2.1.7 转绿。判据：`MetricCode` 十项与 spec MET 编号一一对应，无增删 |
+| [ ] | 2.1.8 | [IMPL] | `MetricCode`（MET-01~04、MET-06~10）、`MetricValue`、`DeltaType` | S | `ti-analysis/.../domain/metric/` 下 3 文件 | 2.1.7 | AC — · spec **MET-01~04、MET-06~10（9 项）** | 验证：2.1.7 转绿。判据：`MetricCode` 十项与 spec MET 编号一一对应，无增删 |
 | [ ] | 2.1.9 | [TEST] | `CountUnit`（`POSTS/POSITIONS/DEMANDS`）与 `MonthPeriod` 值对象：月份格式 `YYYY-MM`、季度拆天/年度拆月的粒度推导 | S | `ti-analysis/.../domain/metric/PeriodTest.java` | 1.1.2 | AC — · spec MET-01、MET-06 · OI-10 | 验证：同上。判据：`2026-13` 被拒；季度→起止日期、年度→12 个月的推导逐例断言 |
 | [ ] | 2.1.10 | [IMPL] | `CountUnit`、`MonthPeriod`、`TimeGranularity` | S | `ti-analysis/.../domain/metric/` 下 3 文件 | 2.1.9 | AC — · spec MET-01 | 验证：2.1.9 转绿。判据：粒度推导只在 `MonthPeriod` 内实现一次，服务层不得重复拼日期 |
 
@@ -308,8 +321,8 @@
 | [ ] | 2.3.6 | [IMPL] | `DqIssue` + `QualityIssueType` | S | `ti-governance/.../domain/DqIssue.java` | 2.3.5 | REQ-09 · AC — · spec REQ-06 | 验证：2.3.5 转绿。判据：三问题类型与 AC-07/08/09 三类检测一一对应 |
 | [ ] | 2.3.7 | [TEST] | `CleaningRuleTest`：规则命中条件可序列化、执行只改目标字段、前后对照必留 | S | `ti-governance/.../domain/CleaningRuleTest.java` | 2.3.6 | REQ-07 · AC — · plan 5.1 | 验证：同上。判据：执行后非目标字段逐一相等断言（不是只断目标字段变化） |
 | [ ] | 2.3.8 | [IMPL] | `CleaningRule` + `CleaningDiff` | M | `ti-governance/.../domain/CleaningRule.java`、`CleaningDiff.java` | 2.3.7 | REQ-07 · AC — · spec REQ-07 | 验证：2.3.7 转绿。判据：`CleaningDiff` 逐字段记录 before/after，可据此回退 |
-| [ ] | 2.3.9 | [TEST] | `AdjustmentSuggestionTest`：建议必须附依据数据与配套清单；`suggestionType` 不在本期强制分级（C.3）；年度包条数校验在服务层 | S | `ti-resource/.../domain/AdjustmentSuggestionTest.java` | 2.1.6 | REQ-27 · AC — · D-16、spec C.3 | 验证：`mvn -pl ti-resource test -Dtest=AdjustmentSuggestionTest`。判据：缺依据/缺清单的构造被拒；**领域层不出现「≥4 条」校验**（那是服务层的包级规则） |
-| [ ] | 2.3.10 | [IMPL] | `AdjustmentSuggestion` + `SuggestionItem` | S | `ti-resource/.../domain/AdjustmentSuggestion.java` | 2.3.9 | REQ-27 · AC — · spec REQ-27 | 验证：2.3.9 转绿。判据：`evidence` 为快照对象而非游标引用（避免后续修正改写依据） |
+| [ ] | 2.3.9 | [TEST] | `CourseUpdateSuggestionTest`：建议内容与**依据**均不可为空（REQ-25）；审批人不得等于提交人（`CK-57`）；状态只能按 `待审批 → 已通过/已驳回` 流转 | S | `ti-resource/.../domain/CourseUpdateSuggestionTest.java` | 2.1.6 | REQ-25/26 · AC-31/AC-32 · CK-57 | 验证：`mvn -pl ti-resource test -Dtest=CourseUpdateSuggestionTest`。判据：空 `basis` 构造被拒；`approver==proposer` 抛领域异常；逆向状态流转被拒 |
+| [ ] | 2.3.10 | [IMPL] | `CourseUpdateSuggestion`（含状态机与不自批校验） | S | `ti-resource/.../domain/CourseUpdateSuggestion.java` | 2.3.9 | REQ-25/26 · AC-31/AC-32 | 验证：2.3.9 转绿。判据：状态流转集中在聚合内，服务层不重复判断 |
 | [ ] | 2.3.11 | [TEST] | `AnnualReportTest`：`(年度)` 唯一、快照元数据（起止月份 + 口径版本）必填、归档后不可改 | S | `ti-report/.../domain/AnnualReportTest.java` | 2.1.6 | REQ-30/32 · AC — · D-17 | 验证：`mvn -pl ti-report test -Dtest=AnnualReportTest`。判据：归档态下任何 setter 调用抛异常；快照元数据缺一不可构造 |
 | [ ] | 2.3.12 | [IMPL] | `AnnualReport` + `ReportSnapshot` | M | `ti-report/.../domain/AnnualReport.java` | 2.3.11 | REQ-30 · AC — · D-17 | 验证：2.3.11 转绿。判据：`calculatorVersion` 随快照固化，后续口径调整不回写历史 |
 | [ ] | 2.3.13 | [TEST] | `SysUserTest`：账号唯一、密码 BCrypt 存储、账号不得同时持有三员核心权限（调用 2.4.17 校验器） | S | `ti-system/.../domain/SysUserTest.java` | 2.1.4 | REQ-33/34 · AC — · BI-07 | 验证：`mvn -pl ti-system test -Dtest=SysUserTest`。判据：明文密码不可赋值；三员冲突组合被拒并指出违反项 |
@@ -318,8 +331,6 @@
 | [ ] | 2.3.16 | [IMPL] | `SysOpLog` | S | `ti-system/.../domain/SysOpLog.java` | 2.3.15 | REQ-36 · AC — · spec REQ-36 | 验证：2.3.15 转绿。判据：不可变对象；`traceId` 由构造入参注入而非内部取 MDC（可测性） |
 | [ ] | 2.3.17 | [TEST] | `ReviewTaskTest`：提交人不得为复核人；未复核前业务对象状态不得推进 | S | `ti-system/.../domain/ReviewTaskTest.java` | 2.1.6 | REQ-35 · AC — · BI-07 | 验证：同上。判据：自审被拒；`PENDING` 状态下目标对象状态保持不变 |
 | [ ] | 2.3.18 | [IMPL] | `ReviewTask` | S | `ti-system/.../domain/ReviewTask.java` | 2.3.17 | REQ-35 · AC — · spec REQ-35 | 验证：2.3.17 转绿。判据：通过后记录两个操作人（提交人 + 复核人） |
-| [ ] | 2.3.19 | [TEST] | `ModelVersionTest` 与 `ForecastResultTest`：版本号单调递增、旧版本保留可查、调整理由与操作人必填（D-34 人工优化留痕）；预测结果必须带数据范围与生成时间 | S | `ti-analysis/.../domain/ForecastModelTest.java` | 2.1.6 | REQ-22 · AC — · D-34 | 验证：`mvn -pl ti-analysis test -Dtest=ForecastModelTest`。判据：版本号回退被拒；缺理由/操作人的构造被拒；结果缺数据范围被拒 |
-| [ ] | 2.3.20 | [IMPL] | `ModelVersion`、`ForecastResult`、`ForecastEvaluation` | M | `ti-analysis/.../domain/` 下 3 文件 | 2.3.19 | REQ-18/22 · AC — · spec REQ-18 | 验证：2.3.19 转绿。判据：旧版本不删除（逻辑删以外无物理删除路径）；评估记录与模型版本多对一 |
 
 ### 2.4 领域服务 [Phase 2]
 
@@ -335,8 +346,8 @@
 | [ ] | 2.4.6 | [IMPL] | `MetricCalculator.calcPositionCount`、`calcEnterpriseCount` | M | `ti-analysis/.../domain/metric/MetricCalculator.java` | 2.4.5 | REQ-37/REQ-40 · AC-44 · spec MET-01/04 | 验证：2.4.5 转绿。判据：两方法内不含 SQL；输入为已聚合数据，口径只在本类出现一次 |
 | [ ] | 2.4.7 | [TEST] | `MetricCalculatorRatioTest`：MET-03 AI 协同占比 **PP 差值 ≠ 百分比增长率**（34.7−28.5=6.2 PP，不是 +6.2%）；`is_ai_related` 为 NULL 的岗位**单列未判定数、不按 0 计入分子**，判定完成率不足时占比返回「不可计算」而非 0%（BI-12、D-35）；MET-10 覆盖与质量（分母为导入数据）；MET-02 紧缺数 | M | `ti-analysis/.../domain/metric/MetricCalculatorRatioTest.java` | 2.4.6 | REQ-39/REQ-46/REQ-38 · AC-47/AC-53/AC-46 · D-35、BI-12 | 验证：同上。判据：PP 用例断言 `deltaType=PP` 且值 6.2（**不是 6.2%**）；NULL 场景断言 `undetermined > 0` 且 `ratio` 为「不可计算」 |
 | [ ] | 2.4.8 | [IMPL] | `MetricCalculator.calcAiPositionRatio`、`calcDataQuality`、`calcSkillTagCount` | M | `ti-analysis/.../domain/metric/MetricCalculator.java` | 2.4.7 | REQ-39/REQ-46/REQ-38 · AC-47 · spec MET-02/03/10 | 验证：2.4.7 转绿。判据：NULL 在实现中显式分支（不得依赖 `Boolean.TRUE.equals()` 的隐式 false） |
-| [ ] | 2.4.9 | [TEST] | `MetricCalculatorBoundaryTest`：MET-05 清单缺失返回 `reason=P_TARGET_LIST_MISSING`（**不用系统企业总数当分母**）；MET-08 极差/倍数、最小值为 0 时倍数不可计算；MET-06 三分类归类 | S | `ti-analysis/.../domain/metric/MetricCalculatorBoundaryTest.java` | 2.4.8 | REQ-41/REQ-44/REQ-42 · AC-48/AC-51/AC-49 · OI-12 | 验证：同上。判据：清单缺失用例断言分母**未被替换**（用 spy 或空集合断言调用次数为 0）；最小值 0 时 `reason` 明确 |
-| [ ] | 2.4.10 | [IMPL] | `MetricCalculator.calcTargetCoverage`、`calcRegionCompare`、`calcIndustryTrend` | M | `ti-analysis/.../domain/metric/MetricCalculator.java` | 2.4.9 | REQ-41/REQ-44/REQ-42 · AC-48 · spec MET-05/06/08 | 验证：2.4.9 转绿。判据：覆盖率在清单缺失时直接返回 `MetricValue.uncomputable`，无兜底分支 |
+| [ ] | 2.4.9 | [TEST] | `MetricCalculatorBoundaryTest`：MET-08 极差/倍数、最小值为 0 时倍数不可计算；MET-06 三分类归类；分母为 0 时统一返回 `reason` 而非 0（BI-12） | S | `ti-analysis/.../domain/metric/MetricCalculatorBoundaryTest.java` | 2.4.8 | REQ-44/REQ-42 · AC-51/AC-49 · BI-12 | 验证：同上。判据：最小值 0 时倍数 `reason` 明确；分母 0 用例返回 `value=null` |
+| [ ] | 2.4.10 | [IMPL] | `MetricCalculator.calcRegionCompare`、`calcIndustryTrend`、**`calcTrackDistribution`**（MET-04 的赛道分布与目标企业占比；**不是恢复 `calcTargetCoverage`**——旧算法是「已覆盖 ÷ 外部清单」，新算法是「赛道分布 ÷ 已判定企业数」，不依赖任何外部输入） | S | `ti-analysis/.../domain/metric/MetricCalculator.java` | 2.4.9 | REQ-44/REQ-42/REQ-41 · AC-51/AC-48 · spec MET-06/08/04 | 验证：2.4.9 转绿。判据：三个方法各自单一职责，不共享聚合 SQL；`calcTrackDistribution` 的分母为 `track IS NOT NULL`、未判定数单列返回 |
 | [ ] | 2.4.11 | [TEST] | `SkillHeatTest`：MET-07 三项加权归一化（量纲不同不可直接相加）、权重外置、满分 100；MET-09 明细降序且**输出不含紧缺指数/状态** | S | `ti-analysis/.../domain/metric/SkillHeatTest.java` | 2.4.10 | REQ-43/REQ-45 · AC-50/AC-52 · OI-11、D-23 | 验证：同上。判据：归一化前后量纲对齐断言；权重改配置后结果按预期变化；`PositionDetail` 无 `shortage*` 字段（反射断言） |
 | [ ] | 2.4.12 | [IMPL] | `SkillHeatCalculator`、`PositionDetailRanker` | M | `ti-analysis/.../domain/metric/` 下 2 文件 | 2.4.11 | REQ-43/REQ-45 · AC-50 · spec MET-07/09 | 验证：2.4.11 转绿。判据：权重从 `sys_param` 注入（默认 50/30/20 标「建议值」），不硬编码 |
 | [ ] | 2.4.13 | [TEST] | `CoverageCalculatorTest`：分子=已关联≥1 个**可下载**案例的技能点；分母=全部已维护技能点；未关联标签者不进分母；118/120=98.3% 且能列出未覆盖 2 个 | S | `ti-resource/.../domain/CoverageCalculatorTest.java` | 2.2.18 | REQ-24 · AC-61 · D-32、DC-10 | 验证：`mvn -pl ti-resource test -Dtest=CoverageCalculatorTest`。判据：118/120 用例断言 `98.3`（保留一位小数）；未覆盖清单恰 2 条 |
@@ -403,7 +414,7 @@
 | 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | 3.3.1 | [TEST] | `MetricQueryServiceTest`：单指标返回 `{value, delta, deltaType, reason, calculatorVersion}`；三条件同时筛选返回交集（AC-13）；时间窗缺省时拒绝全量查询 | S | `ti-analysis/.../application/MetricQueryServiceTest.java` | 2.4.12、2.5.2 | SCN-03 · REQ-10 · AC-13 · plan 5.4 | 验证：`mvn -pl ti-analysis test -Dtest=MetricQueryServiceTest`。判据：五字段齐全；时间窗缺失抛 `40001`（**不默认全年**） |
-| [ ] | 3.3.2 | [IMPL] | `MetricQueryService` | M | `ti-analysis/.../application/MetricQueryService.java` | 3.3.1 | SCN-03 · REQ-10 · AC-13 · plan 5.4 | 验证：3.3.1 转绿。判据：调 `MetricCalculator` 而非自行写 SQL；口径版本来自 `metric_catalog` |
+| [ ] | 3.3.2 | [IMPL] | `MetricQueryService` | M | `ti-analysis/.../application/MetricQueryService.java` | 3.3.1 | SCN-03 · REQ-10 · AC-13 · plan 5.4 | 验证：3.3.1 转绿。判据：调 `MetricCalculator` 而非自行写 SQL；口径版本来自 `MetricCatalog` 常量类（v2.9 起不再读 `metric_catalog` 表） |
 | [ ] | 3.3.3 | [TEST] | `MetricBatchServiceTest`：首屏一次取 10 项（**10 次往返视为不通过**）；任一指标失败不影响其余返回 | S | `ti-analysis/.../application/MetricBatchServiceTest.java` | 3.3.2 | SCN-03 · REQ-13 · AC-16 · plan 6.2 | 验证：同上。判据：`verify(repository, times(1))` 级别的调用次数断言；单项失败时其余 9 项仍有值 |
 | [ ] | 3.3.4 | [IMPL] | `MetricBatchService` | M | `ti-analysis/.../application/MetricBatchService.java` | 3.3.3 | SCN-03 · REQ-13 · AC-16 · plan 6.2 | 验证：3.3.3 转绿。判据：批量聚合在一次查询内完成；单项异常被捕获为 `MetricValue.uncomputable` 而非抛出 |
 | [ ] | 3.3.5 | [TEST] | `DimensionQueryServiceTest`：五维任意组合；生成 SQL 走索引（断言执行计划无全表扫） | M | `ti-analysis/.../application/DimensionQueryServiceTest.java` | 3.3.2 | SCN-03 · REQ-10 · AC-13 · NFR-07 | 验证：同上。判据：组合数覆盖 ≥4 组；执行计划用例断言 `type != ALL`（需连库，归 5.8 亦可，但用例先写） |
@@ -433,24 +444,19 @@
 | [ ] | 3.4.6 | [IMPL] | `TagMappingService`（含基线词表导入，**不内置硬编码词表**） | M | `ti-governance/.../application/TagMappingService.java` | 3.4.5 | SCN-04 · REQ-15 · AC-20 · OI-13 | 验证：3.4.5 转绿。判据：词表来源为导入数据；`grep` 代码中无词表字面量数组 |
 | [ ] | 3.4.7 | [TEST] | `SkillAnalysisServiceTest`：热度按 MET-07；趋势按 MET-02 季度/年度新增；关联只出单技能 Top N 共现次数与支持度（AC-58：200 岗中 80 同现 → 40%）；**不出全量矩阵** | M | `ti-analysis/.../application/SkillAnalysisServiceTest.java` | 2.4.12 | SCN-04 · REQ-17 · AC-22/AC-58 · D-31 | 验证：同上。判据：支持度 40% 断言精确到小数位；返回结构无 N×N 矩阵字段 |
 | [ ] | 3.4.8 | [IMPL] | `SkillAnalysisService` + `CooccurrenceCalculator` | M | `ti-analysis/.../application/SkillAnalysisService.java` | 3.4.7 | SCN-04 · REQ-17 · AC-22/AC-58 · D-31 | 验证：3.4.7 转绿。判据：只算单技能维度（入参一个 `tagId`）；Top N 的 N 可配 |
-| [ ] | 3.4.9 | [TEST] | `ShortageServiceTest`：筛选范围内未映射外部标签计数（AC-26）；可下钻到具体技能并追溯到原文；课程标签或映射关系未维护时**明示原因**，不输出空列表冒充「无缺口」 | S | `ti-analysis/.../application/ShortageServiceTest.java` | 3.4.6 | SCN-04 · REQ-21 · AC-26 · OI-09 | 验证：同上。判据：未维护场景断言 `reason` 非空（空列表必须带原因）；下钻结果含原文链接 |
-| [ ] | 3.4.10 | [IMPL] | `ShortageService`（只出数量与下钻，**不做阈值分级**） | S | `ti-analysis/.../application/ShortageService.java` | 3.4.9 | SCN-04 · REQ-21 · AC-26 · D-23 | 验证：3.4.9 转绿。判据：响应中无「紧缺等级/指数」字段（D-23 已移出） |
+| [ ] | 3.4.9 | [TEST] | `ShortageServiceTest`：筛选范围内未映射外部标签计数（AC-46）；可下钻到具体技能并追溯到原文；课程标签或映射关系未维护时**明示原因**，不输出空列表冒充「无缺口」 | S | `ti-analysis/.../application/ShortageServiceTest.java` | 3.4.6 | SCN-03/04 · REQ-38 · AC-46 · OI-09 | 验证：同上。判据：未维护场景断言 `reason` 非空（空列表必须带原因）；下钻结果含原文链接 |
+| [ ] | 3.4.10 | [IMPL] | `ShortageService`（只出数量与下钻，**不做阈值分级**） | S | `ti-analysis/.../application/ShortageService.java` | 3.4.9 | SCN-03/04 · REQ-38 · AC-46 · D-23 | 验证：3.4.9 转绿。判据：响应中无「紧缺等级/指数」字段（D-23 已移出） |
 | [ ] | 3.4.11 | [TEST] | `AiCollabJudgeServiceTest`：按**标准岗位**判定（输入取该岗位最近 N 条代表 JD，N 可配），`is_ai_related` 只写 1 / 0 / NULL 三态；置信度 < 0.70、模型不可用、人工未复核一律留 **NULL 并转人工，不得落 0**；同一岗位重复判定幂等；NULL 不计入 MET-03 分子 | M | `ti-governance/.../application/AiCollabJudgeServiceTest.java` | 3.4.6 | SCN-04 · REQ-39 · AC-47 · D-35、DC-07、BI-12 | 验证：同上。判据：四种「应留 NULL」场景逐一断言（尤其**不得落 0**）；同岗位二次判定结果不重复写行 |
 | [ ] | 3.4.12 | [IMPL] | `AiCollabJudgeService` + `AiCollabPrompt`（复用共享 `LlmClient`；异步批量判定，写入 `std_position.is_ai_related`（本服务自有表，不走跨服务回写）；判定依据与置信度留痕） | M | `ti-governance/.../application/AiCollabJudgeService.java` | 3.4.11 | SCN-04 · REQ-39 · AC-47 · plan 5.3、ai-prompts T-03、D-35 | 验证：3.4.11 转绿。判据：只 UPDATE 自有表；判定依据与置信度有落库字段；无跨服务 HTTP 写调用 |
 | [ ] | 3.4.13 | [TEST] | `ExtractWriteBackServiceTest`：1200 条待回写按 **500/500/200** 切 3 批（不是按 100 或 300）；同一批重放结果不变（**四项全部置值、非增量**——重放后 `extract_retry_count` 不累加）；某批 5xx 只重试该批、已成功批不重跑；重试耗尽后只记失败批而**不回滚已入库帖子**（BI-09）；空列表不发请求 | M | `ti-analysis/.../application/ExtractWriteBackServiceTest.java` | 2.5.2 | SCN-01 · AC-19 · spec BI-09、plan 6.1（E-02） | 验证：3.4.14 转绿前必红。判据：五条分支各一个用例；用 `FakeSkillExtractStateWriter` 计数断言调用次数恰为 3，并断言所发报文含 `retryCount`/`nextRetryAt` 两字段 |
 | [ ] | 3.4.14 | [IMPL] | `SkillExtractStateWriter` 端口（`domain/port/`，入参 `ExtractStateChange` 值对象）+ `ExtractWriteBackService`（切批 500、重试、幂等） | M | `ti-analysis/.../domain/port/SkillExtractStateWriter.java`、`ti-analysis/.../application/ExtractWriteBackService.java` | 3.4.13 | SCN-01 · AC-19 · plan 3.6、6.1（E-02） | 验证：3.4.13 转绿。判据：端口与值对象零 HTTP/Feign 注解；批大小常量单点定义、不散落 |
 | [ ] | 3.4.15 | [IMPL] [P] | `FeignSkillExtractStateWriter`（`@FeignClient(name = "ti-collection")`；路径与报文对齐 plan 6.2）+ `FakeSkillExtractStateWriter`（测试替身） | M | `ti-analysis/.../infra/client/` 下 2 文件 + `infra/client/dto/` 1 文件 | 3.4.14 | SCN-01 · AC-19 · plan 2.5（OpenFeign）、2.6 S-06、6.1 | 验证：`grep -rn "interfaces.dto" ti-analysis/src/main/java/.../infra/client/` 零命中。判据：报文模型含 `postId`/`state`/`retryCount`/`nextRetryAt` **四字段**，且不带 `extractAt`（由服务端置）；不复用 collection 的 DTO；服务间令牌由 `ti-common` 拦截器注入，不写死在客户端里 |
+| [ ] | 3.4.16 | [IMPL] | `EnterpriseTrackJudgeService` + `EnterpriseTrackPrompt`（复用共享 `LlmClient`；按企业聚合最近 5 条 JD 的岗位名与已抽技能词，异步批量判定，写 `ent_enterprise.track`；**判不出留 NULL、不得写「其他」**；已有值不重判） | M | `ti-governance/.../application/EnterpriseTrackJudgeService.java` | 3.4.12 | SCN-03 · REQ-41 · AC-48 · plan 5.3、ai-prompts T-04、BI-12 | 验证：3.4.17 转绿前必红。判据：只 UPDATE 自有表 `ent_enterprise`；取数 SQL 带 `WHERE track IS NULL`（幂等）；模型返回越界值或调用失败时 `track` 为 NULL 且 `reason` 有值；代码中无 `target_enterprise` 表读写 |
+| [ ] | 3.4.17 | [TEST] | `EnterpriseTrackJudgeServiceTest`：3 条数仓类 JD → `track=数据`；仅 1 条行政岗 → NULL（**不是「其他」**）；已判定的企业不重复调用（用 `FakeLlmClient` 计数断言调用 0 次）；模型返回非法值 → NULL；无任何 JD → 不调用 | M | `ti-governance/.../application/EnterpriseTrackJudgeServiceTest.java` | 3.4.16 | REQ-41 · AC-48 · BI-12 | 验证：同上。判据：五个分支各一个用例；断言「未判定」与「其他」是两条不同路径；断言重复执行后调用次数不增 |
 
-### 3.5 预测与紧缺（SCN-05） [Phase 3]
+### 3.5 ~~预测与紧缺（SCN-05）~~ 已于 v4.0 整节删除
 
-| 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | 3.5.1 | [TEST] | `ForecastJobServiceTest`：有效期内数据充足时至少产出 1 个模型结果并存留（AC-23）；周期可配置、不校验具体间隔（AC-64）；数据不足时**拒绝出结果并说明缺口**（AC-28） | M | `ti-analysis/.../application/ForecastJobServiceTest.java` | 2.3.20、2.5.2 | SCN-05 · REQ-18 · AC-23/AC-28/AC-64 · OI-07 | 验证：同上。判据：数据不足场景断言 `status=失败` + 缺口描述；不产生半成品结果行 |
-| [ ] | 3.5.2 | [IMPL] | `ForecastJobService` + `ForecastInputWindow`（有效期过滤做成开关） | M | `ti-analysis/.../application/ForecastJobService.java` | 3.5.1 | SCN-05 · REQ-18 · AC-23/AC-28 · plan 5.4、BI-06、ARCH-AD-05 | 验证：3.5.1 转绿。判据：有效期长度未定（OI-07）时开关默认关闭且不填默认值 |
-| [ ] | 3.5.3 | [TEST] | `ForecastQueryServiceTest`：岗位/技能/区域/时间四维可切换（AC-24）；趋势与排行两类输出均有数据且排序依据写明（AC-25）；结果必带数据范围与生成时间 | S | `ti-analysis/.../application/ForecastQueryServiceTest.java` | 3.5.2 | SCN-05 · REQ-19/20 · AC-24/AC-25 | 验证：同上。判据：四维各一用例；两类输出均含 `sortBy` 说明字段 |
-| [ ] | 3.5.4 | [IMPL] | `ForecastQueryService` | M | `ti-analysis/.../application/ForecastQueryService.java` | 3.5.3 | SCN-05 · REQ-19/20 · AC-24/AC-25 | 验证：3.5.3 转绿。判据：切维不改 SQL 结构（同一查询 + 分组字段） |
-| [ ] | 3.5.5 | [TEST] | `ModelEvaluationServiceTest`：每周期产一条评估记录（AC-27）；两期记录可对比（AC-62）；**不提供自动重训/调参**，调整须登记理由+操作人+新版本且旧版本保留（AC-63） | S | `ti-analysis/.../application/ModelEvaluationServiceTest.java` | 2.3.20 | SCN-05 · REQ-22 · AC-27/AC-62/AC-63 · D-34 | 验证：同上。判据：接口层无 `retrain/tune` 方法（反射断言）；缺理由的新版本被拒 |
-| [ ] | 3.5.6 | [IMPL] | `ModelEvaluationService` | M | `ti-analysis/.../application/ModelEvaluationService.java` | 3.5.5 | SCN-05 · REQ-22 · AC-27/AC-62 · D-34、OI-02 | 验证：3.5.5 转绿。判据：只判「记录可比」，不判精度阈值（OI-02 未裁决） |
+> spec v2.0 裁撤 SCN-05，原 3.5.1~3.5.6 六个任务（`ForecastJobService`、`ForecastQueryService`、`ModelEvaluationService` 及各自测试）全部废止。**为什么不留一个‘简化版预测’**：预测的价值在「提前判断」，没有多期评估与版本管理的简化预测只是把历史增长率外推一格，既不比趋势图多信息，又要额外解释口径，投入产出为负。
 
 ---
 
@@ -467,14 +473,12 @@
 | [ ] | 3.6.7 | [TEST] | `CoverageServiceTest`：118/120 = 98.3%，并可列出未覆盖 2 个（AC-61）；分母固定为全部已维护技能点 | S | `ti-resource/.../application/CoverageServiceTest.java` | 2.4.14 | SCN-06 · REQ-24 · AC-61 · DC-10 | 验证：同上。判据：`98.3` 精确断言；未覆盖清单恰 2 条且含 `kpCode` |
 | [ ] | 3.6.8 | [IMPL] | `CoverageService` | S | `ti-resource/.../application/CoverageService.java` | 3.6.7 | SCN-06 · REQ-24 · AC-61 · D-32 | 验证：3.6.7 转绿。判据：直接调 2.4.14，不重写分母口径 |
 
-### 3.7 调整建议（SCN-07） [Phase 3]
+### 3.7 课程更新建议（SCN-06） [Phase 3]
 
 | 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | 3.7.1 | [TEST] | `SuggestionDraftServiceTest`：提交时校验 **≥4 条**否则拒绝（AC-33）；每条须有依据数据与配套清单，缺项拒收并指出缺什么（AC-34）；依据存快照不被后续修正改写 | M | `ti-resource/.../application/SuggestionDraftServiceTest.java` | 2.3.10、3.6.8、2.5.2 | SCN-07 · REQ-27 · AC-33/AC-34 · D-16 | 验证：`mvn -pl ti-resource test -Dtest=SuggestionDraftServiceTest`。判据：3 条被拒、4 条通过；缺项错误信息点名缺哪一项；数据修正后重查依据值不变 |
-| [ ] | 3.7.2 | [IMPL] | `SuggestionDraftService` + `SuggestionCompletenessValidator` | M | `ti-resource/.../application/SuggestionDraftService.java` | 3.7.1 | SCN-07 · REQ-27 · AC-33/AC-34 · D-16 | 验证：3.7.1 转绿。判据：「≥4」只在服务层校验一次；依据以快照形式持久化 |
-| [ ] | 3.7.3 | [TEST] | `SuggestionReviewServiceTest`：教师提交→专业负责人审批并记录审批人与时间（AC-31/AC-32）；确认记录确认人（AC-35）；按年度归档可查历史及其当时依据（AC-36）；归档后改动须新版本 | M | `ti-resource/.../application/SuggestionReviewServiceTest.java` | 3.7.2 | SCN-07 · REQ-25/26/28/29 · AC-31/AC-32/AC-35/AC-36 | 验证：同上。判据：审批人/时间非空断言；归档后修改被拒或产生新版本（二者择一，按 2.1.6 状态机） |
-| [ ] | 3.7.4 | [IMPL] | `SuggestionReviewService` + `CourseUpdateSuggestionService` | M | `ti-resource/.../application/` 下 2 文件 | 3.7.3 | SCN-07 · REQ-25/26/28 · AC-31/AC-32/AC-35 | 验证：3.7.3 转绿。判据：审批流走状态机；两个服务职责不重叠（草稿 vs 审批） |
+| [ ] | 3.7.1 | [TEST] | `CourseUpdateSuggestionServiceTest`：教师提交建议须附**依据**，缺依据拒绝提交并说明缺哪一项（AC-31）；专业负责人审批后记录审批人与时间（AC-32）；**同一人不可自批**（`approver_id <> proposer_id`） | M | `ti-resource/.../application/CourseUpdateSuggestionServiceTest.java` | 2.3.10、3.6.2、2.5.2 | SCN-06 · REQ-25/26 · AC-31/AC-32 · CK-57 | 验证：`mvn -pl ti-resource test -Dtest=CourseUpdateSuggestionServiceTest`。判据：空 `basis` 被拒且错误信息点名；审批后 `approverId`/`approvedAt` 非空；`proposer==approver` 抛 `40901` |
+| [ ] | 3.7.2 | [IMPL] | `CourseUpdateSuggestionService`（提交 / 审批 / 驳回须填理由） | M | `ti-resource/.../application/CourseUpdateSuggestionService.java` | 3.7.1 | SCN-06 · REQ-25/26 · AC-31/AC-32 | 验证：3.7.1 转绿。判据：状态机走 `待审批 → 已通过/已驳回`，非法转移抛 `40901`；驳回理由非空 |
 
 ### 3.8 报告（SCN-08） [Phase 3]
 
@@ -489,8 +493,8 @@
 
 | 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | 3.9.1 | [TEST] | `UserRoleServiceTest`：6 角色分配；账号仅能访问其角色范围的功能（AC-40）；△ 三格按「视同未授权」处理并可配 | S | `ti-system/.../application/UserRoleServiceTest.java` | 2.4.18、2.5.2 | SCN-09 · REQ-33 · AC-40 · OI-18 | 验证：`mvn -pl ti-system test -Dtest=UserRoleServiceTest`。判据：6 角色逐一断言；△ 格默认为拒绝且可由配置改 |
-| [ ] | 3.9.2 | [IMPL] | `UserRoleService` | M | `ti-system/.../application/UserRoleService.java` | 3.9.1 | SCN-09 · REQ-33 · AC-40 · spec 4.4 | 验证：3.9.1 转绿。判据：权限判定读 `sys_permission` 而非硬编码角色名 |
+| [ ] | 3.9.1 | [TEST] | `UserRoleServiceTest`：6 角色分配；账号仅能访问其角色范围的功能（AC-40）；△ 两格（紧缺结果、课程技能点维护）按「视同未授权」处理并可配 | S | `ti-system/.../application/UserRoleServiceTest.java` | 2.4.18、2.5.2 | SCN-09 · REQ-33 · AC-40 · OI-18 | 验证：`mvn -pl ti-system test -Dtest=UserRoleServiceTest`。判据：6 角色逐一断言；△ 格默认为拒绝且可由配置改 |
+| [ ] | 3.9.2 | [IMPL] | `UserRoleService` | M | `ti-system/.../application/UserRoleService.java` | 3.9.1 | SCN-09 · REQ-33 · AC-40 · spec 4.4 | 验证：3.9.1 转绿。判据：权限判定由 `RoleCode` 枚举 + `sys_role.data_scope` 驱动，代码中不出现散落的角色名字符串（ArchUnit 或 grep 断言） |
 | [ ] | 3.9.3 | [TEST] | `PermissionApprovalServiceTest`：系统管理员提交申请、安全管理员二级审批后生效（AC-41）；冲突授权保存被拒并提示违反的约束 | S | `ti-system/.../application/PermissionApprovalServiceTest.java` | 2.4.18 | SCN-09 · REQ-34 · AC-41 · BI-07 | 验证：同上。判据：未审批前权限不生效（正反两向断言）；冲突提示点名违反项 |
 | [ ] | 3.9.4 | [IMPL] | `PermissionApprovalService`（两步审批，缺任一步不生效） | M | `ti-system/.../application/PermissionApprovalService.java` | 3.9.3 | SCN-09 · REQ-34 · AC-41 · plan 7.2 | 验证：3.9.3 转绿。判据：申请与生效表分离（plan 3.7） |
 | [ ] | 3.9.5 | [TEST] | `ReviewServiceTest`：关键操作未复核不生效（AC-42）；复核后留两个操作人；提交人不能自审 | S | `ti-system/.../application/ReviewServiceTest.java` | 2.3.18 | SCN-09 · REQ-35 · AC-42 · BI-07 | 验证：同上。判据：未复核场景断言业务对象状态未变；自审抛 `40901` |
@@ -506,12 +510,25 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | 3.10.1 | [IMPL] [P] | 采集域 DTO/VO：`ImportTaskCreateRequest`、`FieldMappingRequest`、`ManualPostRequest`、`ImportTaskVO`、`ImportRowErrorVO` | S | `ti-collection/.../interfaces/dto/` 下 5 文件 | 3.1.12 | SCN-01 · REQ-01~04 · AC-01 · plan 6.5 | 验证：`mvn -pl ti-collection compile`。判据：字段名与 plan 6.2 接口清单一致；出参含 `reason` 字段（BI-12 落点） |
 | [ ] | 3.10.2 | [IMPL] [P] | 治理域 DTO/VO：`NormalizeRequest`、`CleaningRuleRequest`、`TagMappingRequest`、`PendingTitleVO`、`DqIssueVO`、`TraceVO` | S | `ti-governance/.../interfaces/dto/` 下 6 文件 | 3.4.6 | SCN-02/04 · REQ-05~09、REQ-15 · AC-06 · plan 6.5 | 验证：同上。判据：`PendingTitleVO` 含建议与理由两字段（AC-06 可解释性） |
-| [ ] | 3.10.3 | [IMPL] [P] | 分析域 DTO/VO：`MetricQuery`、`MetricVO`、`BatchMetricVO`、`TrendVO`、`ForecastJobRequest`、`ForecastResultVO`、`CooccurrenceVO` | M | `ti-analysis/.../interfaces/dto/` 下 7 文件 | 3.5.4 | SCN-03~05 · REQ-10~13、REQ-17~22、REQ-37~46 · AC-45 · plan 6.5 | 验证：同上。判据：`MetricVO` 含 `value/delta/deltaType/reason/calculatorVersion` 五字段 |
+| [ ] | 3.10.3 | [IMPL] [P] | 分析域 DTO/VO：`MetricQuery`、`MetricVO`、`BatchMetricVO`、`TrendVO`、`CooccurrenceVO` | M | `ti-analysis/.../interfaces/dto/` 下 5 文件 | 3.4.6 | SCN-03/04 · REQ-10~13、REQ-17、REQ-37~40、REQ-42~46 · AC-45 · plan 6.5 | 验证：同上。判据：`MetricVO` 含 `value/delta/deltaType/reason/calculatorVersion` 五字段 |
 | [ ] | 3.10.4 | [IMPL] [P] | 资源域 DTO/VO：`CourseRequest`、`KnowledgePointRequest`、`ProjectCaseRequest`、`SuggestionRequest`、`CoverageVO` | S | `ti-resource/.../interfaces/dto/` 下 5 文件 | 3.7.4 | SCN-06/07 · REQ-23~29 · AC-61 · plan 6.5 | 验证：同上。判据：`CoverageVO` 含分子/分母/未关联标签数三字段（D-32） |
 | [ ] | 3.10.5 | [IMPL] [P] | 报告域 DTO/VO：`ReportGenerateRequest`、`ReportVO`、`ReportSnapshotVO` | S | `ti-report/.../interfaces/dto/` 下 3 文件 | 3.8.4 | SCN-08 · REQ-30~32 · AC-37 · plan 6.5 | 验证：同上。判据：`ReportSnapshotVO` 含口径版本与数据范围 |
 | [ ] | 3.10.6 | [IMPL] [P] | 系统域 DTO/VO：`LoginRequest`、`LoginResponse`、`UserRequest`、`RoleGrantRequest`、`ReviewRequest`、`OpLogVO` | S | `ti-system/.../interfaces/dto/` 下 6 文件 | 3.9.10 | SCN-09 · REQ-33~36 · AC-40 · plan 6.5 | 验证：同上。判据：`LoginResponse` 含 token/角色/数据范围三项 |
 
+### 3.11 课程缺口分析（SCN-07） [Phase 3]
+
+> **v4.4 新增。** SCN-07 在 spec v2.3 恢复，但**只恢复分析能力**（REQ-27），不含审批流与年度归档（REQ-28/29 仍空号）。因此本节只有 2 条任务、**零建表**——结论是派生值（DC-08），落缓存不落库。归属 `ti-analysis` 而非 `ti-resource`：判定的基准是 MET-02/MET-07 的口径，按 plan 3.2 规则 2「统计口径只在 analysis 实现一次」（BI-11）。
+
+| 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [ ] | 3.11.1 | [TEST] | `CurriculumGapAnalyzerTest`：① 需求侧由 Fake 提供 10 个热度标签 + 5 个紧缺标签、供给侧提供已覆盖标签集，模型返回 2 个缺口方向 → 每个方向的 `tagIds` 非空且**全部来自输入集合**；② 模型额外返回一个课程表中不存在的课程名 → 该课程**被丢弃**，缺口方向本身保留（不得编造课程）；③ 输入标签合计不足阈值 → `status=依据不足` 且 `reason` 点名缺什么，**不返回空 `gaps` 冒充「无缺口」**；④ `LlmClient` 抛异常 → `status=分析不可用`，异常不外抛 | M | `ti-analysis/.../application/CurriculumGapAnalyzerTest.java` | 3.4.6、3.10.3 | SCN-07 · REQ-27 · AC-33/AC-34/AC-35 · plan 5.3、ai-prompts T-06、BI-09/BI-12 | 验证：`mvn -pl ti-analysis test -Dtest=CurriculumGapAnalyzerTest`（转绿前必红）。判据：四个分支各一个用例；断言「依据不足」与「无缺口」是两条不同路径；断言模型编造的课程不出现在结果里 |
+| [ ] | 3.11.2 | [IMPL] | `CurriculumGapAnalyzer` + `CurriculumGapPrompt` + `CourseCoverageReader`（domain 端口）+ DTO `CurriculumGapVO` / `GapDirectionVO`：① 需求侧复用 `MetricCalculator` 取 MET-07 热度 Top N 与 MET-02 紧缺标签（**不另写聚合 SQL**，BI-11）；② 供给侧经端口读 `v_course_skill_coverage`（MyBatis 实现 + Fake，便于脱库测试）；③ 调共享 `LlmClient` 走 T-06 归纳，输出 `gaps[{title, tagIds[], postCount, enterpriseCount, partiallyCoveredCourses[]}]`；④ **输出逐项与输入求交**：`tagIds` 与标签集合、`partiallyCoveredCourses` 与课程集合交不上的丢弃（防编造）；⑤ **不写任何表**，结果写缓存，键含筛选条件与数据版本 | L | `ti-analysis/.../application/CurriculumGapAnalyzer.java`、`.../domain/port/CourseCoverageReader.java`、`.../infra/mapper/CourseCoverageReaderImpl.java`、`.../interfaces/dto/CurriculumGapVO.java`、`.../interfaces/dto/GapDirectionVO.java` | 3.11.1、3.3.10、1.3.11 | SCN-07 · REQ-27 · AC-33 · plan 3.2 规则 4、5.3、6.2、ai-prompts T-06 | 验证：3.11.1 转绿 + `grep -rn "INSERT\|UPDATE" 于本类` 零命中。判据：**代码中对 `adj_*`、`curriculum_gap` 零引用**（表不存在）；`CourseCoverageReader` 只有视图读，无写方法；缓存键含数据版本（换一批数据后旧结论不复用） |
+
+> **为什么不给缺口结论建表：** 三条判据见 `db-design.md` §6.2.4——派生值（DC-08）、无生命周期（REQ-28/29 空号）、`course_update_suggestion.course_id` 为 `NOT NULL` 装不下「缺的课」。**若将来要「季度缺口对比」，再加表并走 DB-ADD 流程**，不要现在预留。
+
 > **Phase 3 检查点**：应用层测试全绿（**Mock 端口即可，不等 Phase 5**）；导入链路可在无 AI、无 MQ 的情况下跑通「上传→校验→入库→待归一」；**月度需求能物化出数据**（3.3.16 跑完 B.5 有记录，否则后续所有指标都是空壳）；指标接口对同一筛选条件返回单一值（BI-11）；跨服务**写**全部走接口或消息，**读**只经视图——`SHOW GRANTS` 与 ArchUnit 双向可证（plan 3.3 R1）。
+
+
 
 ---
 
@@ -559,10 +576,10 @@
 | [ ] | 4.4.4 | [IMPL] | `QueryController` + `TrendController` | M | `ti-analysis/.../interfaces/` 下 2 文件 | 4.4.3 | SCN-03 · REQ-10~13 · AC-13 · plan 6.2 | 验证：4.4.3 转绿。判据：两 Controller 共用 `MetricFilter` 组装逻辑 |
 | [ ] | 4.4.5 | [TEST] | `SkillControllerTest`：`GET /skills/{tagId}/cooccurrence` 返共现次数与支持度；`GET /tags/unmapped` 返未映射外部标签；`POST /extract/retry` 触发补抽 | S | `ti-analysis/.../interfaces/SkillControllerTest.java` | 4.4.4 | SCN-04 · REQ-17/21 · AC-26/AC-58 | 验证：同上。判据：共现响应体不含矩阵结构（D-31）；补抽返回受理而非同步结果 |
 | [ ] | 4.4.6 | [IMPL] | `SkillController` | M | `ti-analysis/.../interfaces/SkillController.java` | 4.4.5 | SCN-04 · REQ-17 · AC-58 · D-31 | 验证：4.4.5 转绿。判据：`tagId` 不存在返回 `40401`（不返回空列表） |
-| [ ] | 4.4.7 | [TEST] | `ForecastControllerTest`：`POST /forecast-jobs` 异步返 taskId；`GET /forecast-jobs/{id}` 返四维结果与数据范围；`POST /model-versions` 登记调整理由；**无自动重训端点**（断言 404） | M | `ti-analysis/.../interfaces/ForecastControllerTest.java` | 4.4.6 | SCN-05 · REQ-18~22 · AC-23/AC-24/AC-63 · D-34 | 验证：同上。判据：对 `/model-versions/retrain` 断言 404；结果响应含 `dataRange` 与 `generatedAt` |
-| [ ] | 4.4.8 | [IMPL] | `ForecastController` + `ModelVersionController` | M | `ti-analysis/.../interfaces/` 下 2 文件 | 4.4.7 | SCN-05 · REQ-18~22 · AC-24 · D-34 | 验证：4.4.7 转绿。判据：新版本必须带理由与操作人；旧版本查询可用 |
 | [ ] | 4.4.9 | [TEST] | `AdminOpsControllerTest`：`POST /monthly-demands:rebuild` 接受月份区间、非法区间 400、非管理员 403；`GET /metric-catalog` 返 10 个 MET 的当前版本与参数默认值 | S | `ti-analysis/.../interfaces/AdminOpsControllerTest.java` | 4.4.8、3.3.18 | SCN-03 · REQ-10 · AC-45 · plan 6.2、E-02 | 验证：同上。判据：区间倒置 → `40001`；非管理员 → `40301`；目录恰 10 行 |
 | [ ] | 4.4.10 | [IMPL] | `AdminOpsController`（重算触发 + 口径目录） | S | `ti-analysis/.../interfaces/AdminOpsController.java` | 4.4.9 | SCN-03 · REQ-10 · AC-45 · plan 6.2、E-02 | 验证：4.4.9 转绿。判据：重算走 3.3.16 服务（无第二条物化路径） |
+| [ ] | 4.4.11 | [TEST] | `CurriculumGapControllerTest`：`GET /analysis/curriculum-gap` 正常返回 `status=正常` + `gaps` 非空；**AI 不可用与依据不足都返回 HTTP 200** 且 `status` 分别为 `分析不可用` / `依据不足`、`reason` 非空（BI-09/BI-12，不走 5xx）；`topN` 非正数 → `40001`；教师账号调用成功但响应不含企业明细字段（4.3 边界） | M | `ti-analysis/.../interfaces/CurriculumGapControllerTest.java` | 4.4.10、3.11.2 | SCN-07 · REQ-27 · AC-33/AC-34/AC-35 · plan 6.2 | 验证：`mvn -pl ti-analysis test -Dtest=CurriculumGapControllerTest`（转绿前必红）。判据：断言两种失败态的 HTTP 状态码都是 200；断言响应体无企业名/原始帖 ID |
+| [ ] | 4.4.12 | [IMPL] | `CurriculumGapController` | S | `ti-analysis/.../interfaces/CurriculumGapController.java` | 4.4.11 | SCN-07 · REQ-27 · plan 6.2 | 验证：4.4.11 转绿。判据：只做参数绑定与鉴权，业务在 3.11.2；`@PreAuthorize` 覆盖负责人/教师/数据分析员三种角色（4.4 矩阵） |
 
 ### 4.5 资源 Controller（SCN-06） [Phase 4]
 
@@ -572,8 +589,8 @@
 | [ ] | 4.5.2 | [IMPL] | `CourseController` + `KnowledgePointController` | M | `ti-resource/.../interfaces/` 下 2 文件 | 4.5.1 | SCN-06 · REQ-23 · AC-29 · plan 6.2 | 验证：4.5.1 转绿。判据：停开课用状态接口，不提供物理删除 |
 | [ ] | 4.5.3 | [TEST] | `ProjectCaseControllerTest`：上传/检索/下载鉴权；跨课程检索命中；`GET /coverage` 返覆盖率与未覆盖清单 | M | `ti-resource/.../interfaces/ProjectCaseControllerTest.java` | 4.5.2 | SCN-06 · REQ-24 · AC-30/AC-60/AC-61 | 验证：同上。判据：未登录下载 → 401；跨课程检索 `hits>0`；覆盖率响应含分子分母 |
 | [ ] | 4.5.4 | [IMPL] | `ProjectCaseController` + `CoverageController` | M | `ti-resource/.../interfaces/` 下 2 文件 | 4.5.3 | SCN-06 · REQ-24 · AC-61 · D-32 | 验证：4.5.3 转绿。判据：下载经短时令牌（5.4.3），响应不含磁盘绝对路径 |
-| [ ] | 4.5.5 | [TEST] | `SuggestionControllerTest`：提交不足 4 条 → `40001`；审批记录审批人与时间；归档后只读 | M | `ti-resource/.../interfaces/SuggestionControllerTest.java` | 4.5.4 | SCN-07 · REQ-25~29 · AC-31~AC-36 | 验证：同上。判据：3 条 → `40001`；归档后 `PUT` 被拒（`40901` 或 `405`，按状态机定） |
-| [ ] | 4.5.6 | [IMPL] | `SuggestionController` | M | `ti-resource/.../interfaces/SuggestionController.java` | 4.5.5 | SCN-07 · REQ-25~29 · AC-31 · plan 6.2 | 验证：4.5.5 转绿。判据：审批人是 `AuthContext` 而非请求体字段 |
+| [ ] | 4.5.5 | [TEST] | `CourseUpdateSuggestionControllerTest`：缺依据提交 → `40001`；自批 → `40301`；审批记录审批人与时间 | M | `ti-resource/.../interfaces/CourseUpdateSuggestionControllerTest.java` | 4.5.4 | SCN-06 · REQ-25/26 · AC-31/AC-32 | 验证：同上。判据：空 `basis` → `40001`；`proposer==approver` → `40301`；审批响应含 `approverId`/`approvedAt` |
+| [ ] | 4.5.6 | [IMPL] | `CourseUpdateSuggestionController` | S | `ti-resource/.../interfaces/CourseUpdateSuggestionController.java` | 4.5.5 | SCN-06 · REQ-25/26 · AC-31/AC-32 · plan 6.2 | 验证：4.5.5 转绿。判据：审批人取自 `AuthContext` 而非请求体字段（防止前端伪造） |
 
 ### 4.6 报告 Controller（SCN-08） [Phase 4]
 
@@ -614,7 +631,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | 5.1.1 | [IMPL] [P] | 采集域 Mapper：`JobPostMapper`（含分页与待补抽查询）、`JobPostHistoryMapper`、`ImportTaskMapper`、`ImportRowErrorMapper`、`FieldMappingMapper`、`EnterpriseStubMapper` | M | `ti-collection/.../infra/mapper/` 下 6 文件 | 2.3.4、2.5.1 | SCN-01 · REQ-01~04 · AC-01 · plan 4.2 | 验证：`mvn -pl ti-collection test-compile` + 5.8.1 起库后执行。判据：六个 Mapper 均实现 2.5.1 对应端口；无 `SELECT *` |
 | [ ] | 5.1.2 | [IMPL] [P] | 治理域 Mapper：`EnterpriseMapper`、`StandardPositionMapper`、`JobTitleMapper`（含待归一部分索引查询）、`SkillTagMapper`、`DqIssueMapper`、`CleaningRuleMapper` | M | `ti-governance/.../infra/mapper/` 下 6 文件 | 2.3.8、2.5.1 | SCN-02 · REQ-05~09 · AC-06 · plan 4.3 | 验证：同上。判据：待归一查询命中 1.3.8 建的部分索引（`EXPLAIN` 验证） |
-| [ ] | 5.1.3 | [IMPL] [P] | 分析域 Mapper：`MonthlyDemandMapper`（聚合 SQL）、`MetricAggregateMapper`（本期/同期/上期三次取数）、`ForecastResultMapper`、`ModelVersionMapper`、`SkillCooccurrenceMapper` | M | `ti-analysis/.../infra/mapper/` 下 5 文件 | 2.4.12、2.5.1 | SCN-03/05 · REQ-10/18 · AC-46 · plan 4.4、ARCH-AD-04 | 验证：同上。判据：统计 SQL 手写 XML（plan 3.8 禁止用 MP 拼统计）；三次取数可在一条 SQL 内完成或用参数化三次 |
+| [ ] | 5.1.3 | [IMPL] [P] | 分析域 Mapper：`MonthlyDemandMapper`（聚合 SQL）、`MetricAggregateMapper`（本期/同期/上期三次取数）、`SkillCooccurrenceMapper` | M | `ti-analysis/.../infra/mapper/` 下 3 文件 | 2.4.12、2.5.1 | SCN-03 · REQ-10 · AC-46 · plan 4.4、ARCH-AD-04 | 验证：同上。判据：统计 SQL 手写 XML（plan 3.8 禁止用 MP 拼统计）；三次取数可在一条 SQL 内完成或用参数化三次 |
 | [ ] | 5.1.4 | [IMPL] [P] | 资源域 Mapper：`CourseMapper`、`KnowledgePointMapper`、`ProjectCaseMapper`、`CaseKpMapper`、`SuggestionMapper` | M | `ti-resource/.../infra/mapper/` 下 5 文件 | 2.4.14、2.5.1 | SCN-06/07 · REQ-23/24 · AC-61 | 验证：同上。判据：`CaseKpMapper` 支持按技能点反查案例（AC-60） |
 | [ ] | 5.1.5 | [IMPL] [P] | 报告域 Mapper：`AnnualReportMapper` | S | `ti-report/.../infra/mapper/AnnualReportMapper.java` | 2.3.12、2.5.1 | SCN-08 · REQ-30 · AC-37 | 验证：同上。判据：`report_year` 唯一键冲突时抛业务异常（不静默 upsert） |
 | [ ] | 5.1.6 | [IMPL] [P] | 系统域 Mapper：`SysUserMapper`、`SysRoleMapper`、`SysPermissionMapper`、`SysOpLogMapper`（仅 INSERT/SELECT）、`ReviewTaskMapper` | M | `ti-system/.../infra/mapper/` 下 5 文件 | 2.3.18、2.5.1 | SCN-09 · REQ-33~36 · AC-43 · plan 7.4 | 验证：同上。判据：`SysOpLogMapper` 无 update/delete 方法（编译期即拦住） |
@@ -675,7 +692,7 @@
 
 | 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | 5.7.1 | [IMPL] | `XxlJobConfig` + 4 个任务：`ExtractRetryJob`（**补抽**）、`ForecastJob`、`ModelEvalJob`、`MetricCacheWarmJob`。**首抽的 `ExtractJob` 不在此列**（见 5.7.5）——两条链路行集不相交，塞进同一任务会把这个边界掩盖掉 | M | `ti-analysis/.../infra/job/` 下 5 文件 | 5.5.2、5.7.3、3.4.4、3.4.14 | SCN-04/05 · REQ-14/18/22 · AC-19/AC-23 | 验证：XXL-Job 控制台手动触发各一次。判据：四任务各有 handler 类；`ExtractRetryJob` 只做三步——取行（`PendingExtractReader.dueForRetry`）→ 算（3.4.4）→ 回写（3.4.14），自身无退避公式、无 SQL、无 Feign；只处理 `extract_retry_count ≥ 1` 的行；执行器路由策略配为 `FIRST`（plan 5.3 的前置条件） |
+| [ ] | 5.7.1 | [IMPL] | `XxlJobConfig` + 2 个任务：`ExtractRetryJob`（**补抽**）、`MetricCacheWarmJob`（v4.0 删去 `ForecastJob` 与 `ModelEvalJob`，预测整域裁撤）。**首抽的 `ExtractJob` 不在此列**（见 5.7.5）——两条链路行集不相交，塞进同一任务会把这个边界掩盖掉 | M | `ti-analysis/.../infra/job/` 下 5 文件 | 5.5.2、5.7.3、3.4.4、3.4.14 | SCN-04/05 · REQ-14/18/22 · AC-19/AC-23 | 验证：XXL-Job 控制台手动触发各一次。判据：四任务各有 handler 类；`ExtractRetryJob` 只做三步——取行（`PendingExtractReader.dueForRetry`）→ 算（3.4.4）→ 回写（3.4.14），自身无退避公式、无 SQL、无 Feign；只处理 `extract_retry_count ≥ 1` 的行；执行器路由策略配为 `FIRST`（plan 5.3 的前置条件） |
 | [ ] | 5.7.2 | [TEST] | `JobIdempotencyTest`：同一任务重复触发不产生重复结果（靠任务表 + 唯一键） | S | `ti-analysis/.../infra/job/JobIdempotencyTest.java` | 5.7.1 | SCN-05 · REQ-18 · AC-23 | 验证：连续触发两次后查表。判据：结果表行数不翻倍；第二次为幂等更新 |
 | [ ] | 5.7.3 | [IMPL] [P] | `PendingExtractReader` 端口（`domain/port/`，**两个方法**：`nextBatch(int limit)` 供首抽、`dueForRetry(int limit, Instant now)` 供补抽——两条链路谓词不同，合成一个 `query(state, ...)` 会把 `retry_count` 的边界藏进参数里）+ `PendingExtractReaderImpl`（MyBatis 查 `v_post_pending_extract`）+ `FakePendingExtractReader`（测试替身，可编排空集 / 恰好 100 / 超量三条路径） | M | `ti-analysis/.../domain/port/PendingExtractReader.java`、`ti-analysis/.../infra/mapper/PendingExtractReaderImpl.java`、`ti-analysis/src/test/java/.../FakePendingExtractReader.java` | 1.3.10、2.2.12 | SCN-04 · AC-19 · plan 3.6（`PendingExtractReader`）、4.1 规则 2、db-design §6.4 | 验证：`mvn -pl ti-analysis test-compile`。判据：Mapper SQL 只查视图、不出现 `job_post` 字面；端口签名不含 MyBatis 类型（`IPage`/`Wrapper`）；`dueForRetry` 的谓词含 `extract_retry_count BETWEEN 1 AND 4 AND extract_next_retry_at <= #{now}`；替身与实现返回同一值对象 |
 | [ ] | 5.7.4 | [TEST] | `ExtractDispatchServiceTest`：待抽取 250 条时**只取 100 条**（扫描上限，不是全量）；谓词锁死 `skill_extract_state='未抽取' AND extract_retry_count=0`——`retry_count ≥ 1` 的行留给 `ExtractRetryJob`，不得被首抽捞走；空集**不调模型、不发回写**；60 条成功 + 40 条失败时产出两批回写（`state=已抽取, retryCount=0` 与 `state=未抽取, retryCount=1, nextRetryAt=now+1min`）；`LlmClient` 抛错时整批落回「未抽取」且**Job 内不重试**（退避交 3.4.4） | M | `ti-analysis/.../application/ExtractDispatchServiceTest.java` | 5.7.3 | SCN-04 · AC-19 · BI-09 · plan 5.3（首抽触发） | 验证：5.7.5 转绿前必红。判据：`FakePendingExtractReader` 断言传入的 `limit` 恰为 100；`FakeSkillExtractStateWriter` 断言调用次数与每批条数；固定 `Clock` 断言 `nextRetryAt = now + 1min`（不 sleep） |
@@ -726,13 +743,13 @@
 
 | 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | 6.3.1 | [TEST] | `DashboardView.spec.ts`（**前置，P-02**）：首屏只发 1 次 `metrics/batch`；10 张卡片的不可计算态显示原因；空结果显示「无符合条件数据」；PP 文案不写成「增长 x%」 | M | `frontend/src/views/DashboardView.spec.ts` | 1.5.10、6.2.2、6.2.4、6.2.6 | SCN-03 · REQ-13/37~46 · AC-16/AC-17/AC-45/AC-47 · plan 10.1 | 验证：`npm run test -- DashboardView`（先红）。判据：用 `vi.mock` 断言 api 调用次数恰为 1；不可计算卡片文案含原因；PP 用例断言页面**不含**「%」增长字样 |
+| [ ] | 6.3.1 | [TEST] | `DashboardView.spec.ts`（**前置，P-02**）：首屏只发 1 次 `metrics/batch`；**9 项指标（MET-01~04、06~10）**的不可计算态显示原因；空结果显示「无符合条件数据」；PP 文案不写成「增长 x%」 | M | `frontend/src/views/DashboardView.spec.ts` | 1.5.10、6.2.2、6.2.4、6.2.6 | SCN-03 · REQ-13/37~46 · AC-16/AC-17/AC-45/AC-47 · plan 10.1 | 验证：`npm run test -- DashboardView`（先红）。判据：用 `vi.mock` 断言 api 调用次数恰为 1；不可计算卡片文案含原因；PP 用例断言页面**不含**「%」增长字样 |
 | [ ] | 6.3.2 | [IMPL] [P] | `api/metrics.ts`：batch / single / trends / regions | M | `frontend/src/api/metrics.ts` | 1.5.3、4.4.2 | SCN-03 · REQ-13 · AC-16 · plan 6.2 | 验证：6.3.1 的 mock 契约与真实响应字段一致。判据：类型来自 `types/`；batch 为单次调用封装（不内部循环） |
-| [ ] | 6.3.3 | [IMPL] | `DashboardView.vue`：首屏一次批量取 10 项，10 张卡片 + 图表区 | M | `frontend/src/views/DashboardView.vue` | 6.3.1、6.3.2 | SCN-03 · REQ-37~46 · AC-16 | 验证：6.3.1 转绿 + DevTools 网络面板。判据：首屏网络请求数中 `batch` 恰 1 次 |
+| [ ] | 6.3.3 | [IMPL] | `DashboardView.vue`：首屏一次批量取 **9 项指标**（MET-01~04、06~10；MET-05 已于 v2.0 删除，指标数 10→9），按指标渲染卡片 + 图表区 | M | `frontend/src/views/DashboardView.vue` | 6.3.1、6.3.2 | SCN-03 · REQ-37~46 · AC-16 | 验证：6.3.1 转绿 + DevTools 网络面板。判据：首屏网络请求数中 `batch` 恰 1 次 |
 | [ ] | 6.3.4 | [IMPL] | `PositionCountChart.vue`（MET-01，季度按天/年度按月） | M | `frontend/src/components/charts/PositionCountChart.vue` | 6.3.3 | SCN-03 · REQ-37 · AC-44/AC-45 | 验证：切季度/年度各看一次。判据：点数与粒度一致；空结果不渲染 0 值曲线 |
 | [ ] | 6.3.5 | [IMPL] | `SkillTagChart.vue`（MET-02 柱状 + 紧缺数下钻） | M | `frontend/src/components/charts/SkillTagChart.vue` | 6.3.3 | SCN-03 · REQ-38 · AC-46 | 验证：点击柱子下钻。判据：下钻带当前筛选条件（不丢条件）；无「紧缺等级」字段展示（D-23） |
 | [ ] | 6.3.6 | [IMPL] | `AiRatioCard.vue`（MET-03 PP 差值，**文案不得写「增长 6.2%」**） | S | `frontend/src/components/charts/AiRatioCard.vue` | 6.3.3 | SCN-03 · REQ-39 · AC-47 · D-35 | 验证：6.3.1 的 PP 文案用例。判据：显示「+6.2 PP」；未判定数单独展示 |
-| [ ] | 6.3.7 | [IMPL] | `EnterpriseTrendChart.vue`（MET-04/05/06） | M | `frontend/src/components/charts/EnterpriseTrendChart.vue` | 6.3.3 | SCN-03 · REQ-40/41/42 · AC-57/AC-48/AC-49 | 验证：三指标切换。判据：MET-05 清单缺失时显示「不可计算 + 原因」，不画空图 |
+| [ ] | 6.3.7 | [IMPL] | `EnterpriseTrendChart.vue`（MET-04/06） | S | `frontend/src/components/charts/EnterpriseTrendChart.vue` | 6.3.3 | SCN-03 · REQ-40/42 · AC-57/AC-49 | 验证：两指标切换。判据：数据为空时显示「无数据」空状态，不画空白坐标轴 |
 | [ ] | 6.3.8 | [IMPL] | `SkillHeatRank.vue` + `RegionCompareChart.vue`（MET-07/08） | M | `frontend/src/components/charts/` 下 2 文件 | 6.3.3 | SCN-03 · REQ-43/44 · AC-50/AC-51 | 验证：权重调整前后对比。判据：热度满分 100 展示；区域对比省市两级切换正常 |
 | [ ] | 6.3.9 | [IMPL] | `PositionDetailTable.vue`（MET-09，**无紧缺指数与状态列**） | M | `frontend/src/components/PositionDetailTable.vue` | 6.3.3 | SCN-03 · REQ-45 · AC-52 · D-23 | 验证：表头逐列核对。判据：不存在「紧缺指数」「紧缺状态」两列（D-23 已移出） |
 | [ ] | 6.3.10 | [IMPL] | `DataQualityCard.vue`（MET-10） | S | `frontend/src/components/DataQualityCard.vue` | 6.3.3 | SCN-03 · REQ-46 · AC-53 | 验证：造一批脏数据后看数值。判据：三要素可下钻；分母为 0 显示原因 |
@@ -774,15 +791,13 @@
 | [ ] | 6.7.3 | [IMPL] | `TagMappingView.vue`：外部标签列表 + 映射建议 + 人工采纳/改选；未确认标「未映射」 | M | `frontend/src/views/TagMappingView.vue` | 6.6.1 | SCN-04 · REQ-15/16 · AC-20/AC-21/AC-55 | 验证：三种状态各看一次。判据：「未映射」与「已建议未确认」视觉可区分 |
 | [ ] | 6.7.4 | [IMPL] | 批量操作与建议排序（按出现频次降序），降低人工工作量 | M | 修改 6.7.2、6.7.3 | 6.7.3 | SCN-04 · REQ-15 · AC-54 · TR-05 | 验证：200 条待办下操作计时。判据：排序稳定（同频次按 id）；批量选择支持全选当前页 |
 
-### 6.8 技能分析与预测 [Phase 6]
+### 6.8 技能分析与紧缺 [Phase 6]
 
 | 状态 | ID | 标记 | 任务 | Size | 产出文件 | 依赖 | 追踪 · 来源 | 验证 · 完成判据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | 6.8.1 | [IMPL] [P] | `api/skills.ts`、`api/forecast.ts` | M | `frontend/src/api/skills.ts`、`frontend/src/api/forecast.ts` | 1.5.3、4.4.8 | SCN-04/05 · REQ-17~22 · AC-22 | 验证：6.8.2/6.8.3 联调。判据：两文件均不直接 `axios`；类型来自 `types/` |
+| [ ] | 6.8.1 | [IMPL] [P] | `api/skills.ts` | S | `frontend/src/api/skills.ts` | 1.5.3、4.4.8 | SCN-04/05 · REQ-17~22 · AC-22 | 验证：6.8.2/6.8.3 联调。判据：两文件均不直接 `axios`；类型来自 `types/` |
 | [ ] | 6.8.2 | [IMPL] | `SkillAnalysisView.vue`：热度榜 + 趋势 + 单技能 Top N 同现（共现次数/支持度） | M | `frontend/src/views/SkillAnalysisView.vue` | 6.8.1 | SCN-04 · REQ-17 · AC-22/AC-58 | 验证：选一个技能看同现。判据：显示共现次数与支持度百分比；**不出现 N×N 矩阵**（D-31） |
-| [ ] | 6.8.3 | [IMPL] | `ForecastView.vue`：发起预测、四维切换、趋势与排行双 Tab、数据范围标注 | M | `frontend/src/views/ForecastView.vue` | 6.8.1 | SCN-05 · REQ-18~20 · AC-23/AC-24/AC-25 | 验证：发起一次预测并轮询。判据：结果页标注数据范围与生成时间（AC-25） |
-| [ ] | 6.8.4 | [IMPL] | `ModelEvalPanel.vue`：多期评估记录对比 + 人工调整登记（理由/操作人/版本） | M | `frontend/src/components/ModelEvalPanel.vue` | 6.8.3 | SCN-05 · REQ-22 · AC-27/AC-62/AC-63 · D-34 | 验证：两期记录对比 + 登记一次调整。判据：无「自动重训」按钮（D-34）；理由为必填 |
-| [ ] | 6.8.5 | [IMPL] | `ShortageView.vue`：紧缺列表 + 下钻到技能与原文 | M | `frontend/src/views/ShortageView.vue` | 6.8.1 | SCN-04 · REQ-21 · AC-26 | 验证：下钻两级。判据：可追到原文链接；数据未维护时显示原因（不显示空列表冒充无缺口） |
+| [ ] | 6.8.5 | [IMPL] | `ShortageView.vue`：紧缺列表 + 下钻到技能与原文（入口在 6.3 看板的紧缺数） | M | `frontend/src/views/ShortageView.vue` | 6.8.1 | SCN-03/04 · REQ-38 · AC-46 | 验证：下钻两级。判据：可追到原文链接；数据未维护时显示原因（不显示空列表冒充无缺口） |
 
 ### 6.9 课程与资源 [Phase 6]
 
@@ -791,7 +806,10 @@
 | [ ] | 6.9.1 | [IMPL] [P] | `api/resource.ts`：courses / knowledge-points / project-cases / coverage / suggestions | M | `frontend/src/api/resource.ts` | 1.5.3、4.5.6 | SCN-06/07 · REQ-23~29 · AC-61 | 验证：6.9.2~6.9.4 联调。判据：五组端点齐备；覆盖率响应含分子分母 |
 | [ ] | 6.9.2 | [IMPL] | `CourseView.vue`：课程列表 + 知识技能点树 + 标签对应关系；未关联标签显式标记 | M | `frontend/src/views/CourseView.vue` | 6.9.1 | SCN-06 · REQ-23 · AC-29/AC-59 | 验证：未关联标签的技能点。判据：树上显式标记；新增技能点可挂多标签 |
 | [ ] | 6.9.3 | [IMPL] | `ProjectCaseView.vue`：案例库（按技能点检索、跨课程命中、下载）+ 覆盖率看板 | M | `frontend/src/views/ProjectCaseView.vue` | 6.9.1 | SCN-06 · REQ-24 · AC-30/AC-60/AC-61 | 验证：按技能点检索命中 + 下载。判据：覆盖率显示分子/分母/未关联标签数三项（D-32） |
-| [ ] | 6.9.4 | [IMPL] | `SuggestionView.vue`：年度建议编制（≥4 条校验、配套清单引用）+ 审批/确认时间线 + 历史年度归档 | M | `frontend/src/views/SuggestionView.vue` | 6.9.1 | SCN-07 · REQ-25~29 · AC-31~AC-36 | 验证：3 条提交被拒、4 条通过。判据：时间线含审批人与时间；归档年度可切换查看当时依据 |
+| [ ] | 6.9.4 | [IMPL] | `SuggestionView.vue`：课程更新建议列表 + 提交（须填依据）+ 审批/驳回时间线 | M | `frontend/src/views/SuggestionView.vue` | 6.9.1 | SCN-06 · REQ-25/26 · AC-31/AC-32 | 验证：空依据提交被拒；审批后时间线显示审批人与时间。判据：非审批人看不到审批按钮 |
+| [ ] | 6.9.5 | [IMPL] [P] | `api/gap.ts` + `stores/gap.ts`：`curriculum-gap` 单端点（筛选 + `topN`）；store 持有「筛选条件 → 结论」与三种 `status`，**结论不写 localStorage**（派生值不落前端持久层，与后端不落库同一条理由） | S | `frontend/src/api/gap.ts`、`frontend/src/stores/gap.ts` | 1.5.3、4.4.12 | SCN-07 · REQ-27 · plan 6.2/6.3 | 验证：6.9.7 联调。判据：`status` 三值都有对应 state 字段；请求被取消时状态不落地 |
+| [ ] | 6.9.6 | [TEST] | `CurriculumGapView.spec.ts`（**前置，P-02**）：`status=依据不足` 时页面渲染 `reason` 原文且**不显示「无缺口」**；`status=分析不可用` 时显示原因与「重试」，**不渲染空列表**；`status=正常` 时每个缺口卡显示依据标签数与支撑岗位数，点标签可下钻；页面**无「确认/审批」按钮**（缺口结论不是审批对象） | M | `frontend/src/views/CurriculumGapView.spec.ts` | 1.5.10、6.2.6、6.9.5 | SCN-07 · REQ-27 · AC-33/AC-34/AC-35 · plan 10.1 | 验证：`npm run test -- CurriculumGapView`（先红）。判据：用 `vi.mock` 构造三种 `status` 各断言一次；断言「依据不足」用例中页面文本**不含**「无缺口」「暂无数据」 |
+| [ ] | 6.9.7 | [IMPL] | `CurriculumGapView.vue`：筛选栏（区域/时间/Top N）+ 缺口方向卡片（缺口名称、依据标签、支撑岗位/企业数、部分覆盖的课程）+ 三态渲染 + 「去提交课程更新建议」跳转 | M | `frontend/src/views/CurriculumGapView.vue` | 6.9.6、6.9.5 | SCN-07 · REQ-27 · AC-33/AC-34/AC-35 | 验证：6.9.6 转绿 + 三种状态各走一次真实接口。判据：教师账号下缺口卡不出现可定位校外企业的字段（4.3 边界）；跳转带上缺口标题预填建议内容 |
 
 ### 6.10 报告 [Phase 6]
 
@@ -811,7 +829,7 @@
 | [ ] | 6.11.5 | [IMPL] | `ParamView.vue`：参数与字典维护（含 MET 权重、有效期开关） | M | `frontend/src/views/ParamView.vue` | 6.11.1 | SCN-03 · REQ-10 · AC-45 · OI-07/OI-11 | 验证：改热度权重后看板数值变化。判据：未确认参数显示「待确认」标识（不显示为已生效） |
 | [ ] | 6.11.6 | [IMPL] | `ProfileView.vue`：个人信息与改密 | S | `frontend/src/views/ProfileView.vue` | 6.1.3 | SCN-09 · REQ-33 · AC-40 · plan 7.4 | 验证：改密后重新登录。判据：旧口令失效；新口令符合策略（长度等由 5.2.7 定义） |
 
-> **Phase 6 检查点**：`npm run build` 通过；`npm run test` 全绿（6.3.1 / 6.5.1 / 6.7.1 三个前置用例已转绿）；19 个页面均可渲染并接真实接口；不可计算场景显示原因而非 0；教师账号看不到任何可唯一定位校外企业的字段；看板首屏只发 1 次批量请求（DevTools 网络面板可验）；页面无直接 `axios` 调用（`grep -r "axios" frontend/src/views` 零命中）。
+> **Phase 6 检查点**：`npm run build` 通过；`npm run test` 全绿（6.3.1 / 6.5.1 / 6.7.1 三个前置用例已转绿）；20 个页面均可渲染并接真实接口；不可计算场景显示原因而非 0；教师账号看不到任何可唯一定位校外企业的字段；看板首屏只发 1 次批量请求（DevTools 网络面板可验）；页面无直接 `axios` 调用（`grep -r "axios" frontend/src/views` 零命中）。
 
 ---
 
@@ -835,10 +853,10 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | 7.2.1 | [TEST] | 首部署实测：按 7.1.3 从零执行一遍，记录每步实际耗时与踩坑 | M | `deploy/prod/deploy-log.md` | 7.1.3 | AC — · plan 9.7 | 验证：空环境执行一遍。判据：六步全部完成且耗时逐项记录；踩坑有现象与解决两栏 |
 | [ ] | 7.2.2 | [TEST] | 功能回归六项：1 万条导入 ≤5min 且错误可定位 / 并发 100 与统计 20 的 P95 / 备份恢复一致 / 权限矩阵抽检 / 3 指标手写 SQL 对拍 / 重启后自愈不丢数据 | M | `deploy/prod/regression-report.md` | 7.2.1 | SCN-01~09 · REQ-01~46 · AC-01~AC-04 · plan 9.7、NFR-07 | 验证：六项逐条实测。判据：每项有原始输出（不是结论）；未达标项标注测量环境与差距（plan 9.5 三类结论） |
-| [ ] | 7.2.3 | [IMPL] | 交付清单：46 条 REQ 逐条指向交付物与验收证据 | M | `deploy/prod/DELIVERY.md` | 7.2.2 | AC — · spec 第 14 章 | 验证：抽查 5 条 REQ 反查。判据：每条可追到具体文件或运行输出（不支持「已完成」这类结论） |
-| [ ] | 7.2.4 | [IMPL] | 口径说明书：MET-01~10 的算法、参数默认值、**哪些指标不在本环境验证** | M | `deploy/prod/METRICS.md` | 7.2.2 | SCN-03 · REQ-37~46 · AC-45 · BI-11、plan 9.5 | 验证：与 2.4.x 实现逐条对齐。判据：10 个 MET 全覆盖；14 个参数标注「建议值/待确认」两种状态 |
+| [ ] | 7.2.3 | [IMPL] | 交付清单：39 条 REQ 逐条指向交付物与验收证据 | M | `deploy/prod/DELIVERY.md` | 7.2.2 | AC — · spec 第 14 章 | 验证：抽查 5 条 REQ 反查。判据：每条可追到具体文件或运行输出（不支持「已完成」这类结论） |
+| [ ] | 7.2.4 | [IMPL] | 口径说明书：**9 个 MET**（MET-01~04、06~10）的算法、参数默认值、**哪些指标不在本环境验证** | M | `deploy/prod/METRICS.md` | 7.2.2 | SCN-03 · REQ-37~46 · AC-45 · BI-11、plan 9.5 | 验证：与 2.4.x 实现逐条对齐。判据：10 个 MET 全覆盖；14 个参数标注「建议值/待确认」两种状态 |
 | [ ] | 7.2.5 | [IMPL] | 环境说明：开发/最小部署/目标部署三套形态的能验与不能验，三类结论（仅量级参考/受限/不达标）逐项写明 | M | `deploy/prod/ENVIRONMENTS.md` | 7.2.2 | AC — · plan 9.5 | 验证：与 plan 9.5 表格逐行比对。判据：NFR-09（99% 可用）明确写「不达标」；无一项把「受限」写成「达标」 |
-| [ ] | 7.2.6 | [IMPL] | 未关闭 OI 台账：19 项逐条列责任人、确认时点、逾期处置 | S | `deploy/prod/OPEN-ITEMS.md` | 7.2.5 | AC — · spec 11.4 | 验证：与 §OI 占位与裁决后改动点 对齐。判据：条数与 spec 11.4 一致；每项有责任人与时点 |
+| [ ] | 7.2.6 | [IMPL] | 未关闭 OI 台账：**16 项**（v4.0 关闭 OI-02/12/17）逐条列责任人、确认时点、逾期处置 | S | `deploy/prod/OPEN-ITEMS.md` | 7.2.5 | AC — · spec 11.4 | 验证：与 §OI 占位与裁决后改动点 对齐。判据：条数与 spec 11.4 一致；每项有责任人与时点 |
 
 > **Phase 7 检查点**：六项回归全部有记录；第三方按 `DEPLOY.md` 可在不询问的情况下把系统跑起来；`ENVIRONMENTS.md` 的结论与 plan 9.5 一致，未把「受限」或「仅量级参考」写成「达标」；`DELIVERY.md` 能被逐条反查到代码或运行输出。
 
@@ -848,16 +866,16 @@
 
 | Phase | 主题 | 任务数 | `[TEST]` | `[IMPL]` | `[P]` |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 工程骨架与地基 | 49 | 5 | 44 | 30 |
-| 2 | 领域层与领域测试 | 70 | 34 | 36 | 0 |
-| 3 | 应用服务与测试 | 93 | 43 | 50 | 7 |
+| 1 | 工程骨架与地基 | 53 | 5 | 48 | 30 |
+| 2 | 领域层与领域测试 | 68 | 33 | 35 | 0 |
+| 3 | 应用服务与测试 | 89 | 41 | 48 | 7 |
 | 4 | 接口契约与 Controller | 39 | 18 | 21 | 2 |
 | 5 | 基础设施与集成 | 45 | 16 | 29 | 8 |
-| 6 | 前端界面 | 53 | 3 | 50 | 14 |
+| 6 | 前端界面 | 54 | 4 | 50 | 15 |
 | 7 | 部署与验收 | 11 | 2 | 9 | 0 |
-| **合计** | — | **360** | **121** | **239** | **61** |
+| **合计** | — | **359** | **119** | **240** | **62** |
 
-标记可叠加（一条任务可同时是 `[TEST] [P]`），**`[P]` 列不可与总数相加**。`[TEST]` + `[IMPL]` = 121 + 239 = 360，每条任务恰好归入其一——这是本表的自检等式。
+标记可叠加（一条任务可同时是 `[TEST] [P]`），**`[P]` 列不可与总数相加**。`[TEST]` + `[IMPL]` = 119 + 240 = **359**，每条任务恰好归入其一——这是本表的自检等式。
 
 **为什么 Phase 1 只有 5 条 TEST、Phase 2 的 TEST 与 IMPL 近 1:1。** 领域层每个类都有分支（唯一性、缺失语义、状态流转），测试是它的规格；Phase 1 全是骨架与配置，测 getter 不产生信息。Phase 1 的 5 条 TEST 都是**有真实失败模式**的：分层门禁、数据库权限、异常映射、JWT 篡改、前端错误分流。
 
@@ -874,7 +892,7 @@ Phase 1  1.1 多模块 ──► 1.2 公共能力 ──┬─► 1.3 库基线(
                                                   │
 Phase 2  2.1 枚举 ──► 2.2 主题实体 ──► 2.3 支撑实体 ──► 2.4 领域服务 ──► 2.5 领域端口+替身
                                                   │
-Phase 3  3.1 采集 ──┬─► 3.2 治理 ──► 3.4 抽取/标签 ──► 3.5 预测
+Phase 3  3.1 采集 ──┬─► 3.2 治理 ──► 3.4 抽取/标签
                     ├─► 3.3 指标 ◄─────────────────────┘
                     ├─► 3.6 资源 ──► 3.7 建议
                     ├─► 3.8 报告 ◄── 3.3
@@ -896,7 +914,7 @@ Phase 7  7.1 部署产物 ──► 7.2 验收与交付
 **关键路径（决定整体完成时间）：**
 
 ```
-1.1.1 → 1.3.1 → 1.3.8 → 1.3.9 → 2.2.10 → 2.5.1 → 3.3.16 → 3.1.8 → 3.2.2 → 2.4.12 → 3.3.2 → 3.3.12 → 3.5.2 → 7.2.2
+1.1.1 → 1.3.1 → 1.3.8 → 1.3.9 → 2.2.10 → 2.5.1 → 3.3.16 → 3.1.8 → 3.2.2 → 2.4.12 → 3.3.2 → 3.3.12→ 7.2.2
 ```
 
 链上几乎全是**契约类任务**：表结构、账号边界、领域端口、去重策略、归一写回、指标计算入口、趋势接口、预测输入窗口。契约一旦改动，后面全部返工——这也是把它们串在关键路径上的原因。**2.5.1 入链**是因为 application 层所有用例都以端口为入口，端口签名一改即全线返工（v1.4 缺此节点，导致关键路径在图上是断的）。
@@ -931,18 +949,11 @@ Phase 7  7.1 部署产物 ──► 7.2 验收与交付
 | REQ-15 | P2 | 2.2.12、3.4.6、4.3.6 | 6.7.3 | AC-20、AC-54、AC-55 |
 | REQ-16 | P2 | 3.4.6、4.3.6 | 6.7.3 | AC-21 |
 | REQ-17 | P1 | 2.4.12、3.4.8 | 6.8.2 | AC-22、AC-58 |
-| REQ-18 | P1 | 2.3.20、3.5.2、5.7.1 | 6.8.3 | AC-23、AC-28、AC-64 |
-| REQ-19 | P1 | 3.5.4、4.4.8 | 6.8.3 | AC-24 |
-| REQ-20 | P1 | 3.5.4、4.4.8 | 6.8.3 | AC-25 |
-| REQ-21 | P1 | 3.4.10、2.4.8 | 6.8.5 | AC-26 |
-| REQ-22 | P1 | 2.3.20、3.5.6、4.4.8 | 6.8.4 | AC-27、AC-62、AC-63 |
 | REQ-23 | P1 | 2.2.16、3.6.4、4.5.2 | 6.9.2 | AC-29、AC-59 |
 | REQ-24 | P1 | 2.4.14、3.6.6、3.6.8、4.5.4、5.4.2 | 6.9.3 | AC-30、AC-60、AC-61 |
-| REQ-25 | P1 | 3.7.4、4.5.6 | 6.9.4 | AC-31 |
-| REQ-26 | P1 | 3.7.4、4.5.6 | 6.9.4 | AC-32 |
-| REQ-27 | P1 | 3.7.2、4.5.6 | 6.9.4 | AC-33、AC-34 |
-| REQ-28 | P1 | 3.7.4、4.5.6 | 6.9.4 | AC-35 |
-| REQ-29 | P2 | 3.7.4、4.5.6 | 6.9.4 | AC-36 |
+| REQ-25 | P1 | 2.3.10、3.7.2、4.5.6 | 6.9.4 | AC-31 |
+| REQ-26 | P1 | 2.3.10、3.7.2、4.5.6 | 6.9.4 | AC-32 |
+| REQ-27 | P1 | 3.11.2、3.11.1、4.4.12、1.3.11（视图） | 6.9.7、6.9.6、6.9.5 | AC-33、AC-34、AC-35 |
 | REQ-30 | P1 | 2.3.12、3.8.2、4.6.2 | 6.10.2 | AC-37 |
 | REQ-31 | P0 | 5.3.5、5.3.6、5.3.7、3.8.4、4.6.2 | 6.10.2 | AC-38 |
 | REQ-32 | P2 | 3.8.4、4.6.2 | 6.10.2 | AC-39 |
@@ -954,16 +965,16 @@ Phase 7  7.1 部署产物 ──► 7.2 验收与交付
 | REQ-38 | P1 | 2.4.8、4.4.2 | 6.3.5 | AC-46 |
 | REQ-39 | P1 | 2.4.8、3.4.12、4.4.2 | 6.3.6 | AC-47 |
 | REQ-40 | P1 | 2.4.6、4.4.2 | 6.3.7 | AC-57 |
-| REQ-41 | P1 | 2.4.10、4.4.2 | 6.3.7 | AC-48 |
+| REQ-41 | P1 | 3.4.16、2.4.6、4.4.2 | 6.3.7 | AC-48 |
 | REQ-42 | P1 | 2.4.10、4.4.2 | 6.3.7 | AC-49 |
 | REQ-43 | P1 | 2.4.12、4.4.2 | 6.3.8 | AC-50 |
 | REQ-44 | P1 | 2.4.10、4.4.2 | 6.3.8 | AC-51 |
 | REQ-45 | P1 | 2.4.12、4.4.2 | 6.3.9 | AC-52 |
 | REQ-46 | P1 | 2.4.8、4.4.2 | 6.3.10 | AC-53 |
 
-**自检：** 46 条 REQ 全部有主任务与 AC 指向；64 条 AC 全部出现在上表（逐个核对：01~64 无缺）。无 REQ 归属的任务是 Phase 1 地基、Phase 5 基础设施、Phase 7 交付三类，其依据为 `plan.md` 章号或 `ARCH-AD-0x` 而非 REQ——**它们不是「多余任务」，是没有需求编号的工程必需项**。
+**自检：** **39 条 REQ** 全部有主任务与 AC 指向；**54 条 AC** 全部出现在上表（v2.0 删除的 AC-23~28/36/62~64 共 10 条不在此表，编号留空；AC-48 于 v4.3 随 REQ-41 恢复，**AC-33/34/35 于 v4.4 随 REQ-27 恢复**）。无 REQ 归属的任务是 Phase 1 地基、Phase 5 基础设施、Phase 7 交付三类，其依据为 `plan.md` 章号或 `ARCH-AD-0x` 而非 REQ——**它们不是「多余任务」，是没有需求编号的工程必需项**。
 
-**优先级分布与 spec 7.10 一致：** P0 18 条、P1 24 条、P2 4 条，合计 46。
+**优先级分布与 spec 7.10 一致：** P0 18 条、P1 18 条、P2 3 条，合计 **39**。
 
 **本轮新增任务在追溯表中的位置**：2.5.1/2.5.2/5.8.6（端口与替身，服务全部 REQ 的可测性）、4.8.3（类型契约，服务全部前端 REQ）、6.3.1/6.5.1/6.7.1（三关键页测试）、6.2.6（三态与取消）、1.5.9/1.5.10（测试基线与错误分流）。它们**不新增需求**，只补齐既有 AC 的可验证性。
 
@@ -976,18 +987,18 @@ Phase 7  7.1 部署产物 ──► 7.2 验收与交付
 | OI | 内容 | 影响任务 | 占位方式 | 裁决后改哪里 |
 | --- | --- | --- | --- | --- |
 | OI-01 | 技能抽取字段全集 | 3.4.2 | 只保证三类归属 + 原文片段定位 | 抽取 Prompt 模板，不动代码 |
-| OI-02 | 预测精度阈值 | 3.5.6 | 评估只判「记录可比」（AC-62 已如此定义） | 配置项 `forecast.eval.threshold` |
+| ~~OI-02~~ | ~~预测精度阈值~~ | — | **v4.0 已关闭**：预测整域裁撤，无模型可评 | — |
 | OI-06 | 报告模板 | 5.3.5 | 最小结构，模板外置为 `resources/templates/report.docx` | 替换模板文件 |
-| OI-07 | 有效期长度 | 2.2.10、3.5.2 | `isInValidPeriod` 留空 = 未判定，过滤做成开关 | 配置项 + 一次数据回填 |
+| OI-07 | 有效期长度 | 2.2.10、3.3.2 | `isInValidPeriod` 留空 = 未判定，过滤做成开关 | 配置项 + 一次数据回填 |
 | OI-09 | 紧缺阈值 | 3.4.10 | 只出数量与下钻，不做阈值分级（D-23 已移除分级） | 新增阈值配置与界面筛选 |
 | OI-10 | 「有效职位」定义 | 2.1.10、2.4.6 | 接口用 `CountUnit` 区分 `posts/positions/demands` | 只改 `calcIndustryTrend` 一处 |
 | OI-11 | 热度三项权重 | 2.4.12、6.11.5 | 配置项，默认 50/30/20，**标注建议值非验收基准** | 配置项，改动须留痕 |
-| OI-12 | 目标企业清单 | 2.4.10 | 清单缺失返回 `P_TARGET_LIST_MISSING`，**不用系统企业数替代** | 清单维护接口 + 分母来源 |
+| ~~OI-12~~ | ~~目标企业清单~~ | — | **v4.0 已关闭**：MET-05 覆盖率与清单表一并裁撤 | — |
 | OI-13 | 标签基线词表 | 3.4.6 | 支持导入词表，**不内置硬编码** | 导入数据 |
-| OI-18 | 权限矩阵 3 格「△」 | 3.9.2、6.11.2 | 视同未授权，配置中标注待裁定 | 矩阵配置 |
+| OI-18 | 权限矩阵 2 格「△」 | 3.9.2、6.11.2 | 视同未授权，配置中标注待裁定 | 矩阵配置 |
 | OI-19 | 导入去重粒度（同日/当月） | 2.4.2 | 按 BI-03 实现，粒度封装为 `DedupPolicy` | 换策略实现类，改一处注入 |
 
-**唯一会阻塞验收的是 OI-12**：MET-05 会一直显示「不可计算」。这不是缺陷，是 BI-12 要求的正确行为——用假分母算出 92.8%，比承认算不了危险得多。
+**v4.0 后已无「会阻塞验收」的 OI**：原 OI-12（目标企业清单缺失导致 MET-05 恒为「不可计算」）随覆盖率指标裁撤而关闭。其余 OI 只影响数值、不影响链路——先做链路、参数后填的原则不变。
 
 ---
 
@@ -1021,7 +1032,7 @@ Phase 7  7.1 部署产物 ──► 7.2 验收与交付
 | 调整建议的三级评审链路与优先级分级 | spec C.3：纳入即范围扩大，需新增工作流类 REQ |
 | 报告评审状态、报告库、汇报材料导出 | spec C.3：SCN-08 只要求「一年一份 + 三格式 + 归档」 |
 | 数据源配置与凭证到期提醒 | 与 D-19 冲突：采集器已移出，数据源管理不成立 |
-| 原型中 MET-01~10 以外的新增指标 | spec C.3：无原文算法依据 |
+| 原型中 **9 项 MET**（MET-01~04、06~10）以外的新增指标 | spec C.3：无原文算法依据 |
 | **其余 16 个页面的前端单元测试** | plan 10.1 只点名三页；理由见 §0.6 D-2（不为纯转发封装造无断言用例） |
 | **Mock Server / 接口 Mock 服务** | 契约验证靠 MockMvc + Testcontainers 集成测试；多一套 Mock 服务只多一处漂移 |
 
@@ -1102,3 +1113,14 @@ Phase 7  7.1 部署产物 ──► 7.2 验收与交付
 4. 遇到「必须偏离 plan/spec 才能继续」的情形，**停下并输出《熔断报告》**（`AGENTS.md` §5），不要就地妥协。
 5. 任务完成后把状态列改为 `[x]`，并在提交信息里带上任务 ID 与命中的 AC 编号。
 | **v2.7** | **2026-11-26** | **骨架落地暴露的 3 项实现层取舍已裁决，登记 P-10~P-12 并同步 5 处任务措辞（任务数仍 360，无增删）**：① **P-10 网关 ↔ `ti-common` 的 Servlet 冲突**——网关要复用 `JwtUtils`（1.2.11），而 `ti-common` 依赖 `spring-boot-starter-web`，与 WebFlux 同进程会直接启动失败；选**排除 `spring-boot-starter-web`**（不加模块、不改 plan 2.6），1.1.3/1.2.11 补明排除方式，1.1.12 增第 ⑥ 条 ArchUnit 规则「gateway 不得引用 `..common.web..`」。② **P-11 架构测试拿不到 fat jar 里的类**——运行模块 repackage 后类在 `BOOT-INF/classes`，`ti-arch-test` 的 test 依赖解析不到；选**exec 分类器**（主产物留薄 jar、可执行包为 `*-exec.jar`），1.1.11 判据与 1.6.3 的 `build.sh` 取包口径同步。③ **P-12 网关 starter 坐标弃用**——Cloud 2025.0.x 起旧坐标启动即 WARN，1.1.3 改用 `spring-cloud-starter-gateway-server-webflux`。**验证**：`mvn -T1C clean package` 全绿（9 模块）；两枚 `-exec.jar` 实起，`/actuator/health` 均 `UP`；网关跑 Netty，产物内无 `spring-webmvc`/`tomcat-embed-core` |
+| **v2.8** | **2026-11-26** | **1.2 公共能力按 TDD 落地完毕，新增 1.2.12 并登记 P-13（360 → 361）**：① **新增 1.2.12**——`TiCommonAutoConfiguration` + `AutoConfiguration.imports`，注册 `GlobalExceptionHandler`/`TraceIdFilter`/`JacksonConfig`/`JwtUtils`，MyBatis-Plus 不进自动配置。**为什么文档原缺这条**：1.2.1~1.2.11 只写了「类要写成什么样」，没写「谁来注册」，而业务模块的启动类只扫自己的包，公共件编进 jar 也不会生效——单测全绿而真实服务不生效，属于判据失真。② **P-13 实测踩坑**：用 `scanBasePackages = "com.njuit.ti"` 让公共件生效，会把 `MybatisPlusConfig` 扫进没有 MyBatis-Plus 的服务，启动即 `NoClassDefFoundError`；`@ConditionalOnClass` 的类字面量同样触发。③ **订正 1.2.2 措辞**：原文「不拿 HTTP 状态表达」与 plan 6.1「不用 HTTP 200 包业务失败」、6.2 的 `400/40001` 相悖，改为「4xx/5xx + body `code` 双重表达」，判据补「HTTP 状态与 plan 6.2 一致」。**验证**：`mvn -T1C clean package` 9 模块全绿、34 个单测通过；`ti-system` 与 `ti-gateway` 的 `-exec.jar` 实起均 `UP`，system 响应头对自定义 `X-Trace-Id` 原样回传、无头时生成 32 位 hex  ④ **任务状态**：1.2.1~1.2.8、1.2.10~1.2.12 共 11 条已勾选；**1.2.9 保留未勾选**——分页插件与时间填充已证，但「逻辑删（`deleted=1`）」依赖各表 `deleted` 列与全局配置，须待 1.3 建表后验证，未经验证不记为完成 |
+| **v2.9** | **2026-11-27** | **按 db-design v0.10 的表数收敛回改建表任务（任务数仍 361，无增删）**：支撑表 **39 → 31**（DB-DV-04 第二次回改）。① 1.3.6 把组 A 写实为「采集 2 + 治理 4 = 6 张」，并明令**不得建 `imp_field_map`**（spec 附录 C.3 已定字段映射"非业务要求"）；② 1.3.7 把组 B 写实为「分析 4 + 教学 4 + 报告 1 + 系统 9」，判据从「合计 39」改为「合计 31」并增一条反向断言「已裁撤的 7 张表一张都不存在」——**只验"该有的都有"会漏掉"多出来的"**，这是本次新增的判据；③ 1.3.2 由 `R__seed_dict.sql` 改名 `R__seed.sql`，删去 `metric_catalog` 种子与 4 类字典种子（口径走 `MetricCatalog` 常量类、值域走 `CHECK`）；④ 1.3.9 的 `ti_analysis` DML 清单删去 `metric_catalog`；⑤ 3.3.2 口径版本来源由"读 `metric_catalog` 表"改为"读 `MetricCatalog` 常量类"。**为什么必须回改而不是留着**：留着会让 1.3.6/1.3.7 的判据（"照抄 db-design 清单"）自相矛盾——按旧清单建就多 7 张，按新清单建就与旧判据不符，执行 Agent 无论怎么做都过不了 |
+| **v3.0** | **2026-11-27** | **建表改为分 5 段、随里程碑增量落地（361 → 365，新增 4 条）**，按 `db-design.md` v0.11 §12.8 回改：① **新增 1.3.0**（建表前置门禁，Size S）——裁决 `db-design` §8.3 的 DB-TBD-05（`education`/`experience` 用「未标注」枚举还是 `NULL`）并签署该节。**这是本节唯一一条产出文档的 IMPL**：不产出 DDL，但产出的是全部 DDL 的唯一输入；未签署不得执行 1.3.1。② **1.3.1 收窄为 S1 的「主题库 9 张」**（原写"附录 B 九个业务实体"，含 `mth_demand`/`course`/`knowledge_point`/`project_case`，现全部移出）；新增反向断言「`mth_demand`、`course`、`annual_report` 均不存在」。③ **1.3.6 判据加「S1 累计 15 张」**，1.3.7 由「分析 4 + 教学 4 + 报告 1 + 系统 9」收窄为**系统 9 张**、判据改为「S1 合计 24 张」并补两类反向断言（已裁撤 7 张不存在 **且** 延后 16 张不存在）。④ **1.3.8 只做 S1 的索引**：BI-03 的 `UK-09` 随 1.3.11、`annual_report` 的 `UK-31` 随 1.3.13，并新增判据「S1 内不得有指向未建表的外键」（否则 `V1` 直接执行失败）。⑤ **1.3.9 授权范围收窄为 S1 的 24 张**：`ti_analysis` 本段只拿 `post_skill_tag` 的 DML，`mth_demand`/`forecast_*`/`model_*` 随 1.3.11 在本段迁移内授予；新增判据「不存在指向 S3~S5 表的授权记录」——**给不存在的表授权会在 `mysql.tables_priv` 留假记录，`SHOW GRANTS` 显示已授而实际无对象**。⑥ **新增 1.3.11/1.3.12/1.3.13**（S3/S4/S5），各带本段 `GRANT` 与触发器（`TR-01`/`TR-02`），准入条件写死为「前一里程碑验收通过」；行序说明补「执行时点以准入条件为准，不以所在 Phase 号为准」。⑦ 1.3 检查点拆为「M0 门禁」与「S3~S5 门禁」，后者含「`V1` 只能有一次提交」。**为什么不按 tasks 的 Phase 数字切**：Phase 是技术分层切片（所有 SCN 在 Phase 3 就写完代码），按它切会出现"代码写完无表可测"或"表建完业务未验"；按 M 里程碑切才落在"该表第一次被真实数据写入"的时刻 |
+| **v3.1** | **2026-11-27** | **DB-TBD-05 已裁决，1.3.0 由「裁决」降级为「核对与签署」（任务数 365 → 365，零增删）**，按 `db-design.md` v0.12 回改：① **1.3.0** 不再要求执行者裁决 `education`/`experience` 的缺失表达——该项已由人类定为「枚举『未标注』+ `NOT NULL DEFAULT '未标注'`」（db-design §12.2 DB-CF-07）；任务改为三件事：核对 §8.3 的 16 列与 §6.2「空 / 默认」两列一致、核对 §6.0「缺失」总则与逐列答案无冲突、签署该节。判据从"有明确结论"改为"`education`/`experience` 须为 `否` / `'未标注'`"；② **1.3.1** 增第 ⑥ 条结构要点与对应断言（`IS_NULLABLE=NO` 且 `COLUMN_DEFAULT='未标注'`），并写明**不要写成可空**——spec 附录 B.4 的「空」列本就标「否」，db-design 原写可空属偏离而非取舍，这类"看起来是设计选择、其实是文档写错"的情形应在 1.3.0 核对时一并揪出。**表结构（40 张）、分段（24+6+9+1）、授权与视图均未变** |
+| **v3.2** | **2026-11-27** | **上游 spec 升 v1.9、删去 v3.1 的一处错误论断（任务数 365，零增删）**：① `tasks.md` 元信息的上游指针 `spec.md` v1.8 → **v1.9**；② **1.3.1 第 ⑥ 条更正**——v3.1 原文写「spec 附录 B.4 的『空』列本就标『否』，此前 db-design 写可空是偏离」，**这是错的**：B.4 第三列是「**必填**」而非「空」，「必填=否」意为**可空**，所以 spec 当初恰恰与 db-design 的可空写法一致；spec v1.9 才把它改成「是」。结论不变（仍为 `NOT NULL DEFAULT '未标注'`），但依据改为「spec v1.9 已把必填改『是』」。**这类"引用了上游原文却读错表头"的论断比没有引用更危险**——它看起来有据可查，实际让人失去复核动机 |
+| **v3.3** | **2026-11-27** | **订正任务统计口径（361 → 365，任务本体零增删）**：v3.0 把建表拆为 5 段时新增了 1.3.0 与 1.3.11~1.3.13（+4），但 §任务统计 的 Phase 1 与合计行、§约定 的两处「361 行」、以及 plan 的任务数引用均未同步。**实测口径**：365 条（Phase 1 54 / 2 70 / 3 93 / 4 39 / 5 45 / 6 53 / 7 11），`[TEST]` 121 + `[IMPL]` 244 = 365，`[P]` 61。本轮只改数字与指针，不改任何任务的判据与依赖 |
+| **v4.0** | **2026-11-27** | **承 spec v2.0 范围收窄，删除预测与年度调整建议的全部任务（365 → 350，净减 15 条）**。① **整节删除**：3.5「预测与紧缺（SCN-05）」6 条（3.5.1~3.5.6）、2.3.19/2.3.20（`ModelVersion`/`ForecastResult` 领域模型）、4.4.7/4.4.8（`ForecastController`）、6.8.3/6.8.4（`ForecastView`/`ModelEvalPanel`）——**不留「简化版预测」**，理由是：没有多期评估与版本管理的预测只是历史增长率外推，信息量不多于趋势图，却要多解释一套口径。② **3.7 重写**：原「调整建议（SCN-07）」4 条压成「课程更新建议（SCN-06）」2 条（3.7.1/3.7.2），保留 AC-31/AC-32，去掉年度包与「≥4 条」。③ **MET-05 相关**：删 2.4.10 的 `calcTargetCoverage`，2.4.9 去掉清单缺失用例，6.3.7 由三指标降为两指标。④ **建表段由 5 段压回 4 段**（与 plan 4.5 一致）：`V1` **17 张**（1.3.1 主题库核心 7 含 `mth_demand` + 1.3.6 采集治理 4 + 1.3.7 系统 6）、`V2` 授权与 4 视图、`V3`（M3）6 张、`V4`（M4）1 张；**1.3.13 废止**（原 `V5` 并入 `V4`），1.3.2 不再种权限点（`sys_perm` 已裁撤）。⑤ **同步**：REQ 追溯表删 9 行（37 条 / 50 AC / 18-16-3）、依赖图删 3.5 节点、OI 表关闭 OI-02/12/17 并收窄 OI-18 为 2 格、任务统计表按重算结果更新（115 TEST + 235 IMPL = 350）。**未改动**：Phase 结构（仍 7 个）、E-01~E-06 执行约定、R-01~R-05 回写登记（依据：`spec.md` v2.0、`plan.md` v0.24、`db-design.md` **v0.15**） |
+| **v4.1** | **2026-11-27** | **承 spec v2.1 与 db-design v0.15（表数 40 → 24）：建表任务与判据纠错，任务数不变（350）**。① **1.3.1 增结构要点 ⑦ 与判据**：`skill_tag` 增 `category`（三值、`NOT NULL`），`post_skill_tag` 去掉 `dimension` 列、`uk_pst` 降为两列；② **1.3.6 纠错**：`dq_issue` 吸收的字段由「`rule_id`/`run_at`/`before_value`/`after_value`/`hit_count`，DB-CUT-09」改为「`rule_id`/`before_value`/`after_value`/`detected_at`，**DB-CUT-16**」——原写法一方面编号指错（DB-CUT-09 是 `skill_tag_dimension`），另一方面保留了 `hit_count` 冗余列，而命中数可由 `GROUP BY rule_id` 得出、索引 `ix_issue_rule` 已支撑；同时补 `imp_task` 不含 `file_id`；③ **1.3.7 反向断言重写**：原「v0.10/v0.14 裁撤的 15 张」表述既不完整（漏了本轮 16 个对象的一半）又用错了版本号；改为按 `db-design` §12.7.1 / §12.7.2 的 **24 个对象**逐组列出；④ **1.3.11 补**：`project_case` 用四列文件元信息、无 `file_id`；⑤ **1.3.12 纠错**：`docx_file_id`/`pdf_file_id`/`xlsx_file_id` 改为 **`docx_path`/`pdf_path`/`xlsx_path`**，判据补「无任何 `*_file_id` 列」（依据：`spec.md` v2.1、`db-design.md` v0.15、`plan.md` v0.25） |
+| **v4.2** | **2026-11-27** | **补齐 v4.1 遗漏的三处过时数字（任务本体零增删，仍 350 条）**：① **2.1.8 `MetricCode` 的验收指向**：`spec MET-01~10` → **`MET-01~04、MET-06~10（9 项）`**——`MetricCode` 枚举只该有 9 个常量，写「MET-01~10」会让实现者建出 10 个（含已删的 MET-05）；② **附录 C.3 对照表**：`原型中 MET-01~10 以外的新增指标` → **9 项 MET 以外**；③ **§0 编号规则说明**：`365 条规模` → **350 条**（v4.0 已减 15 条，此处是残留）。**另记**：`ai-prompts.md` 同期升至 **v0.11**，删去 T-04（软数智云判定）与 T-06（调整建议草稿）两个模板、T-05 改为不落库——`tasks.md` 本就没有对应任务（T-04/T-06 的实任务随 3.5 节与 `adj_*` 一并删除于 v4.0），故**无需增删任务**，仅此说明以免被当成覆盖缺口（依据 `spec.md` v2.1、`db-design.md` v0.16、`plan.md` v0.26、`ai-prompts.md` v0.11） |
+| **v4.3** | **2026-11-27** | **承 spec v2.2：为恢复的 REQ-41 补 2 条任务（350 → 352，净增 2）**。① 新增 **3.4.16 `EnterpriseTrackJudgeService`**（IMPL，ti-governance）与 **3.4.17 `EnterpriseTrackJudgeServiceTest`**（TEST）——按企业聚合最近 5 条 JD 判定赛道、写 `ent_enterprise.track`，**判不出留 NULL、不得写「其他」**，取数带 `WHERE track IS NULL` 保证幂等，已判定企业不重复调用；② **2.4.10 补 `calcTrackDistribution`**（MET-04 的赛道分布与目标企业占比），并写明**它不是恢复 `calcTargetCoverage`**——旧算法依赖外部清单，新算法分母是「已判定企业数」，两者输入不同；③ **同步计数**：REQ 追溯表加 REQ-41 行、自检 37/50 → **38/51**、优先级 18-16-3 → **18-17-3**、任务统计 Phase 3 由 85 改 87（TEST 40 + IMPL 47）、合计 **350 → 352**、§0 的编号规则与阶段说明随之改；④ 头部上游指针升 spec **v2.2** / ai-prompts **v0.12**。**未改动**：Phase 结构（仍 7 个）、E-01~E-06 执行约定、R-01~R-05 回写登记（依据 `spec.md` v2.2、`plan.md` v0.27、`ai-prompts.md` v0.12、`db-design.md` v0.17） |
+| **v4.4** | **2026-11-27** | **承 spec v2.3：为恢复的 SCN-07 缺口分析补 7 条任务（352 → 359，净增 7）**。① **新增 §3.11「课程缺口分析（SCN-07）」2 条**：3.11.1 `CurriculumGapAnalyzerTest`（TEST，四分支：正常/编造课程被丢弃/依据不足/分析不可用）、3.11.2 `CurriculumGapAnalyzer` + `CurriculumGapPrompt` + `CourseCoverageReader` 端口 + VO（IMPL，**不写任何表**）。归属 `ti-analysis` 而非 `ti-resource`——判定基准是 MET-02/MET-07 口径，按 plan 3.2 规则 2「统计口径只在 analysis 实现一次」；② **4.4 补 2 条**：4.4.11 `CurriculumGapControllerTest`（断言 AI 不可用与依据不足**都返 200**，不走 5xx）、4.4.12 `CurriculumGapController`；③ **6.9 补 3 条**：6.9.5 `api/gap.ts` + `stores/gap.ts`、6.9.6 `CurriculumGapView.spec.ts`（P-02 前置测试，断言「依据不足」页不出现「无缺口」）、6.9.7 `CurriculumGapView.vue`；④ **1.3.11 补第 ⑥ 点**：本段另建视图 `v_course_skill_coverage` 并授 `ti_analysis` SELECT——**必须建在 V3 段**，三张底层表此时才存在，给不存在的表建视图会直接报错；判据补 `DEFINER` 必须是 `ti_migrator`（写成 `INVOKER` 会让 analysis 读时因无底层表权限而报错）；⑤ **同步计数**：REQ 追溯表加 REQ-27 行、自检 38/51 → **39/54**、优先级 18-17-3 → **18-18-3**、任务统计 Phase 3 89（TEST 41 + IMPL 48）、Phase 4 39、Phase 6 54、合计 **352 → 359**（119 TEST + 240 IMPL）、`[P]` 61 → 62；⑥ **前端视图 19 → 20**：1.5.4 路由占位、P-01 登记、Phase 6 检查点同步；⑦ 头部上游指针升 spec **v2.3** / plan **v0.28** / db-design **v0.18** / ai-prompts **v0.13**。**一处自认的失误已修正**：插入 §3.11 时曾把「Phase 3 检查点」段一并替换掉，已原样补回——**用 Edit 在段末追加内容时，`old_string` 若取整段，`new_string` 必须把它一起写回**。**未改动**：Phase 结构（仍 7 个）、REQ-28/29 与 AC-36 的留空状态、`adj_*` 三表不建（依据 `spec.md` v2.3、`plan.md` v0.28、`ai-prompts.md` v0.13、`db-design.md` v0.18） |
