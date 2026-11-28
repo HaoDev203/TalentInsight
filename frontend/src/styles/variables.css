@@ -1,0 +1,65 @@
+/**
+ * 设计变量（tasks 1.5.6）。
+ *
+ * 一处定义、处处引用：组件里不写散落色值。判据要求「变量集中定义、组件内无散落色值」，
+ * 原因不是洁癖——本项目的语义色有明确含义（涨/跌、三态、告警等级），
+ * 散落的 #RRGGBB 会让「同一个红色」在不同页面表示不同意思。
+ *
+ * 不引第三方皮肤包：Element Plus 的默认主题足够，覆盖只做变量级。
+ */
+
+:root {
+  /* ---- 主色：取深蓝，与校内系统常见的政务蓝一致，不刺眼 ---- */
+  --ti-color-primary: #1f5fbf;
+  --ti-color-primary-hover: #2a6fd6;
+  --ti-color-primary-active: #174a96;
+
+  /* ---- 语义色 ---- */
+  --ti-color-success: #2f9e62;
+  --ti-color-warning: #c8871a;
+  --ti-color-danger: #c9403a;
+  --ti-color-info: #6b7280;
+
+  /* ---- 中性色（文字与背景） ---- */
+  --ti-color-text: #1f2329;
+  --ti-color-text-secondary: #5a6270;
+  --ti-color-text-disabled: #9aa2ad;
+  /* 主色底上的反白文字（brand-mark、登录页主按钮）；单独给名，避免把 bg-elevated 当文字色用 */
+  --ti-color-text-inverse: #ffffff;
+  --ti-color-border: #dde1e6;
+  --ti-color-border-strong: #c3c9d1;
+  --ti-color-bg: #f5f6f8;
+  --ti-color-bg-elevated: #ffffff;
+  --ti-color-bg-hover: #eef2f8;
+
+  /* ---- 间距：4 的倍数，避免 13px/17px 这类「看着差不多」的随手值 ---- */
+  --ti-space-1: 4px;
+  --ti-space-2: 8px;
+  --ti-space-3: 12px;
+  --ti-space-4: 16px;
+  --ti-space-5: 24px;
+  --ti-space-6: 32px;
+
+  /* ---- 圆角 ---- */
+  --ti-radius-sm: 4px;
+  --ti-radius-md: 8px;
+  --ti-radius-lg: 12px;
+
+  /* ---- 字号与行高 ---- */
+  --ti-font-xs: 12px;
+  --ti-font-sm: 13px;
+  --ti-font-md: 14px;
+  --ti-font-lg: 16px;
+  --ti-font-xl: 20px;
+  --ti-font-2xl: 26px;
+  --ti-line-tight: 1.35;
+  --ti-line-normal: 1.6;
+
+  /* ---- 布局尺寸 ---- */
+  --ti-sidebar-width: 216px;
+  --ti-header-height: 56px;
+
+  /* ---- 阴影：只用于浮层，列表项不用，避免「到处浮起来」 ---- */
+  --ti-shadow-sm: 0 1px 2px rgba(31, 35, 41, 0.06);
+  --ti-shadow-md: 0 4px 16px rgba(31, 35, 41, 0.1);
+}
