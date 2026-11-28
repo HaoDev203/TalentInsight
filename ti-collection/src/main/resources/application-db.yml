@@ -1,0 +1,91 @@
+# =============================================================================
+# application-db.yml — 数据源与迁移配置（tasks 1.3.4）
+#
+# 为什么单独成文件而不是写进 application.yml：
+#   只有 ti-collection 需要连接数据库与执行迁移，其余六个服务在各自 Phase 才引。
+#   把它隔成一份可 import 的片段，未来各服务引同一份模板、只改账号，不会各写一套池参数。
+#
+# 两个账号，绝不混用（plan 4.1 / E-01）：
+#   · 运行期（spring.datasource）用 ti_collection —— 只有本服务拥有的表的 DML。
+#   · 迁移期（spring.flyway）用 ti_migrator     —— 全库 DDL + CREATE USER + 授权。
+#   合成一个账号的后果：应用进程拿到 DDL 权限，一次误操作就能改表结构，
+#   而"结构变更必须走迁移脚本并留痕"这条约定会当场失效。
+# =============================================================================
+
+spring:
+  datasource:
+    url: jdbc:mysql://${TI_DB_HOST:192.168.74.200}:${TI_DB_PORT:3306}/${TI_DB_NAME:talent_insight}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${TI_DB_USER:ti_collection}
+    password: ${TI_DB_PASSWORD:TiDev#2026}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: ti-collection-pool
+      # 8 GiB 虚机上要跑 7 个 JVM，每服务池上限按 10 给：70 个连接远低于 MySQL 默认
+      # max_connections=151，留足余量给运维手工连接。
+      maximum-pool-size: 10
+      # 常驻 2 个：导入是突发型负载，空载时留太多连接纯占内存（每个连接在 MySQL 侧约 256KB~1MB）
+      minimum-idle: 2
+      # 3 秒拿不到连接就失败：默认 30 秒会让"库挂了"表现成"接口很慢"，排障时误判
+      connection-timeout: 3000
+      idle-timeout: 600000
+      # 30 分钟强制回收，短于 MySQL 默认 wait_timeout(8h)——
+      # 让池先回收，避免拿到被服务端已关闭的"半死连接"
+      max-lifetime: 1800000
+
+  flyway:
+    enabled: true
+    url: jdbc:mysql://${TI_DB_HOST:192.168.74.200}:${TI_DB_PORT:3306}/${TI_DB_NAME:talent_insight}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    user: ${TI_MIGRATOR_USER:ti_migrator}
+    password: ${TI_MIGRATOR_PASSWORD:TiDev#2026}
+    # 迁移目录是唯一一处（S-04）：ti-collection/src/main/resources/db/migration
+    locations: classpath:db/migration
+    # 空库直接跑；库里已有对象但无 flyway_schema_history 时**应当失败**，
+    # 而不是自动 baseline 成一个"看起来迁移过"的状态——那会把历史遗留的表伪装成基线。
+    baseline-on-migrate: false
+    # 校验和校验：改了已发布的迁移脚本会立刻报错。S1 冻结（plan 4.5）靠这条守住。
+    validate-on-migrate: true
+    # 禁止 clean：一条 flyway:clean 就能清空全库，开发期误操作代价过大。
+    clean-disabled: true
+    # 占位符：账号密码不落版本库，由环境变量注入（V2__grants_and_views.sql 使用）
+    placeholders:
+      ti.db.name: ${TI_DB_NAME:talent_insight}
+      ti.db.password.ti_collection: ${TI_DB_PASSWORD:TiDev#2026}
+      ti.db.password.ti_governance: ${TI_DB_PASSWORD_GOVERNANCE:TiDev#2026}
+      ti.db.password.ti_analysis: ${TI_DB_PASSWORD_ANALYSIS:TiDev#2026}
+      ti.db.password.ti_resource: ${TI_DB_PASSWORD_RESOURCE:TiDev#2026}
+      ti.db.password.ti_report: ${TI_DB_PASSWORD_REPORT:TiDev#2026}
+      ti.db.password.ti_system: ${TI_DB_PASSWORD_SYSTEM:TiDev#2026}
+
+# =============================================================================
+# MyBatis-Plus 全局约定（tasks 1.2.9）
+#
+# 为什么写在这份片段里而不是某个 @Configuration：
+#   这三项都是「全局默认值」，一旦被某个模块的代码写死，其余模块就会各写一套；
+#   放在数据源同一份片段里，将来各服务 import 这段时自动继承同一套口径。
+#   注意 mybatis-plus 的配置项是独立的顶层 key，不属于 spring.*。
+# =============================================================================
+mybatis-plus:
+  global-config:
+    # 启动横幅会打印一大块 ASCII，日志里盖住真正的启动信息；排障时需要的是端口与数据源
+    banner: false
+    db-config:
+      # 主键策略：24 张表全是 BIGINT UNSIGNED AUTO_INCREMENT（db-design §4）。
+      # MP 3.x 默认 ASSIGN_ID（雪花），不改的话应用会往自增列里塞 19 位雪花值——
+      # 能存、不报错，但同一张表出现两种 id 语义，且分页断点、按 id 排序全部失效。
+      id-type: auto
+      # 逻辑删除。这里的值是 **Java 属性名**，不是列名：列叫 is_deleted，
+      # 靠下面的驼峰映射落到列上，所以实体属性写 isDeleted 即可，不必加 @TableField。
+      #
+      # 作用域是「实体里声明了该属性的那些表」：imp_task / imp_row_result 没有 is_deleted 列、
+      # 实体也不会声明它，因此天然不受影响，不需要为它们单独关开关。
+      #
+      # 0/1 与 DDL 的 `is_deleted TINYINT(1) NOT NULL DEFAULT 0` 严格一致；
+      # 若这里写成 true/false 而列是 TINYINT，比较条件会退化成隐式转换，索引失效。
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    # isDeleted → is_deleted 的映射就靠它。默认已是 true，显式写出来是因为
+    # 「被谁关掉了」比「没配」更难查：一旦为 false，所有驼峰属性对不上蛇形列，
+    # 表现为 Unknown column，而不是填充失效。
+    map-underscore-to-camel-case: true

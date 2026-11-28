@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.njuit.ti</groupId>
+    <artifactId>talentinsight</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>ti-arch-test</artifactId>
+  <name>ti-arch-test</name>
+  <description>构建期门禁：ArchUnit 分层/依赖断言与数据库权限断言（不进部署产物，plan 2.6 S-01~S-06）</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-common</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-gateway</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-collection</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-governance</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-analysis</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-resource</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-report</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-system</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <version>${archunit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- DbPrivilegeTest 用真实账号连库验证权限边界（plan 10.1「权限/架构」层）。
+         版本由 Spring Boot BOM 管理，不写版本号（plan 2.5「实现层库」）。
+         用 JDBC 而不用 Spring 上下文：该测试要验的正是「以业务账号连库时能做什么」，
+         起一个 Spring 容器只会把配置错误混进权限断言里。 -->
+    <dependency>
+      <groupId>com.mysql</groupId>
+      <artifactId>mysql-connector-j</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+</project>

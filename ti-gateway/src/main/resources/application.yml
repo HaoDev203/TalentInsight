@@ -1,0 +1,12 @@
+# ti-gateway — 端口按 plan 9.6 / tasks §服务与端口基线 固定，可被环境变量覆盖
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: ti-gateway
+  # 路由表单独成文件（tasks 1.4.1）：改路由时的 diff 不会和端口、应用名混在一起
+  config:
+    import: classpath:gateway-routes.yml
+
+# Nacos 注册与配置见 1.4.2（bootstrap.yml）；当前不放，避免 bootstrap 上下文未启用时被静默忽略

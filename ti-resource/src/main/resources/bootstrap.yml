@@ -1,0 +1,32 @@
+# =============================================================================
+# bootstrap.yml — Nacos 注册与配置（tasks 1.4.2，依据 plan 9.1 决定 3、8.4）
+#
+# 为什么是 bootstrap.yml 而不是 application.yml：
+#   注册发现在「配置加载阶段」就要完成，bootstrap 上下文先于 application 上下文创建。
+#   Spring Cloud 2020 起默认关闭 bootstrap 上下文，故 pom 里必须有
+#   spring-cloud-starter-bootstrap —— 少了它，本文件被静默忽略，
+#   表现为「配置写了但服务没注册」，而启动日志里没有任何提示。
+#
+# 默认关闭（NACOS_DISCOVERY_ENABLED 缺省 false）：
+#   plan 9.1 决定 3「开发期允许关闭 Nacos，单机没有注册发现需求」。
+#   开发时 `java -jar` 直接起，不依赖虚机上有没有 Nacos；
+#   容器形态（deploy/dev/.env）把它设成 true，服务才会注册进 Nacos。
+#   这里刻意不默认 true —— 单机调试是日常，日常不该为「中间件没起」付启动失败的代价；
+#   而「该注册却没注册」在演示前会被 9.7 的验收清单挡住，不会静默溜过去。
+# =============================================================================
+spring:
+  application:
+    name: ti-resource
+  cloud:
+    nacos:
+      # 8848 归 Nacos（plan 9.6）；地址可被环境变量覆盖，容器内改成 nacos:8848
+      server-addr: ${NACOS_ADDR:192.168.74.200:8848}
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:false}
+        namespace: ${NACOS_NAMESPACE:public}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+      config:
+        # 本期不用配置中心：配置来自 application-*.yml 与环境变量。
+        # 显式关掉而不是「因为没引 config 依赖所以不会连」——后者是隐式事实，
+        # 一旦将来有人加了 nacos-config 依赖，行为会莫名其妙地改变。
+        enabled: false

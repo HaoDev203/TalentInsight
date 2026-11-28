@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.njuit.ti</groupId>
+    <artifactId>talentinsight</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>ti-system</artifactId>
+  <name>ti-system</name>
+  <description>系统管理：认证、账号角色、权限审批、审计、参数（端口 8106）</description>
+
+  <dependencies>
+    <!-- Nacos 注册发现（tasks 1.4.2，plan 9.1 决定 3）。
+         开发期可用 NACOS_DISCOVERY_ENABLED=false 整机关闭，业务代码不感知开关。
+         spring-cloud-starter-bootstrap 是 Boot 3 下 bootstrap.yml 生效的前提：
+         Spring Cloud 2020 起默认关闭 bootstrap 上下文，不加它 bootstrap.yml 会被静默忽略，
+         表现为「配置写了但服务没注册」，且启动日志里没有任何提示。 -->
+    <dependency>
+      <groupId>com.alibaba.cloud</groupId>
+      <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.cloud</groupId>
+      <artifactId>spring-cloud-starter-bootstrap</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-common</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <!-- exec 分类器：主产物保留普通 jar 供 ti-arch-test 依赖，可执行包为 *-exec.jar
+             （deploy/build.sh 取后者，tasks 1.1.11、1.6.3） -->
+        <configuration>
+          <classifier>exec</classifier>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+</project>

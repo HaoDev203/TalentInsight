@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.njuit.ti</groupId>
+    <artifactId>talentinsight</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>ti-gateway</artifactId>
+  <name>ti-gateway</name>
+  <description>网关：路由转发、限流、JWT 校验（WebFlux，端口 8080）</description>
+
+  <dependencies>
+    <!-- Nacos 注册发现（tasks 1.4.2，plan 9.1 决定 3）。
+         开发期可用 NACOS_DISCOVERY_ENABLED=false 整机关闭，业务代码不感知开关。
+         spring-cloud-starter-bootstrap 是 Boot 3 下 bootstrap.yml 生效的前提：
+         Spring Cloud 2020 起默认关闭 bootstrap 上下文，不加它 bootstrap.yml 会被静默忽略，
+         表现为「配置写了但服务没注册」，且启动日志里没有任何提示。 -->
+    <dependency>
+      <groupId>com.alibaba.cloud</groupId>
+      <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.cloud</groupId>
+      <artifactId>spring-cloud-starter-bootstrap</artifactId>
+    </dependency>
+    <!-- lb:// 解析需要显式引入（tasks 1.4.1）：gateway 的 starter 不传递 loadbalancer，
+         缺它时路由初始化报 Unable to find instance for ti-xxx，看起来像「服务没注册」，
+         实际是本进程没有负载均衡器。 -->
+    <dependency>
+      <groupId>org.springframework.cloud</groupId>
+      <artifactId>spring-cloud-starter-loadbalancer</artifactId>
+    </dependency>
+    <!-- 复用 ti-common 的 JwtUtils / 枚举（tasks 1.2.11「网关与服务共用同一套签发/解析」）。
+         必须排除 spring-boot-starter-web：它带入 spring-webmvc 与 Tomcat，与 WebFlux 网关
+         同进程会直接启动失败。因此网关不得引用 com.njuit.ti.common.web，
+         由 ti-arch-test 的 ArchUnit 规则守护（tasks 1.1.12 ⑤）。 -->
+    <dependency>
+      <groupId>com.njuit.ti</groupId>
+      <artifactId>ti-common</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-starter-web</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
+    <!-- Cloud 2025.0.x 起 spring-cloud-starter-gateway 已弃用（启动 WARN），改用新坐标 -->
+    <dependency>
+      <groupId>org.springframework.cloud</groupId>
+      <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+
+    <!-- 单测用（tasks 1.4.4）：TraceIdGatewayFilterTest 需要 MockServerWebExchange，
+         它在 spring-test 里；start.gateway 不带测试依赖。
+         scope=test 保证不会把测试设施打进可执行 jar。 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <!-- exec 分类器：主产物保留普通 jar 供 ti-arch-test 依赖，可执行包为 *-exec.jar
+             （deploy/build.sh 取后者，tasks 1.1.11、1.6.3） -->
+        <configuration>
+          <classifier>exec</classifier>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+</project>

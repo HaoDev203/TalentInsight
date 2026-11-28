@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.njuit.ti</groupId>
+    <artifactId>talentinsight</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>ti-common</artifactId>
+  <name>ti-common</name>
+  <description>共享内核：Web 公共件、异常、枚举、安全、追踪、配置与外部适配端口（plan 2.6）</description>
+
+  <!-- 依赖边界（plan 2.6、1.1.2）：只引技术框架，不引任何 ti-* 业务模块。
+       网关依赖本模块时排除 spring-boot-starter-web（tasks P-10），故这里不得再引入 Servlet 专属设施。 -->
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- JWT（tasks 1.2.11）：网关与六个服务共用同一套签发/解析，故必须是普通传递依赖。
+         jjwt-impl 与 jjwt-jackson 只在运行期需要，按官方建议用 runtime scope。 -->
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-impl</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-jackson</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- 持久层配置（tasks 1.2.9）：optional，不向下传递。
+         业务模块自己声明 starter 才会真正引入；否则 gateway 会被拖进 DataSource 自动配置而启动失败。
+         jsqlparser 是 3.5.9 之后分页插件的独立依赖，业务模块同样需显式声明（两者版本由根 POM 仲裁）。 -->
+    <dependency>
+      <groupId>com.baomidou</groupId>
+      <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>com.baomidou</groupId>
+      <artifactId>mybatis-plus-jsqlparser</artifactId>
+      <optional>true</optional>
+    </dependency>
+
+    <!-- JSON 行日志（tasks 1.4.3）：本模块的 logback-spring.xml 引用了它的 encoder 类，
+         而那份 xml 是七个服务共用的（都在 classpath 根），故必须是普通传递依赖——
+         用 optional 会让服务起来时在 logback 初始化阶段就 ClassNotFound，
+         且报错发生在日志系统自身，日志里看不到原因。 -->
+    <dependency>
+      <groupId>net.logstash.logback</groupId>
+      <artifactId>logstash-logback-encoder</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+</project>

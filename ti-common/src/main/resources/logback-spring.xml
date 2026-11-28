@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  =============================================================================
+  logback-spring.xml — 七个服务共用的日志配置（tasks 1.4.3，依据 plan 8.2、NFR-10）
+
+  为什么放在 ti-common 而不是每个服务各一份：
+    日志格式是「运维契约」，不是业务配置。七个服务各写一份，三个月后必然漂成七种字段名，
+    而 ELK 侧的索引模板只能照其中一种建——另外六种在检索时表现为「字段缺失」，
+    排查的人会以为是没打日志。七个服务都依赖 ti-common，一份即可。
+
+  为什么是 logback-spring.xml 而不是 logback.xml：
+    需要 <springProperty> 读 spring.application.name，这是 Spring Boot 对 logback 的扩展，
+    在 logback.xml 里不可用（那份文件由 logback 自己解析，看不到 Spring 的 Environment）。
+
+  两条输出并行：
+    CONSOLE —— 人看的，开发期在终端里扫一眼就能定位
+    JSON    —— 机器看的，每行一个对象，供采集与检索
+  =============================================================================
+-->
+<configuration>
+
+    <!-- 应用名：七个服务同名文件共用，靠它区分日志文件与 app 字段 -->
+    <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="ti-app"/>
+
+    <!-- 日志目录：容器内 CWD 是 /app，默认落 /app/logs；宿主机起进程时可用 LOG_DIR 覆盖 -->
+    <property name="LOG_DIR" value="${LOG_DIR:-logs}"/>
+
+    <!--
+      控制台格式里的 %X{traceId:-} 取值来自 TraceContext.MDC_KEY（= traceId，
+      由 TraceIdFilter 在进入时写入、finally 里清除）。不写 %X{traceId} 而写带默认值的形式，
+      是为了在没有请求上下文时（启动、定时任务）不打印 "traceId" 字样占位。
+    -->
+    <property name="CONSOLE_PATTERN"
+              value="%d{HH:mm:ss.SSS} %-5level [%X{traceId:-}] %logger{36} - %msg%n"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${CONSOLE_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="JSON" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/${APP_NAME}.log</file>
+
+        <!--
+          SizeAndTimeBased：判据要求的就是这个策略（纯 TimeBased 不带 %i，同一天超过
+          maxFileSize 时不切分，单文件会无限涨）。
+          maxHistory=180：NFR-10 要求日志保留 ≥6 个月，180 天是最小满足值。
+          totalSizeCap 是保命的：虚机可用空间只有约 18 GB，不设上限时单个服务的日志
+          就能把它吃满——磁盘写满后 MySQL 与 Nacos 会以各种难以归因的方式失败。
+        -->
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>180</maxHistory>
+            <totalSizeCap>5GB</totalSizeCap>
+        </rollingPolicy>
+
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <!--
+              只带 traceId 一个 MDC 键，不 includeMdc 全量：
+              第三方库偶尔会往 MDC 里塞它自己的上下文，全量输出等于把不受控的内容
+              写进日志管道。traceId 是本项目唯一需要跨服务串联的字段（plan 8.2）。
+            -->
+            <includeMdcKeyName>traceId</includeMdcKeyName>
+            <!--
+              关掉 context 输出：logback 的 context property（含上面那个 springProperty APP_NAME）
+              默认会被当成一个全大写字段写进去，与 customFields 的 app 重复。
+              两个同义字段在 ES 里会变成两列，查询时得先猜运维当初用了哪个。
+            -->
+            <includeContext>false</includeContext>
+            <customFields>{"app":"${APP_NAME}"}</customFields>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="JSON"/>
+    </root>
+
+</configuration>

@@ -1,0 +1,73 @@
+# =============================================================================
+# gateway-routes.yml — 网关路由表（tasks 1.4.1，依据 plan 6.2 接口前缀、9.6 端口表）
+#
+# 为什么单独成文件而不写进 application.yml：
+#   路由表是本项目里「最常被改动」的一段配置（每加一个场景就可能加前缀），
+#   而 application.yml 里混着端口、应用名、Nacos 开关。分开放，改路由时 diff 只显示路由。
+#   由 application.yml 的 spring.config.import 引入。
+#
+# 服务名口径（plan 9.6）：ti-collection/8101、ti-governance/8102、ti-analysis/8103、
+#   ti-resource/8104、ti-report/8105、ti-system/8106。这里**只写服务名不写端口**——
+#   端口是实例属性，由各服务在 bootstrap.yml 里以 server.port 注册进 Nacos；
+#   在路由表里再写一次端口，等于把同一个事实维护两处，换端口时必漏一个。
+# =============================================================================
+spring:
+  cloud:
+    gateway:
+      routes:
+        # ---- 六个业务前缀（plan 6.2 的 URL 第一段与模块名一一对应）----
+        # 不做 StripPrefix：各服务自己的 @RequestMapping 就带 /api/v1/<域>，
+        # 网关剥掉前缀反而会让服务侧路径对不上。转发是「原样透传」。
+        - id: collection
+          uri: lb://ti-collection
+          predicates:
+            - Path=/api/v1/collection/**
+        - id: governance
+          uri: lb://ti-governance
+          predicates:
+            - Path=/api/v1/governance/**
+        - id: analysis
+          uri: lb://ti-analysis
+          predicates:
+            - Path=/api/v1/analysis/**
+        - id: resource
+          uri: lb://ti-resource
+          predicates:
+            - Path=/api/v1/resource/**
+        - id: report
+          uri: lb://ti-report
+          predicates:
+            - Path=/api/v1/report/**
+        - id: system
+          uri: lb://ti-system
+          predicates:
+            - Path=/api/v1/system/**
+
+        # 共 7 条？不——只有 6 条业务路由，因为项目只有 6 个业务服务
+        # （ti-collection/governance/analysis/resource/report/system，端口 8101~8106）。
+        # tasks 1.4.1 判据写的「7 条 lb:// 路由」把 7 个启动类当成了 7 个业务服务，
+        # 而第 7 个启动类是网关自己——给自己配 lb:// 路由没有意义。
+        #
+        # 6.2 里还有一条「网关侧不路由 skill-extract-status」的要求，但它不属于路由表：
+        # 试过 `uri: no://op` + `SetStatus=403`，实测返回 503（Netty 转发到未识别 scheme 时抛错，
+        # SetStatus 来不及生效）。Spring Cloud Gateway 没有内置的中断型 filter，
+        # 正确做法是 GlobalFilter 直接 setComplete()，属于 Phase 4 的网关鉴权
+        # （与 JWT 校验同一处），塞进这份 yml 只会得到一个静默失效的路由。
+
+      # ---- 全局超时（显式写出，不用框架默认）----
+      # 默认值随版本变过（旧版 connect 45s / response 无上限），而 NFR-07 把导入定在 5 分钟。
+      # 不写死的话，「某个下游卡住」会表现成「网关一直挂着不回」，前端只能看到转圈。
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 10s
+
+      # ---- 限流占位（Phase 5 接 Redis 令牌桶）----
+      # 不在此处直接打开：RequestRateLimiter 依赖 Redis + 每个路由各自的 keyResolver，
+      # 现在打开会因为拿不到 Redis 连接而让所有请求 500。
+      # 接线方式（Phase 5）：
+      #   filters:
+      #     - name: RequestRateLimiter
+      #       args:
+      #         redis-rate-limiter.replenishRate: 20
+      #         redis-rate-limiter.burstCapacity: 40
+      #         key-resolver: "#{@userKeyResolver}"
