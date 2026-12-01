@@ -65,6 +65,28 @@ public final class ProjectCase {
         return storagePath != null && !storagePath.isBlank() && sizeBytes > 0;
     }
 
+    /**
+     * 是否关联了给定技能点中的任意一个。
+     *
+     * <p><b>为什么提到领域里。</b>「案例是否挂在这门课下」有两个调用方：跨课程检索
+     * （`ProjectCaseService.search`）与按课程统计覆盖率（`CoverageService`）。两处各写一遍
+     * `links.stream().anyMatch(...)` 时，任何一处改了匹配方式（例如将来允许「间接关联」），
+     * 另一处不会跟着改，表现是「检索能查到、覆盖率却不算」——同一份数据两个结论。
+     *
+     * @param knowledgePointIds 目标技能点 id 集合；空集合返回 {@code false}（没给目标就不是「任意一个」）
+     */
+    public boolean linkedToAny(java.util.Collection<Long> knowledgePointIds) {
+        if (knowledgePointIds == null || knowledgePointIds.isEmpty()) {
+            return false;
+        }
+        for (CaseKnowledgePoint link : knowledgePointLinks) {
+            if (knowledgePointIds.contains(link.knowledgePointId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Long id() {
         return id;
     }

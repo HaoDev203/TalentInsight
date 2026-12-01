@@ -45,12 +45,19 @@ public final class ProjectCaseService {
     public List<ProjectCase> search(String keyword, long courseId) {
         List<Long> pointIds = points.findByCourse(courseId).stream()
                 .map(KnowledgePoint::id).toList();
+        // 关联判定走领域方法：覆盖率统计用的是同一句（见 ProjectCase.linkedToAny）
+        return matching(cases.findAll().stream().filter(c -> c.linkedToAny(pointIds)).toList(), keyword);
+    }
+
+    /** 按关键词检索，不限课程（`GET /project-cases` 不给 courseId 时）。 */
+    public List<ProjectCase> search(String keyword) {
+        return matching(cases.findAll(), keyword);
+    }
+
+    /** 关键词命中名称 / 行业场景 / 文件名；空串视为「不筛」，与「筛一个空串」区分。 */
+    private static List<ProjectCase> matching(List<ProjectCase> source, String keyword) {
         String needle = keyword == null ? "" : keyword.trim();
-        return cases.findAll().stream()
-                .filter(c -> needle.isEmpty() || contains(c, needle))
-                .filter(c -> c.knowledgePointLinks().stream()
-                        .anyMatch(link -> pointIds.contains(link.knowledgePointId())))
-                .toList();
+        return source.stream().filter(c -> needle.isEmpty() || contains(c, needle)).toList();
     }
 
     private static boolean contains(ProjectCase c, String needle) {

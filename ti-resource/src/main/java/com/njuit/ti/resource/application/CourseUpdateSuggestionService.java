@@ -1,10 +1,12 @@
 package com.njuit.ti.resource.application;
 
+import com.njuit.ti.common.enums.SuggestionState;
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.resource.domain.CourseUpdateSuggestion;
 import com.njuit.ti.resource.domain.repository.CourseUpdateSuggestionRepository;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -31,6 +33,18 @@ public final class CourseUpdateSuggestionService {
 
     public CourseUpdateSuggestionService(CourseUpdateSuggestionRepository repository) {
         this.repository = Objects.requireNonNull(repository, "课程更新建议仓储不能为空");
+    }
+
+    /**
+     * 建议列表（`GET /course-suggestions`；tasks 4.5.6）。
+     *
+     * <p>两个条件都可空 = 不限。方法体只有一行转发：筛选与排序在端口实现里（SQL 侧），
+     * 本层若再过滤一遍，就会出现「先按状态筛、再按状态筛一次」的两套口径。
+     *
+     * <p>2026-12-01 增量补入（tasks P-64）：3.7.2 的提交/审批不需要列表。
+     */
+    public List<CourseUpdateSuggestion> list(Long courseId, SuggestionState status) {
+        return repository.find(courseId, status);
     }
 
     /** 教师提交建议；依据缺失由领域构造器拒，此处统一映射为 40001。 */

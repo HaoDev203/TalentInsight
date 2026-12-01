@@ -45,4 +45,22 @@ public enum SuggestionState {
         }
         return target;
     }
+
+    /**
+     * 按中文码或枚举名反查（`GET /course-suggestions?status=`；tasks 4.5.6）。
+     *
+     * <p>查不到返回空而不抛异常：未知取值是请求侧问题，由接口层翻成 40001 并回显原值。
+     */
+    public static java.util.Optional<SuggestionState> of(String text) {
+        if (text == null) {
+            return java.util.Optional.empty();
+        }
+        String trimmed = text.trim();
+        for (SuggestionState value : values()) {
+            if (value.code.equals(trimmed) || value.name().equalsIgnoreCase(trimmed)) {
+                return java.util.Optional.of(value);
+            }
+        }
+        return java.util.Optional.empty();
+    }
 }

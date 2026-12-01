@@ -62,4 +62,11 @@ public final class InMemoryCourseRepository implements CourseRepository {
             }
         }
     }
+
+    /** 清空已存行与自增序号（{@code @SpringBootTest} 的上下文在测试类之间复用，必须能复位）。 */
+    public InMemoryCourseRepository clear() {
+        rows.clear();
+        sequence = 0;
+        return this;
+    }
 }

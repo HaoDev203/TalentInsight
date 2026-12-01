@@ -1,8 +1,10 @@
 package com.njuit.ti.resource.domain.repository;
 
+import com.njuit.ti.common.enums.SuggestionState;
 import com.njuit.ti.resource.domain.CourseUpdateSuggestion;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -36,5 +38,20 @@ public final class InMemoryCourseUpdateSuggestionRepository implements CourseUpd
         }
         rows.put(suggestion.id(), suggestion);
         return suggestion;
+    }
+
+    @Override
+    public List<CourseUpdateSuggestion> find(Long courseId, SuggestionState status) {
+        return rows.values().stream()
+                .filter(suggestion -> courseId == null || courseId.equals(suggestion.courseId()))
+                .filter(suggestion -> status == null || status == suggestion.status())
+                .toList();
+    }
+
+    /** 清空已存建议与自增序号（上下文在测试类之间复用，必须能复位）。 */
+    public InMemoryCourseUpdateSuggestionRepository clear() {
+        rows.clear();
+        sequence = 0;
+        return this;
     }
 }

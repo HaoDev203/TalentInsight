@@ -1,9 +1,12 @@
 package com.njuit.ti.resource.application;
 
 import com.njuit.ti.resource.domain.CoverageCalculator;
+import com.njuit.ti.resource.domain.KnowledgePoint;
+import com.njuit.ti.resource.domain.ProjectCase;
 import com.njuit.ti.resource.domain.repository.KnowledgePointRepository;
 import com.njuit.ti.resource.domain.repository.ProjectCaseRepository;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -30,7 +33,41 @@ public final class CoverageService {
         this.calculator = Objects.requireNonNull(calculator, "覆盖率计算器不能为空");
     }
 
+    /**
+     * 全部已维护技能点（原样，未做任何过滤）。
+     *
+     * <p>供接口层统计「未关联标签」的数量：该计数**不进覆盖率分母**（DC-10），
+     * 因此不能由 {@link CoverageCalculator} 返回——那会让人以为它参与了比例计算。
+     */
+    public List<KnowledgePoint> allPoints() {
+        return points.findAll();
+    }
+
+    /** 某课程下的技能点（原样）；用途同上。 */
+    public List<KnowledgePoint> pointsOf(long courseId) {
+        return points.findByCourse(courseId);
+    }
+
     public CoverageCalculator.CoverageReport coverage() {
         return calculator.calculate(points.findAll(), cases.findAll());
+    }
+
+    /**
+     * 按课程统计覆盖率（plan 6.2 的 `courseId` 入参）。
+     *
+     * <p><b>分母只含该课程的技能点、分子只含挂了这些技能点的案例</b>，口径本身仍全在
+     * {@link CoverageCalculator}，本方法只负责把范围收窄——若在这里另算一次「覆盖率」，
+     * 同一个 98.3% 就会有两个算法。
+     *
+     * <p>「案例是否属于该课程」走 {@link ProjectCase#linkedToAny}，与跨课程检索共用同一句判定
+     * （见该方法注释：两处各写一遍会让「检索查得到、覆盖率不算」）。
+     */
+    public CoverageCalculator.CoverageReport coverage(long courseId) {
+        List<KnowledgePoint> scopedPoints = points.findByCourse(courseId);
+        List<Long> pointIds = scopedPoints.stream().map(KnowledgePoint::id).toList();
+        List<ProjectCase> scopedCases = cases.findAll().stream()
+                .filter(projectCase -> projectCase.linkedToAny(pointIds))
+                .toList();
+        return calculator.calculate(scopedPoints, scopedCases);
     }
 }

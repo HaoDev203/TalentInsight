@@ -79,4 +79,11 @@ public final class InMemoryProjectCaseRepository implements ProjectCaseRepositor
             }
         }
     }
+
+    /** 清空已存行与自增序号（{@code @SpringBootTest} 的上下文在测试类之间复用，必须能复位）。 */
+    public InMemoryProjectCaseRepository clear() {
+        rows.clear();
+        sequence = 0;
+        return this;
+    }
 }
