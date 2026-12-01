@@ -40,6 +40,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- OpenAPI 文档（tasks 4.8.2）：六个业务服务各自一个分组，网关与 arch-test 不加。
+         版本走根 pom 的 ${springdoc.version}（2.8.x 起支持 Boot 3.5 的 Spring Framework 6.2）。 -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+    </dependency>
     <!-- 参数校验（tasks 4.8.1）：Request DTO 直接使用 jakarta.validation 注解，
          编译期 API 必须显式声明，不能指望 ti-common 的传递依赖。版本随根 pom 的 Boot BOM。 -->
     <dependency>

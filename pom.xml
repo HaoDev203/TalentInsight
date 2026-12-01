@@ -52,6 +52,9 @@
     <!-- 与服务端 nacos-server:v2.2.3 对齐（见 dependencyManagement 里的说明）。
          SCA 2025.0.0.0 BOM 默认给 3.0.3，与 2.x 服务端不兼容。 -->
     <nacos-client.version>2.2.3</nacos-client.version>
+    <!-- OpenAPI 文档（tasks 4.8.2）：springdoc 2.8.x 是首个支持 Spring Framework 6.2
+         （Boot 3.4/3.5）的分支，2.7.x 及以下在 Boot 3.5 上启动即报 NoSuchMethodError。 -->
+    <springdoc.version>2.8.13</springdoc.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
   </properties>
@@ -141,6 +144,16 @@
         <groupId>com.baomidou</groupId>
         <artifactId>mybatis-plus-jsqlparser</artifactId>
         <version>${mybatis-plus.version}</version>
+      </dependency>
+
+      <!-- OpenAPI 文档（tasks 4.8.2）：只进六个业务服务，**不进 ti-common**。
+           放 ti-common 会被网关继承，而 starter-webmvc-ui 拉的是 spring-webmvc，
+           与网关的 webflux 栈冲突（同一容器上两套 MVC 实现，启动期即报错）。
+           同理不进 ti-arch-test。 -->
+      <dependency>
+        <groupId>org.springdoc</groupId>
+        <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        <version>${springdoc.version}</version>
       </dependency>
 
       <!-- 内部模块版本统一在此仲裁：兄弟模块之间互相依赖时不写版本号，避免各模块各自漂移 -->

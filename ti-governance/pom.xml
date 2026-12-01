@@ -40,6 +40,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- OpenAPI 文档（tasks 4.8.2）：六个业务服务各自一个分组，网关与 arch-test 不加。
+         版本走根 pom 的 ${springdoc.version}（2.8.x 起支持 Boot 3.5 的 Spring Framework 6.2）。 -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+    </dependency>
 
     <!-- 测试依赖（tasks 2.2.1 / 2.2.3 / 2.2.5 / 2.2.11 要求在本模块跑 domain 单测）。
          版本由根 pom 的 Boot BOM 管理，与 ti-analysis 的写法一致。 -->

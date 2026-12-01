@@ -40,6 +40,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- OpenAPI 文档（tasks 4.8.2）：六个业务服务各自一个分组，网关与 arch-test 不加。
+         版本走根 pom 的 ${springdoc.version}（2.8.x 起支持 Boot 3.5 的 Spring Framework 6.2）。 -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+    </dependency>
     <!-- 跨服务回写 collection 的抽取状态（tasks 3.4.15、S-06）；版本由 Cloud BOM 仲裁 -->
     <dependency>
       <groupId>org.springframework.cloud</groupId>
