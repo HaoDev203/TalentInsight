@@ -39,11 +39,7 @@ public final class ReportQueryService {
 
     /** 三格式一次导出，全部来自同一份冻结快照（AC-38）。 */
     public Map<ReportExporter.Format, ReportExporter.ExportResult> exportAll(int reportYear) {
-        AnnualReport report = findByYear(reportYear);
-        if (!isExportable(report.status())) {
-            throw new BusinessException(ErrorCode.STATE_CONFLICT,
-                    "报告尚未生成完成，不可导出：%s（状态 %s）", reportYear, report.status().code());
-        }
+        AnnualReport report = requireExportable(reportYear);
         Map<ReportExporter.Format, ReportExporter.ExportResult> results = new EnumMap<>(ReportExporter.Format.class);
         for (ReportExporter.Format format : ReportExporter.Format.values()) {
             results.put(format, exporter.export(report.snapshot(), format));
@@ -52,10 +48,32 @@ public final class ReportQueryService {
     }
 
     /**
-     * 已生成与数据不完整都可导出——后者带缺项标注导出是 spec SCN-08 要求的「不静默输出」。
-     * 生成中与失败态没有可用快照，导出即 40901。
+     * 单格式导出（tasks 4.6.2 的下载端点）。
+     *
+     * <p>与 {@link #exportAll} 共用同一个状态判定与同一份冻结快照；分成两个方法只为
+     * 「下载只要一种格式」时不白导另外两种——Phase 5 的三份模板渲染是三次文件写，
+     * 用户点一次 PDF 却多写出两个文件，既慢又会在目录里留下无人取用的残件。
      */
-    private static boolean isExportable(ReportState status) {
-        return status == ReportState.GENERATED || status == ReportState.INCOMPLETE;
+    public ReportExporter.ExportResult export(int reportYear, ReportExporter.Format format) {
+        if (format == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "导出格式必填（docx/pdf/xlsx）");
+        }
+        return exporter.export(requireExportable(reportYear).snapshot(), format);
+    }
+
+    /**
+     * 取报告并确认可导出。
+     *
+     * <p>状态判定只用 {@link ReportState#canExport()}：`已生成` 与 `数据不完整` 都可导出——后者带
+     * 缺项标注导出是 spec SCN-08「不得静默输出」的落点（BI-12）；`生成中` 与 `失败` 没有可用快照，
+     * 导出即 40901。
+     */
+    private AnnualReport requireExportable(int reportYear) {
+        AnnualReport report = findByYear(reportYear);
+        if (!report.status().canExport()) {
+            throw new BusinessException(ErrorCode.STATE_CONFLICT,
+                    "报告尚未生成完成，不可导出：%s（状态 %s）", reportYear, report.status().code());
+        }
+        return report;
     }
 }

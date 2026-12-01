@@ -65,6 +65,19 @@ public final class InMemorySysUserRepository implements SysUserRepository {
     }
 
     @Override
+    public java.util.List<SysUser> findAll() {
+        return java.util.List.copyOf(rows.values());
+    }
+
+    /** 清空已存账号、角色与自增序号（{@code @SpringBootTest} 的上下文在测试类之间复用，必须能复位）。 */
+    public InMemorySysUserRepository clear() {
+        rows.clear();
+        roles.clear();
+        sequence = 0;
+        return this;
+    }
+
+    @Override
     public void replaceRoles(long userId, Set<RoleCode> newRoles) {
         if (!rows.containsKey(userId)) {
             throw new IllegalArgumentException("账号不存在：" + userId);

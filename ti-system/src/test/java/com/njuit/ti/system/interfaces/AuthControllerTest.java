@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -51,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest(properties = "ti.jwt.secret=" + AuthControllerTest.SECRET)
 @AutoConfigureMockMvc
+@Import(SystemTestFixtures.class)
 @DisplayName("4.1.1 认证接口（REQ-33 · AC-40）")
 class AuthControllerTest {
 
@@ -270,35 +271,5 @@ class AuthControllerTest {
 
     private static String messageOf(String body) {
         return com.jayway.jsonpath.JsonPath.read(body, "$.message");
-    }
-
-    /** 只提供端口实现与编码器；{@code AuthService} 由组件扫描创建，测试与生产装配同一份代码。 */
-    @TestConfiguration
-    static class Fixtures {
-
-        @Bean
-        SysUserRepository sysUserRepository() {
-            return new InMemorySysUserRepository();
-        }
-
-        @Bean
-        SysRoleRepository sysRoleRepository() {
-            InMemorySysRoleRepository roles = new InMemorySysRoleRepository();
-            roles.insert(new SysRole(null, RoleCode.TEACHER, "教师", RoleClass.BUSINESS,
-                    DataScope.CAMPUS_DETAIL_OUTSIDE_AGGREGATE));
-            roles.insert(new SysRole(null, RoleCode.MAJOR_LEADER, "专业负责人", RoleClass.BUSINESS,
-                    DataScope.SCHOOL_AND_REGION));
-            roles.insert(new SysRole(null, RoleCode.DATA_ANALYST, "数据分析员", RoleClass.BUSINESS,
-                    DataScope.GRANTED));
-            // 与 R__seed.sql 同值：数据范围取「全部」，用于验证 BI-07 被破坏时的显式失败
-            roles.insert(new SysRole(null, RoleCode.SYS_ADMIN, "系统管理员", RoleClass.SYSTEM,
-                    DataScope.ALL));
-            return roles;
-        }
-
-        @Bean
-        PasswordEncoder passwordEncoder() {
-            return ENCODER;
-        }
     }
 }

@@ -44,4 +44,11 @@ public final class InMemorySysRoleRepository implements SysRoleRepository {
     public List<SysRole> findAll() {
         return new ArrayList<>(rows.values());
     }
+
+    /** 清空已存角色与自增序号（{@code @SpringBootTest} 的上下文在测试类之间复用，必须能复位）。 */
+    public InMemorySysRoleRepository clear() {
+        rows.clear();
+        sequence = 0;
+        return this;
+    }
 }

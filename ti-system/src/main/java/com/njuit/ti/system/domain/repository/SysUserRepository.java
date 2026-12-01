@@ -41,6 +41,14 @@ public interface SysUserRepository {
     Set<RoleCode> findRoles(long userId);
 
     /**
+     * 全部账号（tasks 4.7.2 的账号列表）。
+     *
+     * <p>没有分页参数：本期账号总量是「校内几十人」量级，分页在接口层切片即可；Phase 5 换 SQL
+     * 分页时只改适配器，端口不必先长出一个没人用的 `page/size`。
+     */
+    java.util.List<SysUser> findAll();
+
+    /**
      * 全量替换账号角色（先删后插）。
      *
      * <p>调用方：tasks 3.9.2（6 角色分配）。

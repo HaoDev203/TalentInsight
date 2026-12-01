@@ -1,0 +1,257 @@
+package com.njuit.ti.system.interfaces;
+
+import com.njuit.ti.system.domain.repository.InMemorySysUserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * tasks 4.7.1 / 4.7.2：账号与角色的维护接口（SCN-09、REQ-33/34、AC-40/AC-41）。
+ *
+ * <p>三条判据的落点：
+ * <ol>
+ *   <li><b>冲突授权返回 40901 且响应含违反的约束名</b>——只断言状态码不够：把 40901 换成
+ *       「保存失败」这种笼统文案，管理员永远不知道自己踩了哪条分立约束（AC-41 要求可定位）；</li>
+ *   <li><b>角色分配走 3.9.1</b>——替换是**全量**的（授权界面「勾完提交」），增量语义下漏传一项
+ *       等于「不取消」，权限只增不减；</li>
+ *   <li><b>冲突校验走 2.4.18</b>——先校验、后落库。反过来的话被拒时已经留下半个授权，
+ *       「刚才那个 409 到底改没改」是最难查的一类问题。</li>
+ * </ol>
+ *
+ * <p>另加两条必须有的：响应里**没有 `passwordHash`**（进了响应体就等于发给浏览器与代理日志，
+ * 而它足以离线爆破）；未知角色码 `40001` 并回显原值。角色码**大小写不敏感**（`teacher` 归一到
+ * `TEACHER`，属容错而非放宽），但拼错成 `ROOT` 这类不存在的码必须显式拒——静默忽略会变成
+ * 「保存成功但没生效」，界面上看不出任何异常。
+ */
+@SpringBootTest(properties = {
+        "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"
+})
+@AutoConfigureMockMvc
+@Import(SystemTestFixtures.class)
+@DisplayName("4.7.1/4.7.2 账号与角色（REQ-33/34 · AC-40/41）")
+class UserControllerTest {
+
+    private static final String ADMIN_ID = "1";
+    private static final String ADMIN_ROLES = "SYS_ADMIN";
+    private static final String ADMIN_SCOPE = "ALL";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private InMemorySysUserRepository users;
+
+    @BeforeEach
+    void reset() {
+        // 只清账号：六个角色由测试装配一次性播种（与 R__seed.sql 同值），本类不改角色本身
+        users.clear();
+    }
+
+    @Test
+    @DisplayName("账号：新建后可在列表回读，响应不含口令哈希")
+    void createsAndListsUser() throws Exception {
+        mockMvc.perform(post("/api/v1/system/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"Teacher01","displayName":"张老师","password":"Passw0rd!",
+                                 "dept":"软件学院","city":"南京","roles":["TEACHER"]}
+                                """)
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userId").value("1"));
+
+        mockMvc.perform(get("/api/v1/system/users?page=1&size=10")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                // 登录名归一为小写（UK-33 的领域侧前提）
+                .andExpect(jsonPath("$.data.list[0].username").value("teacher01"))
+                .andExpect(jsonPath("$.data.list[0].roles[0]").value("TEACHER"))
+                .andExpect(jsonPath("$.data.list[0].status").value("启用"))
+                .andExpect(jsonPath("$.data.list[0].passwordHash").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("账号：重名 40901；未知角色码 40001 并回显")
+    void rejectsDuplicateUsernameAndUnknownRole() throws Exception {
+        createUser("teacher01", "TEACHER");
+
+        mockMvc.perform(post("/api/v1/system/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"teacher01","displayName":"另一个","password":"Passw0rd!",
+                                 "roles":["TEACHER"]}
+                                """)
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40901));
+
+        mockMvc.perform(post("/api/v1/system/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"teacher02","displayName":"李老师","password":"Passw0rd!",
+                                 "roles":["ROOT"]}
+                                """)
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(containsString("ROOT")));
+    }
+
+    @Test
+    @DisplayName("角色分配：全量替换后回读（旧角色被取消，不是只做并集）")
+    void assignRolesReplacesWholeSet() throws Exception {
+        long userId = createUser("teacher01", "TEACHER");
+
+        mockMvc.perform(put("/api/v1/system/users/" + userId + "/roles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roles\":[\"TEACHER\",\"MAJOR_LEADER\"]}")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/system/users")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(jsonPath("$.data.list[0].roles.length()").value(2));
+
+        // 再换成一个：全量替换语义下前两个都被取消
+        mockMvc.perform(put("/api/v1/system/users/" + userId + "/roles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roles\":[\"DATA_ANALYST\"]}")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/system/users")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(jsonPath("$.data.list[0].roles.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].roles[0]").value("DATA_ANALYST"));
+    }
+
+    @Test
+    @DisplayName("冲突授权：三员核心权限跨类持有 40901，且响应含违反的约束名")
+    void rejectsConflictGrant() throws Exception {
+        long userId = createUser("teacher01", "TEACHER");
+
+        mockMvc.perform(put("/api/v1/system/users/" + userId + "/roles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roles\":[\"SYS_ADMIN\",\"SEC_ADMIN\",\"AUDITOR\"]}")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40901))
+                // 约束码进文案：管理员据此知道踩了哪条分立规则（AC-41）
+                .andExpect(jsonPath("$.message").value(containsString("SOF-HOLD-01")));
+
+        // 被拒时不留半个授权：角色仍是原来那一个
+        mockMvc.perform(get("/api/v1/system/users")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(jsonPath("$.data.list[0].roles.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].roles[0]").value("TEACHER"));
+    }
+
+    @Test
+    @DisplayName("角色分配：空 roles 40001（账号至少一个角色，REQ-33）")
+    void rejectsEmptyRoles() throws Exception {
+        long userId = createUser("teacher01", "TEACHER");
+
+        mockMvc.perform(put("/api/v1/system/users/" + userId + "/roles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roles\":[]}")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    @DisplayName("角色清单：六角色齐备，含类别与数据范围")
+    void listsSixRoles() throws Exception {
+        mockMvc.perform(get("/api/v1/system/roles")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(6))
+                // EnumMap 按枚举声明顺序：SYS_ADMIN / SEC_ADMIN / AUDITOR / …
+                .andExpect(jsonPath("$.data[0].code").value("SYS_ADMIN"))
+                .andExpect(jsonPath("$.data[0].dataScope").value("全部"))
+                .andExpect(jsonPath("$.data[2].code").value("AUDITOR"))
+                .andExpect(jsonPath("$.data[2].roleClass").value("审计"));
+    }
+
+    @Test
+    @DisplayName("权限：非系统管理员一律 40301（矩阵该行只给系统管理员 ●）")
+    void enforcesAdminOnly() throws Exception {
+        long userId = createUser("teacher01", "TEACHER");
+
+        for (String[] other : new String[][]{
+                {"7", "DATA_ANALYST", "GRANTED"},
+                {"9", "TEACHER", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"}}) {
+            mockMvc.perform(get("/api/v1/system/users")
+                            .header("X-User-Id", other[0])
+                            .header("X-User-Roles", other[1])
+                            .header("X-User-Data-Scope", other[2]))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(40301));
+        }
+
+        mockMvc.perform(put("/api/v1/system/users/" + userId + "/roles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roles\":[\"SYS_ADMIN\"]}")
+                        .header("X-User-Id", "9")
+                        .header("X-User-Roles", "TEACHER")
+                        .header("X-User-Data-Scope", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    // --- 夹具 ---
+
+    private long createUser(String username, String role) throws Exception {
+        mockMvc.perform(post("/api/v1/system/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"%s","displayName":"张老师","password":"Passw0rd!",
+                                 "dept":"软件学院","city":"南京","roles":["%s"]}
+                                """.formatted(username, role))
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userId").value(notNullValue()));
+        return users.findAll().get(users.findAll().size() - 1).id();
+    }
+}

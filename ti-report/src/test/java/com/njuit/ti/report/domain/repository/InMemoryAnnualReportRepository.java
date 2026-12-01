@@ -49,4 +49,11 @@ public final class InMemoryAnnualReportRepository implements AnnualReportReposit
     public int size() {
         return rows.size();
     }
+
+    /** 清空已存行与自增序号（{@code @SpringBootTest} 的上下文在测试类之间复用，必须能复位）。 */
+    public InMemoryAnnualReportRepository clear() {
+        rows.clear();
+        sequence = 0;
+        return this;
+    }
 }

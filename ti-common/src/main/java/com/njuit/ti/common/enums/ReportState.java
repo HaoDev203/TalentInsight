@@ -50,4 +50,17 @@ public enum ReportState {
         }
         return target;
     }
+
+    /**
+     * 是否可导出（tasks 4.6.2；AC-38、BI-12）。
+     *
+     * <p>`已生成` 与 `数据不完整` 都有可用快照——后者带缺项标注导出正是 spec SCN-08 要求的
+     * 「不静默输出」；`生成中` 与 `失败` 没有可用快照，导出即 `40901`。
+     *
+     * <p>判定放在枚举上，是因为接口层要据它决定「给不给下载入口」、服务层要据它决定「拒不拒导出」。
+     * 两处各写一份 `status == X || status == Y`，将来加状态时必有一处漏改。
+     */
+    public boolean canExport() {
+        return this == GENERATED || this == INCOMPLETE;
+    }
 }

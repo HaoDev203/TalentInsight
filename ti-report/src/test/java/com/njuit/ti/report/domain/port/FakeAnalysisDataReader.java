@@ -38,4 +38,10 @@ public final class FakeAnalysisDataReader implements AnalysisDataReader {
         }
         return data;
     }
+
+    /** 清空已备年度数据（{@code @SpringBootTest} 的上下文在测试类之间复用，必须能复位）。 */
+    public FakeAnalysisDataReader clear() {
+        dataByYear.clear();
+        return this;
+    }
 }

@@ -43,4 +43,11 @@ public final class InMemorySysOpLogRepository implements SysOpLogRepository {
     public int size() {
         return rows.size();
     }
+
+    /** 清空已存日志与自增序号（{@code @SpringBootTest} 的上下文在测试类之间复用，必须能复位）。 */
+    public InMemorySysOpLogRepository clear() {
+        rows.clear();
+        sequence = 0;
+        return this;
+    }
 }
