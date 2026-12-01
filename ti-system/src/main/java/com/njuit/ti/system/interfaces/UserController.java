@@ -14,6 +14,7 @@ import com.njuit.ti.system.interfaces.dto.RoleAssignRequest;
 import com.njuit.ti.system.interfaces.dto.UserPageVO;
 import com.njuit.ti.system.interfaces.dto.UserRequest;
 import com.njuit.ti.system.interfaces.dto.UserVO;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -82,7 +83,7 @@ public class UserController {
     /** 新建账号；返回体键名按 plan 6.2 原文 `{userId}`。 */
     @PostMapping
     public ApiResponse<Map<String, Long>> create(AuthContext auth,
-                                                 @RequestBody(required = false) UserRequest request) {
+                                                 @Valid @RequestBody(required = false) UserRequest request) {
         auth.requireAnyRole(ADMINS);
         if (request == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "账号信息必填");

@@ -40,6 +40,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- 参数校验（tasks 4.8.1）：Request DTO 直接使用 jakarta.validation 注解，
+         编译期 API 必须显式声明，不能指望 ti-common 的传递依赖。版本随根 pom 的 Boot BOM。 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
 
     <!-- 密码校验（tasks 4.1.2、plan 7.2「密码 BCrypt」）。
          只引 crypto 子模块，不引 spring-boot-starter-security：本服务此刻还没有过滤器链，

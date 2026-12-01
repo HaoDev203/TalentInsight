@@ -1,5 +1,7 @@
 package com.njuit.ti.resource.interfaces.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * 课程新建/修改请求（`POST /courses`、`PUT /courses/{id}`；plan 6.2；tasks 3.10.4）。
  *
@@ -7,8 +9,8 @@ package com.njuit.ti.resource.interfaces.dto;
  */
 public record CourseRequest(
         String code,
-        String name,
-        String major,
+        @NotBlank(message = "课程名称不能为空") String name,
+        @NotBlank(message = "适用专业不能为空") String major,
         Integer credit,
         Integer hours,
         String status) {

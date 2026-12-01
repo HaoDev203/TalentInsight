@@ -12,6 +12,7 @@ import com.njuit.ti.resource.domain.ProjectCase;
 import com.njuit.ti.resource.interfaces.dto.DownloadTicketVO;
 import com.njuit.ti.resource.interfaces.dto.ProjectCaseRequest;
 import com.njuit.ti.resource.interfaces.dto.ProjectCaseVO;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -83,7 +84,7 @@ public class ProjectCaseController {
     /** 新建案例；返回体键名按 plan 6.2 原文 `{caseId}`。 */
     @PostMapping
     public ApiResponse<Map<String, Long>> create(AuthContext auth,
-                                                 @RequestBody(required = false) ProjectCaseRequest request) {
+                                                 @Valid @RequestBody(required = false) ProjectCaseRequest request) {
         auth.requireAnyRole(WRITERS);
         if (request == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "案例信息必填");

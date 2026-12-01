@@ -238,6 +238,38 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.code").value(40301));
     }
 
+    @Test
+    @DisplayName("校验：必填字段为空 40001，message 为中文（不是 Bean Validation 默认英文）")
+    void rejectsBlankFieldsWithChineseMessage() throws Exception {
+        mockMvc.perform(post("/api/v1/system/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"\",\"displayName\":\"\",\"password\":\"\",\"roles\":[\"TEACHER\"]}")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(containsString("参数校验失败")))
+                // 字段名同时进 data[]：message 给监控/支持，data[] 给表单组件定位
+                .andExpect(jsonPath("$.data[0].field").value(notNullValue()));
+    }
+
+    @Test
+    @DisplayName("口令越界（<8 位）同样 40001，且逐字段文案是中文而非 Bean Validation 默认英文")
+    void rejectsOutOfRangePasswordWithChineseReason() throws Exception {
+        mockMvc.perform(post("/api/v1/system/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"tt05\",\"displayName\":\"王老师\",\"password\":\"abc\",\"roles\":[\"TEACHER\"]}")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(containsString("参数校验失败")))
+                // 断言自定义中文文案本身，防止有人把 message 删掉退化成 "size must be between 8 and 64"
+                .andExpect(jsonPath("$.data[0].message").value(containsString("口令长度需在 8~64 之间")));
+    }
+
     // --- 夹具 ---
 
     private long createUser(String username, String role) throws Exception {

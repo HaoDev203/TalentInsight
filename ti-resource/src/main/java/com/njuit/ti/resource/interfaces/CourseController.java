@@ -12,6 +12,7 @@ import com.njuit.ti.resource.domain.Course;
 import com.njuit.ti.resource.interfaces.dto.CoursePageVO;
 import com.njuit.ti.resource.interfaces.dto.CourseRequest;
 import com.njuit.ti.resource.interfaces.dto.CourseVO;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -79,7 +80,7 @@ public class CourseController {
     /** 新建课程；返回体键名按 plan 6.2 原文 `{courseId}`。 */
     @PostMapping
     public ApiResponse<Map<String, Long>> create(AuthContext auth,
-                                                 @RequestBody(required = false) CourseRequest request) {
+                                                 @Valid @RequestBody(required = false) CourseRequest request) {
         auth.requireAnyRole(WRITERS);
         if (request == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "课程信息必填");

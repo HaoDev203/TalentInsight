@@ -11,6 +11,7 @@ import com.njuit.ti.system.application.AuthService.LoginResult;
 import com.njuit.ti.system.interfaces.dto.LoginRequest;
 import com.njuit.ti.system.interfaces.dto.LoginResponse;
 import com.njuit.ti.system.interfaces.dto.MeResponse;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -48,7 +49,7 @@ public class AuthController {
 
     /** 登录。失败一律 400 / 40001 且文案相同（防用户名枚举）。 */
     @PostMapping("/login")
-    public ApiResponse<LoginResponse> login(@RequestBody(required = false) LoginRequest request) {
+    public ApiResponse<LoginResponse> login(@Valid @RequestBody(required = false) LoginRequest request) {
         if (request == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, AuthService.LOGIN_FAILED);
         }

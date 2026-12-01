@@ -1,5 +1,7 @@
 package com.njuit.ti.resource.interfaces.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 import java.util.List;
 import java.util.Map;
 
@@ -10,7 +12,7 @@ import java.util.Map;
  * 每项含类型与存储路径（下载走短时令牌，不返回裸路径）。
  */
 public record ProjectCaseRequest(
-        String name,
+        @NotBlank(message = "案例名称不能为空") String name,
         List<Long> kpIds,
         List<Map<String, Object>> resources) {
 }
