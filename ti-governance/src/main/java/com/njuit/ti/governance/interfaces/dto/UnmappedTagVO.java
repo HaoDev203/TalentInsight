@@ -1,0 +1,16 @@
+package com.njuit.ti.governance.interfaces.dto;
+
+/**
+ * 未映射外部标签视图（`GET /tags/unmapped`；plan 6.2；tasks 4.3.5/4.3.6）。
+ *
+ * <p>`postCount` 是 AC-20「未映射的词计入紧缺」的入口数据，也是 6.7.4 页面排序的依据：
+ * 运营先处理被引用最多的词，紧缺口径的失真面才收得最快。零引用给 0 而不是 null——
+ * null 在排序里会排到最前，把最该处理的词挤到后面。
+ *
+ * @param id        外部技能标签 id
+ * @param name      标签名（原文，不做归一显示——归一名只用于去重，不用于展示）
+ * @param category  分类维度（技能 / 工具 / 工程能力，单值，CK-31）
+ * @param postCount 引用该标签的发布帖数
+ */
+public record UnmappedTagVO(Long id, String name, String category, int postCount) {
+}

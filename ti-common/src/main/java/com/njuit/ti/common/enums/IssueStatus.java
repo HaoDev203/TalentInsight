@@ -1,5 +1,7 @@
 package com.njuit.ti.common.enums;
 
+import java.util.Optional;
+
 /**
  * 质量问题处理状态（`db-design` §6.2.5 {@code dq_issue.status}，约束 {@code ck_dqi_48}）。
  *
@@ -32,6 +34,26 @@ public enum IssueStatus {
     /** DB 存储值，与 {@code ck_dqi_48} 逐字一致。 */
     public String code() {
         return code;
+    }
+
+    /**
+     * 按存储值反查（与 {@link DataScope#of(String)} 同形）。
+     *
+     * <p>接口层的 {@code action} 收中文码（前端只认库里的那四个词），服务层要的是枚举；
+     * 查不到返回空而不抛异常——「未知动作」是请求侧问题，由调用方翻译成 40001 并回显原值，
+     * 在这里抛异常会让错误消息丢掉用户实际传的内容。
+     */
+    public static Optional<IssueStatus> of(String code) {
+        if (code == null) {
+            return Optional.empty();
+        }
+        String trimmed = code.trim();
+        for (IssueStatus value : values()) {
+            if (value.code.equals(trimmed)) {
+                return Optional.of(value);
+            }
+        }
+        return Optional.empty();
     }
 
     /** 是否已结案（两种结案都要求写处理结论）。 */

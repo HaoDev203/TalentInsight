@@ -1,5 +1,7 @@
 package com.njuit.ti.common.enums;
 
+import java.util.Optional;
+
 /**
  * 质量问题类型（`db-design` §6.2.5 {@code dq_issue.issue_type}，约束 {@code ck_dqi_47}）。
  *
@@ -24,5 +26,23 @@ public enum QualityIssueType {
     /** DB 存储值，与 {@code ck_dqi_47} 逐字一致。 */
     public String code() {
         return code;
+    }
+
+    /**
+     * 按存储值反查（与 {@link IssueStatus#of(String)} 同形；tasks 4.3.3 的 `issueType` 查询参数）。
+     *
+     * <p>查不到返回空而不抛异常：未知类型是请求侧问题，由调用方翻译成 40001 并回显原值。
+     */
+    public static Optional<QualityIssueType> of(String code) {
+        if (code == null) {
+            return Optional.empty();
+        }
+        String trimmed = code.trim();
+        for (QualityIssueType value : values()) {
+            if (value.code.equals(trimmed)) {
+                return Optional.of(value);
+            }
+        }
+        return Optional.empty();
     }
 }

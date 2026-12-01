@@ -40,6 +40,14 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+
+    <!-- 测试依赖（tasks 2.2.1 / 2.2.3 / 2.2.5 / 2.2.11 要求在本模块跑 domain 单测）。
+         版本由根 pom 的 Boot BOM 管理，与 ti-analysis 的写法一致。 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
