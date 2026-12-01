@@ -1,0 +1,49 @@
+package com.njuit.ti.system.domain.repository;
+
+import com.njuit.ti.common.enums.RoleCode;
+import com.njuit.ti.system.domain.SysUser;
+
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * 账号仓储端口（`sys_user` + `sys_user_role`；REQ-33、AC-40、BI-07）。
+ *
+ * <p>调用点：3.9.2 `UserRoleService`（6 角色分配、按角色判可见范围）、3.9.8 `OpLogService`
+ * 的账号反查。账号与角色关联放在同一端口，因为它们**必须一起变更**：`sys_user_role`
+ * 的写权限、唯一键（`uk_user_role`）与「一个账号至少一个角色」的约束都依附于账号，
+ * 拆成两个端口就会出现「角色已写、账号没写」的中间态。
+ *
+ * <p>`findRoles` 返回 {@link RoleCode} 而不是 id 或字符串：角色是封闭集合（spec 4.1），
+ * 数据范围与权限判定都按枚举走（3.9.2 判据「代码中不出现散落的角色名字符串」）。
+ *
+ * <p>`replaceRoles` 是**全量替换**，不是增量：授权界面上做的是「勾完提交」，
+ * 增量接口会让「取消勾选」无法表达，而取消勾选恰恰是收回权限的唯一途径。
+ *
+ * <p>对应 tasks 2.5.1。
+ */
+public interface SysUserRepository {
+
+    /** 调用方：tasks 3.9.2（改角色前读取）、3.9.8（日志补用户名）。 */
+    Optional<SysUser> findById(long userId);
+
+    /** 调用方：tasks 3.9.2 / 登录链路（按登录名定位账号，登录名已归一）。 */
+    Optional<SysUser> findByUsername(String username);
+
+    /**
+     * 新建或整体回写账号（主键为空即新建，实现侧回填 id）。
+     *
+     * <p>调用方：tasks 3.9.2（新增账号 / 启停 / 改密）。
+     */
+    SysUser save(SysUser user);
+
+    /** 调用方：tasks 3.9.2（构造 `AuthContext` 的角色集）。 */
+    Set<RoleCode> findRoles(long userId);
+
+    /**
+     * 全量替换账号角色（先删后插）。
+     *
+     * <p>调用方：tasks 3.9.2（6 角色分配）。
+     */
+    void replaceRoles(long userId, Set<RoleCode> roles);
+}

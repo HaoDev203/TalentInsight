@@ -30,4 +30,23 @@ public enum MetricCode {
     public String code() {
         return code;
     }
+
+    /**
+     * 按对外编码反查（`MET-01` 形式；tasks 4.4.1 的 `{metricCode}` 路径参数与 `metricCodes` CSV）。
+     *
+     * <p>查不到返回空而不抛异常：未知编码是请求侧问题，由接口层翻成 40401 并回显原值
+     * （plan 6.2 的「指标编码不存在」是 404，不是 400——它是路径里的资源标识）。
+     */
+    public static java.util.Optional<MetricCode> of(String code) {
+        if (code == null) {
+            return java.util.Optional.empty();
+        }
+        String trimmed = code.trim();
+        for (MetricCode value : values()) {
+            if (value.code.equalsIgnoreCase(trimmed) || value.name().equalsIgnoreCase(trimmed)) {
+                return java.util.Optional.of(value);
+            }
+        }
+        return java.util.Optional.empty();
+    }
 }

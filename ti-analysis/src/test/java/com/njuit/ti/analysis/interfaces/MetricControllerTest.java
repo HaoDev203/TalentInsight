@@ -1,0 +1,188 @@
+package com.njuit.ti.analysis.interfaces;
+
+import com.njuit.ti.analysis.domain.metric.MetricCode;
+import com.njuit.ti.analysis.domain.repository.InMemoryMetricQueryRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * tasks 4.4.1 / 4.4.2：看板指标（SCN-03、REQ-10/13、AC-45、BI-12、plan 6.2）。
+ *
+ * <p>四条判据钉在这里：
+ * <ol>
+ *   <li><b>时间窗必填</b>——缺 `from`/`to` 返回 40001，不退化成全量查询（AC-13）；</li>
+ *   <li><b>编码不存在是 404</b>——`MET-05` 已随 spec v2.0 删除，查它是「没有这个资源」；</li>
+ *   <li><b>不可计算显式</b>——`value=null` 且 `reason` 非空，禁止以 0 代填（BI-12）；</li>
+ *   <li><b>批量一次取 9 项</b>——判据原文写「10 项」，但 spec v2.0 删了 MET-05（plan 6.2 亦写
+ *       「一次请求取 9 项」），故 9 才是对的；真返 10 项就得凭空造一个指标。</li>
+ * </ol>
+ *
+ * <p>另加两条：列表类指标（MET-07/09）在单项端点报 40001、在批量端点给「去哪里取」的原因，
+ * 以及 spec 4.4 的三个可读角色（负责人 / 教师 / 数据分析员）与系统管理员被拒。
+ */
+@SpringBootTest(properties = {
+        "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"
+})
+@AutoConfigureMockMvc
+@Import(AnalysisTestFixtures.class)
+@DisplayName("4.4.1/4.4.2 看板指标（REQ-10 · AC-45 · BI-12）")
+class MetricControllerTest {
+
+    private static final String ANALYST_ID = "7";
+    private static final String ANALYST_ROLES = "DATA_ANALYST";
+    private static final String ANALYST_SCOPE = "GRANTED";
+
+    private static final String WINDOW = "from=2026-01&to=2026-03";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private InMemoryMetricQueryRepository repository;
+
+    /**
+     * 每个用例从「一条数据都没有」开始。
+     *
+     * <p>上下文在测试类之间被缓存复用，端口替身是单例：别的类塞过数据或注入过故障，
+     * 本类的「默认 0」断言就会莫名其妙失败，而失败信息里看不出是谁动的手。
+     */
+    @BeforeEach
+    void resetRepository() {
+        repository.reset();
+    }
+
+    @Test
+    @DisplayName("单项：时间窗缺失 40001，月份格式错 40001")
+    void requiresTimeWindow() throws Exception {
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-01")
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?from=2026-1&to=2026-03")
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    @DisplayName("单项：编码不存在 404（MET-05 已随 spec v2.0 删除）")
+    void unknownCodeIs404() throws Exception {
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-05?" + WINDOW)
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+    }
+
+    @Test
+    @DisplayName("单项：正常返回 value + deltaType 中文码 + 口径版本")
+    void singleMetricCarriesVersion() throws Exception {
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?" + WINDOW)
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.value").value(0.0))
+                .andExpect(jsonPath("$.data.calculatorVersion").value("v1"));
+    }
+
+    @Test
+    @DisplayName("单项：不可计算 → value 为 null 且带 reason（BI-12，禁止以 0 代填）")
+    void uncomputableCarriesReason() throws Exception {
+        // MET-03 是占比类：分子分母都为 0 时算不出比例，只能显式「不可计算」
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-03?" + WINDOW)
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.value").value(nullValue()))
+                .andExpect(jsonPath("$.data.reason").value(notNullValue()));
+    }
+
+    @Test
+    @DisplayName("单项：列表类指标（MET-07）在单项端点 40001，不返回空值冒充")
+    void listMetricRejectedOnSingleEndpoint() throws Exception {
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-07?" + WINDOW)
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    @DisplayName("批量：缺省 9 项（不含已删的 MET-05），单项失败只降级该项")
+    void batchDefaultsToNineAndDegrades() throws Exception {
+        repository.withFailure(MetricCode.MET_02);
+
+        mockMvc.perform(get("/api/v1/analysis/metrics/batch?" + WINDOW)
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.metrics.length()").value(9))
+                .andExpect(jsonPath("$.data.metrics['MET-01'].value").value(0.0))
+                // 取数失败的那项降级为「不可计算 + 原因」，其余 8 项照常返回
+                .andExpect(jsonPath("$.data.metrics['MET-02'].value").value(nullValue()))
+                .andExpect(jsonPath("$.data.metrics['MET-02'].reason").value(notNullValue()))
+                // 列表类指标给出「去哪里取」，不悄悄省掉
+                .andExpect(jsonPath("$.data.metrics['MET-07'].reason").value(
+                        org.hamcrest.Matchers.containsString("列表类指标")));
+    }
+
+    @Test
+    @DisplayName("批量：CSV 只取指定两项；未知编码 40001")
+    void batchHonoursSubset() throws Exception {
+        mockMvc.perform(get("/api/v1/analysis/metrics/batch?metricCodes=MET-01,MET-03&" + WINDOW)
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.metrics.length()").value(2))
+                .andExpect(jsonPath("$.data.metrics['MET-01']").exists());
+
+        mockMvc.perform(get("/api/v1/analysis/metrics/batch?metricCodes=MET-99&" + WINDOW)
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    @DisplayName("权限：教师可读（仅聚合），系统管理员不可读业务数据")
+    void enforcesMatrixRoles() throws Exception {
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?" + WINDOW)
+                        .header("X-User-Id", "9")
+                        .header("X-User-Roles", "TEACHER")
+                        .header("X-User-Data-Scope", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?" + WINDOW)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Roles", "SYS_ADMIN")
+                        .header("X-User-Data-Scope", "ALL"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+    }
+}

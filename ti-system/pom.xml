@@ -40,6 +40,23 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+
+    <!-- 密码校验（tasks 4.1.2、plan 7.2「密码 BCrypt」）。
+         只引 crypto 子模块，不引 spring-boot-starter-security：本服务此刻还没有过滤器链，
+         引入完整 starter 会让所有接口默认 401，把 4.1.1 的登录接口本身也锁在门外。
+         版本由 Boot BOM 管理（根 POM 不写死），与 5.2 的 SecurityConfig 用同一版本线。 -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-crypto</artifactId>
+    </dependency>
+
+    <!-- 测试依赖（tasks 2.3.13 / 2.3.15 / 2.3.17 要求在本模块跑 domain 单测）。
+         版本由根 pom 的 Boot BOM 管理，与 ti-analysis / ti-resource 的写法一致。 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

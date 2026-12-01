@@ -34,4 +34,18 @@ public record MetricValue(
             throw new IllegalArgumentException("value 为 null 时必须给出 reason：不可计算要显式，禁止以 0 代填（BI-12）");
         }
     }
+
+    /**
+     * 「不可计算」的构造入口：{@code value} 为空，只带原因。
+     *
+     * <p>供批量取数在**单项失败**时降级使用（tasks 3.3.4）：某一项取数或计算抛异常，
+     * 不能因此让整屏报错，但也不能填 0——0 是「真实的 0 个岗位」，与「没算出来」是两个结论。
+     *
+     * <p>不提供「无原因」的重载：没有原因的不可计算，调用方无法排障。
+     *
+     * @param reason 不可计算原因，不可为空
+     */
+    public static MetricValue uncomputable(String reason) {
+        return new MetricValue(null, null, null, reason, MetricCalculator.CALCULATOR_VERSION);
+    }
 }

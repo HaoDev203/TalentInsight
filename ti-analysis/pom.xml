@@ -40,6 +40,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- 跨服务回写 collection 的抽取状态（tasks 3.4.15、S-06）；版本由 Cloud BOM 仲裁 -->
+    <dependency>
+      <groupId>org.springframework.cloud</groupId>
+      <artifactId>spring-cloud-starter-openfeign</artifactId>
+    </dependency>
 
     <!-- 测试依赖（tasks 2.1.7 / 2.1.9 要求在 ti-analysis 跑 domain 单测）。
          版本由根 pom 的 Boot BOM 管理，与 ti-common 的写法一致。 -->
