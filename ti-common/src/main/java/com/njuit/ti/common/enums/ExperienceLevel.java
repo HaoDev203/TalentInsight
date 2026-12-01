@@ -30,4 +30,26 @@ public enum ExperienceLevel {
     public String code() {
         return code;
     }
+
+    /**
+     * 按 DB 存储值反查（与 {@code code()} 同口径）。
+     *
+     * <p>集中在这里而不是让每个调用方写 {@code switch}：导入校验（3.1.6）、清洗规则（3.2.6）
+     * 都要做「文本 → 枚举」，各写一份必然会出现「一边认『3–5 年』一边不认」的偏差
+     * （注意 `–` 是 EN DASH，不是连字符）。
+     *
+     * @return 未知取值返回空，由调用方决定是拒收还是落「未标注」——**不静默兜底**
+     */
+    public static java.util.Optional<ExperienceLevel> of(String code) {
+        if (code == null) {
+            return java.util.Optional.empty();
+        }
+        String trimmed = code.trim();
+        for (ExperienceLevel value : values()) {
+            if (value.code.equals(trimmed)) {
+                return java.util.Optional.of(value);
+            }
+        }
+        return java.util.Optional.empty();
+    }
 }

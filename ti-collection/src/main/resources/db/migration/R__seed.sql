@@ -43,14 +43,63 @@ AS new ON DUPLICATE KEY UPDATE
 -- **不播 `forecast.cron`**：SCN-05 预测场景已于 spec v2.0 裁撤，该参数没有任何读取方；
 -- 播一个指向已删功能的参数，等于把「今年要做的功能」清单里多写一行不存在的功能。
 -- （db-design §6.2.7 的 param_key 举例仍写着它，属举例未随需求回收，已在交付说明中登记。）
+--
+-- **2026-11-30 订正（tasks v4.31）**：三个权重键原为 `freq` / `recency`（时效项）/ `skill`（技能项），
+-- 与 spec :357 的 MET-07 三项「需求频次 / **薪资溢价** / 需求**增速**」不是同一组量。spec 全文无「时效」
+-- 一词，而「技能」是被排序的对象、不是权重项。语义错位的键**能读到值、能算出分、全程不报错**，
+-- 只有对照 spec 才能发现，故改为 `salary` / `growth`；旧键在同一脚本内删除，避免虚机残留孤儿参数
+-- 让管理界面出现「五个权重项只有两个生效」。
 -- -----------------------------------------------------------------------------
+DELETE FROM sys_param WHERE param_key IN ('met07.weight.recency', 'met07.weight.skill');
+
 INSERT INTO sys_param (param_key, param_value, value_type, is_confirmed, source_note) VALUES
     ('demand.validity_days',    NULL, '整数', 0, '发布帖有效期天数（OI-07）；未确认前 BI-06 按「未判定」处理'),
-    ('met07.weight.freq',       NULL, '小数', 0, 'MET-07 热度权重：频次项；spec 11.4 建议值 50/30/20'),
-    ('met07.weight.recency',    NULL, '小数', 0, 'MET-07 热度权重：时效项；spec 11.4 建议值 50/30/20'),
-    ('met07.weight.skill',      NULL, '小数', 0, 'MET-07 热度权重：技能项；spec 11.4 建议值 50/30/20')
+    ('met07.weight.freq',       NULL, '小数', 0, 'MET-07 热度权重：需求频次项；spec 11.4 建议值 50%，非验收基准（OI-11）'),
+    ('met07.weight.salary',     NULL, '小数', 0, 'MET-07 热度权重：薪资溢价项；spec 11.4 建议值 20%，非验收基准（OI-11）'),
+    ('met07.weight.growth',     NULL, '小数', 0, 'MET-07 热度权重：需求增速项；spec 11.4 建议值 30%，非验收基准（OI-11）')
 AS new ON DUPLICATE KEY UPDATE
     source_note = new.source_note;
 -- 注意：ON DUPLICATE 刻意**不更新** param_value 与 is_confirmed。
 -- 重复执行时若把已确认的值覆盖回 NULL，等于把采购人填的参数悄悄抹掉——
 -- 种子只负责「把 key 建出来」，值归管理界面维护。
+
+-- -----------------------------------------------------------------------------
+-- 3. 基线数据质量规则（tasks 3.2.4；REQ-06、AC-09、P-47 裁决 A）
+--
+-- 为什么把检测口径播成数据而不是写在代码里：
+--   `dq_issue.rule_id` 为 NULL 的语义是「**人工发现**」（DDL 注释 + db-design §6.2.5）。
+--   缺失/重复若内置在代码里，检出结果只能记 NULL —— 系统发现被记成人工发现，
+--   而 REQ-07 的「命中数」又被定义为 GROUP BY rule_id COUNT(*)，必然恒为 0。
+--   故把 DC-07 的四类缺失表达与 P-18 的判重范围落成 5 行规则。
+--
+-- 5 行分别是什么：
+--   1~2 缺失·人数 / 薪资下限 → `字段 IS NULL`（DC-07：数值列装不下「未标注」，缺失记空值）；
+--       薪资只判下限：`ck_post_16` 保证上下限同空同非空，判两列是重复条件。
+--   3~4 缺失·学历 / 经验     → `字段 = '未标注'`（DC-07：枚举列 NOT NULL DEFAULT，判 IS NULL 永不命中）；
+--   5   重复·来源键          → `sourceUrl != ''` 选出「有链接的帖」参与判重。`!=` 遇 NULL 不命中
+--       （SQL 三值逻辑），而入库时已把空串归一成 NULL，故它恰好等价于 P-18 的「无链接不判重」。
+--
+-- **与 ti-governance 的 `BaselineRules`（测试夹具）逐条同值**：改这里必须同步改那里，
+-- 否则「测试绿、生产不报」——两边都不会报错，只有对照才看得出。
+--
+-- 幂等：`dq_rule` 在 V1 里没有 `rule_name` 唯一键（db-design 的 UK-22 未落 DDL），
+-- 故不能用 ON DUPLICATE KEY UPDATE；改用「LEFT JOIN 目标表 + 只插缺失者」。
+-- 目标表出现在 SELECT 的 FROM 子句里是允许的（不能出现在子查询里），重复执行不会插出第二份。
+--
+-- 账号：本脚本由 Flyway 以 **ti_migrator** 执行（不是 ti_collection，见 application-db.yml），
+-- 所以往 governance 拥有的 `dq_rule` 写基线行不构成运行期越权；服务运行账号仍只有 governance 能写。
+-- -----------------------------------------------------------------------------
+INSERT INTO dq_rule (rule_name, rule_type, target_table, target_field, condition_expr, action,
+                     replacement, is_enabled)
+SELECT v.rule_name, v.rule_type, v.target_table, v.target_field, v.condition_expr, v.action, NULL, 1
+FROM (
+              SELECT '缺失检测·招聘人数' AS rule_name, '缺失' AS rule_type, 'job_post' AS target_table,
+                     'headcount' AS target_field,    'headcount IS NULL' AS condition_expr,
+                     '标记' AS action
+    UNION ALL SELECT '缺失检测·薪资下限', '缺失', 'job_post', 'salaryMin',  'salaryMin IS NULL',  '标记'
+    UNION ALL SELECT '缺失检测·学历要求', '缺失', 'job_post', 'education',  'education = ''未标注''',  '标记'
+    UNION ALL SELECT '缺失检测·经验要求', '缺失', 'job_post', 'experience', 'experience = ''未标注''', '标记'
+    UNION ALL SELECT '重复检测·来源键',   '重复', 'job_post', NULL,         'sourceUrl != ''''',  '标记'
+) v
+LEFT JOIN dq_rule d ON d.rule_name = v.rule_name
+WHERE d.id IS NULL;

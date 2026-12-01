@@ -29,4 +29,23 @@ public enum SourceChannel {
     public String code() {
         return code;
     }
+
+    /**
+     * 按 DB 值反查（tasks 4.2.2 的入参解析）。
+     *
+     * <p>与 {@link DataScope#of} / {@link EducationLevel#of} 同一形态：**查不到返回空**，
+     * 由调用方决定报 40001——枚举自己抛异常会让「入参拼错」与「系统故障」在日志里长得一样。
+     */
+    public static java.util.Optional<SourceChannel> of(String code) {
+        if (code == null) {
+            return java.util.Optional.empty();
+        }
+        String trimmed = code.trim();
+        for (SourceChannel channel : values()) {
+            if (channel.code.equals(trimmed)) {
+                return java.util.Optional.of(channel);
+            }
+        }
+        return java.util.Optional.empty();
+    }
 }

@@ -51,8 +51,8 @@ spring:
         # 6.2 里还有一条「网关侧不路由 skill-extract-status」的要求，但它不属于路由表：
         # 试过 `uri: no://op` + `SetStatus=403`，实测返回 503（Netty 转发到未识别 scheme 时抛错，
         # SetStatus 来不及生效）。Spring Cloud Gateway 没有内置的中断型 filter，
-        # 正确做法是 GlobalFilter 直接 setComplete()，属于 Phase 4 的网关鉴权
-        # （与 JWT 校验同一处），塞进这份 yml 只会得到一个静默失效的路由。
+        # 正确做法是 GlobalFilter 直接 setComplete()——由 JwtGatewayFilter（tasks 4.1.4）承担：
+        # 非白名单请求一律先验签，验不过就 401，走不到路由。塞进这份 yml 只会得到一个静默失效的路由。
 
       # ---- 全局超时（显式写出，不用框架默认）----
       # 默认值随版本变过（旧版 connect 45s / response 无上限），而 NFR-07 把导入定在 5 分钟。

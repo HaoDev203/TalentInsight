@@ -1,5 +1,6 @@
 package com.njuit.ti.common.config;
 
+import com.njuit.ti.common.security.AuthContextArgumentResolver;
 import com.njuit.ti.common.security.JwtProperties;
 import com.njuit.ti.common.security.JwtUtils;
 import com.njuit.ti.common.trace.TraceIdFilter;
@@ -15,6 +16,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.util.List;
 
 /**
  * {@code ti-common} 的自动装配入口。
@@ -71,6 +76,23 @@ public class TiCommonAutoConfiguration {
         @ConditionalOnMissingBean
         public TraceIdFilter traceIdFilter() {
             return new TraceIdFilter();
+        }
+
+        /**
+         * 把身份头解析成 {@code AuthContext} 方法参数（tasks 4.2~4.7 的前置补件，P-57）。
+         *
+         * <p>只加一个参数解析器，不动消息转换器与视图解析——Phase 4 的 Controller 全部是
+         * {@code @RestController}，多配一层只会制造「到底哪层改了行为」的疑问。
+         */
+        @Bean
+        @ConditionalOnMissingBean(name = "tiAuthContextWebMvcConfigurer")
+        public WebMvcConfigurer tiAuthContextWebMvcConfigurer() {
+            return new WebMvcConfigurer() {
+                @Override
+                public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+                    resolvers.add(new AuthContextArgumentResolver());
+                }
+            };
         }
     }
 }

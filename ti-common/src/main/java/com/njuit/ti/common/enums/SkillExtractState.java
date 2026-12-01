@@ -24,4 +24,23 @@ public enum SkillExtractState {
     public String code() {
         return code;
     }
+
+    /**
+     * 按 DB 值反查（tasks 4.2.3 的回写报文解析：{@code state} 传中文码，与 {@code job_post} 列值同源）。
+     *
+     * <p>查不到返回空，由调用方报 40001——三态是封闭集合（{@code CK-18}），
+     * 出现第四种取值只可能是调用方拼错或用了别的口径，静默落到「未抽取」会把脏值藏起来。
+     */
+    public static java.util.Optional<SkillExtractState> of(String code) {
+        if (code == null) {
+            return java.util.Optional.empty();
+        }
+        String trimmed = code.trim();
+        for (SkillExtractState state : values()) {
+            if (state.code.equals(trimmed)) {
+                return java.util.Optional.of(state);
+            }
+        }
+        return java.util.Optional.empty();
+    }
 }
