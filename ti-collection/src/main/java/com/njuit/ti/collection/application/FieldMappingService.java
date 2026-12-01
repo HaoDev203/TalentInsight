@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.stereotype.Service;
 
 /**
  * 模板列映射的编排服务（tasks 3.1.4；SCN-01、REQ-01、AC-01、plan 5.1 导入六步·第 1 步）。
@@ -33,6 +34,7 @@ import java.util.Set;
  *
  * <p>对应 tasks 3.1.4。
  */
+@Service
 public final class FieldMappingService {
 
     private final ImportTaskRepository taskRepository;

@@ -1,5 +1,7 @@
 package com.njuit.ti.common.enums;
 
+import java.util.Optional;
+
 /**
  * 导入逐行结果（`db-design` §6.2.4 {@code imp_row_result.result}，`V1__init_schema.sql` 约束 {@code ck_impr_42}）。
  *
@@ -25,5 +27,18 @@ public enum RowResult {
     /** DB 存储值，与 {@code ck_impr_42} 逐字一致。 */
     public String code() {
         return code;
+    }
+
+    /** 按 DB 存储值反查；未知取值返回空，由调用方决定拒绝还是兜底。 */
+    public static Optional<RowResult> of(String code) {
+        if (code == null) {
+            return Optional.empty();
+        }
+        for (RowResult value : values()) {
+            if (value.code.equals(code)) {
+                return Optional.of(value);
+            }
+        }
+        return Optional.empty();
     }
 }

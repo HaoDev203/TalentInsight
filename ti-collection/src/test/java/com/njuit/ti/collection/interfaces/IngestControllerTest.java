@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.2.4 的接口接入半边：{@code POST /api/v1/collection/posts:ingest}（SCN-01、REQ-01、AC-03）。
@@ -28,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code ApiIngestServiceTest} 钉住（用 {@code RowValidator} 直算文案与会话路径落库的
  * {@code error_message} 逐字比对）。本类只验 HTTP 契约：受理条数、状态码、鉴权。
  */
+@ActiveProfiles("test")
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
         "ti.internal.token=" + CollectionTestFixtures.SERVICE_TOKEN

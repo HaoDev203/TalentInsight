@@ -46,6 +46,33 @@ public final class ImportTask {
     private LocalDateTime finishedAt;
 
     /**
+     * 从持久化状态还原（tasks 5.1.1）。
+     *
+     * <p><b>为什么需要它，而不是一路 {@code transitTo} 走回来</b>：状态机只认「下一步」，
+     * 从「待校验」还原到「成功」要连走四次；更糟的是每次转移都会把 {@code startedAt /
+     * finishedAt} 覆盖成 {@code now()}，查出来的「耗时」会变成「从今天零点到现在」。
+     * 持久化层读回的是一个**已经发生过的事实**，不是一次状态变更，因此走这个入口。
+     *
+     * <p>它只做赋值、不做校验：数据能进库就说明当时已通过校验；此处再校验一次，
+     * 只会把「库被手工改坏」表现成「查询报错」，而真正该做的是让运维看见脏数据。
+     * 调用方仅限 {@code infra} 层的适配器。
+     */
+    public static ImportTask reconstitute(Long id, String taskNo, TaskType taskType, SourceChannel sourceChannel,
+                                          String fileName, String storagePath, Integer totalRows, Long createdBy,
+                                          ImportTaskState state, int successRows, int failedRows,
+                                          String errorSummary, LocalDateTime startedAt, LocalDateTime finishedAt) {
+        ImportTask task = new ImportTask(id, taskNo, taskType, sourceChannel, fileName, storagePath,
+                totalRows, createdBy);
+        task.state = state;
+        task.successRows = successRows;
+        task.failedRows = failedRows;
+        task.errorSummary = errorSummary;
+        task.startedAt = startedAt;
+        task.finishedAt = finishedAt;
+        return task;
+    }
+
+    /**
      * @param fileName    手工补录为空；与 {@code storagePath} 成对（一方为空另一方也必须为空）
      * @param totalRows   解析前未知时传 {@code null}，不用 0 代替——0 是「解析出 0 行」的确切结论
      * @param createdBy   发起人（{@code imp_task.created_by} 非空）

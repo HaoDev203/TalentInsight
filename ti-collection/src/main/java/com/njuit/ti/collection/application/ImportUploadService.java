@@ -6,6 +6,7 @@ import com.njuit.ti.common.enums.TaskType;
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.storage.FileStorage;
 import com.njuit.ti.common.web.ErrorCode;
+import org.springframework.stereotype.Service;
 
 /**
  * 导入受理（tasks 4.2.2 的编排；SCN-01、REQ-01/02、plan 5.1 六步的第 0 步）。
@@ -23,6 +24,7 @@ import com.njuit.ti.common.web.ErrorCode;
  *
  * <p>对应 tasks 4.2.2。
  */
+@Service
 public final class ImportUploadService {
 
     private final FileStorage storage;

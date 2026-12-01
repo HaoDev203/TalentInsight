@@ -14,6 +14,7 @@ import com.njuit.ti.common.web.ErrorCode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.stereotype.Service;
 
 /**
  * 逐行入库服务（tasks 3.1.8；SCN-01、REQ-03、AC-01/AC-09、BI-02/BI-04、plan 5.1、3.7）。
@@ -33,6 +34,7 @@ import java.util.List;
  *
  * <p>对应 tasks 3.1.8。
  */
+@Service
 public final class PostPersistService {
 
     /** plan 5.1：每批 500 行一个事务。 */

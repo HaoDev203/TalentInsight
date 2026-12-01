@@ -16,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.stereotype.Service;
 
 /**
  * 导入任务的编排服务（tasks 3.1.2；SCN-01、REQ-02、AC-03、plan 5.1）。
@@ -39,6 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>对应 tasks 3.1.2。
  */
+@Service
 public final class ImportTaskService {
 
     private static final DateTimeFormatter TASK_NO_CLOCK =

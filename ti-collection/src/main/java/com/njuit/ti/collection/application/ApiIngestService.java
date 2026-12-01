@@ -8,6 +8,7 @@ import com.njuit.ti.common.web.ErrorCode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
 
 /**
  * 接口接入服务（tasks 3.1.12；SCN-01、REQ-01、AC-03、plan 5.1）。
@@ -23,6 +24,7 @@ import java.util.Map;
  *
  * <p>对应 tasks 3.1.12。
  */
+@Service
 public final class ApiIngestService {
 
     private final RowValidator rowValidator;

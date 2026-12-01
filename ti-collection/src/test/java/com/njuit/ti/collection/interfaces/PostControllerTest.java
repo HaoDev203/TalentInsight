@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.2.3：手工补录与抽取状态回写（SCN-01、REQ-04、AC-05、BI-09、E-02、plan 6.2）。
@@ -46,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 第一道；服务端若只看身份头就放行，任何拿到访问令牌的人直连 8101 就能改抽取状态，
  * 等于开放了绕过抽取流程的后门。
  */
+@ActiveProfiles("test")
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
         "ti.internal.token=" + CollectionTestFixtures.SERVICE_TOKEN

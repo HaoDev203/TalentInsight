@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
 
 /**
  * 逐行校验器（tasks 3.1.6；SCN-01、REQ-01、AC-02/AC-09、DC-01、plan 10.2 表 1）。
@@ -31,6 +32,7 @@ import java.util.Map;
  *
  * <p>对应 tasks 3.1.6。
  */
+@Service
 public final class RowValidator {
 
     /**

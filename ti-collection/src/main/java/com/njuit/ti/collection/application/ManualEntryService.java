@@ -9,6 +9,7 @@ import com.njuit.ti.common.web.ErrorCode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
 
 /**
  * 手工补录服务（tasks 3.1.10；SCN-01、REQ-04、AC-05）。
@@ -33,6 +34,7 @@ import java.util.Map;
  *
  * <p>对应 tasks 3.1.10。
  */
+@Service
 public final class ManualEntryService {
 
     private final RowValidator rowValidator;

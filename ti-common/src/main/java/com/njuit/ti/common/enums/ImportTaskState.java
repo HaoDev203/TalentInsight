@@ -1,5 +1,7 @@
 package com.njuit.ti.common.enums;
 
+import java.util.Optional;
+
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 
@@ -66,5 +68,18 @@ public enum ImportTaskState {
                     "导入任务状态不允许 %s → %s", code, target == null ? "null" : target.code);
         }
         return target;
+    }
+
+    /** 按 DB 存储值反查；未知取值返回空，由调用方决定拒绝还是兜底。 */
+    public static Optional<ImportTaskState> of(String code) {
+        if (code == null) {
+            return Optional.empty();
+        }
+        for (ImportTaskState value : values()) {
+            if (value.code.equals(code)) {
+                return Optional.of(value);
+            }
+        }
+        return Optional.empty();
     }
 }

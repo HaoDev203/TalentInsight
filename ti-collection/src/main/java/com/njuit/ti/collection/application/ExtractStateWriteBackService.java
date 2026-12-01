@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.stereotype.Service;
 
 /**
  * 抽取状态回写的被调方（tasks 4.2.4；plan 6.2 的 E-02、plan 6.1 的四点设计）。
@@ -32,6 +33,7 @@ import java.util.List;
  *
  * <p>对应 tasks 4.2.4。
  */
+@Service
 public final class ExtractStateWriteBackService {
 
     /**

@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.2.1：导入任务接口（SCN-01、REQ-01/02、AC-01/AC-02、plan 6.2）。
@@ -40,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p><b>分页越界为什么不夹到边界</b>：{@code PageQuery} 在构造期直接抛 40001（tasks 1.2.6）。
  * 静默夹到 200 会让调用方以为传 500 就拿到 500。
  */
+@ActiveProfiles("test")
 @SpringBootTest(properties = {
         // 契约测试不连库：让「虚机没开」表现为「构建红」会训练人忽略红
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
