@@ -5,11 +5,20 @@ server:
 spring:
   application:
     name: ti-system
+  # 数据源在 application-db.yml（tasks 5.1.6），与 ti-collection 共用同一份模板。
+  profiles:
+    include: db
   # 迁移执行者唯一：只有 ti-collection 跑 Flyway（plan 4.5 硬约束 4）。
-  # 本服务此刻还没引 DB 依赖（flyway-core 不在 classpath），此开关是"将来引入数据源后
-  # 仍不得执行迁移"的显式声明：七个服务同时启动会争 flyway_schema_history 的行锁，
-  # 表现为启动随机超时、偶发 FlywayException，且难以复现。
+  # 本服务不引 flyway-core，此开关是「将来有人补上依赖也不得执行迁移」的显式声明：
+  # 七个服务同时启动会争 flyway_schema_history 的行锁，表现为启动随机超时、难以复现。
   flyway:
     enabled: false
+
+# 令牌签发（plan 7.3）：与 ti-gateway 必须共用同一密钥，否则本服务签得出、网关验不过，
+# 症状是「登录成功但每个受保护接口都 401」，且双方日志都看不出原因。
+# 开发默认值只为让本地能跑；生产必须由 TI_JWT_SECRET 注入（compose 里的环境变量）。
+ti:
+  jwt:
+    secret: ${TI_JWT_SECRET:talent-insight-dev-secret-change-me-2026}
 
 # Nacos 注册与配置见 1.4.2（bootstrap.yml）；当前不放，避免 bootstrap 上下文未启用时被静默忽略

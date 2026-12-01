@@ -8,6 +8,7 @@ import com.njuit.ti.system.domain.repository.SysOpLogRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 操作日志服务（tasks 3.9.8；SCN-09、REQ-36、AC-43、NFR-10、plan 7.4）。
@@ -21,6 +22,7 @@ import java.util.Objects;
  * <p>{@code @AuditLog} 切面的异步写与失败不吞（不阻塞主流程）属 Phase 5 的 infra 件
  * （同 P-49 的边界），本阶段只做可脱网验证的核心追加与查询。
  */
+@Service
 public final class OpLogService {
 
     private final SysOpLogRepository repository;

@@ -9,4 +9,10 @@ spring:
   config:
     import: classpath:gateway-routes.yml
 
+# 令牌验签（plan 7.3）：必须与 ti-system 共用同一密钥。两边不一致时网关一律判「令牌无效」，
+# 表现为登录成功、但随后每个受保护接口都 401，且两份日志都不报「密钥不匹配」。
+ti:
+  jwt:
+    secret: ${TI_JWT_SECRET:talent-insight-dev-secret-change-me-2026}
+
 # Nacos 注册与配置见 1.4.2（bootstrap.yml）；当前不放，避免 bootstrap 上下文未启用时被静默忽略

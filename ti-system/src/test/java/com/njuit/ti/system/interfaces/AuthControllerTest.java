@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.1.1：认证接口（SCN-09、REQ-33、AC-40、plan 6.2）。
@@ -49,6 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 服务侧只做映射。这里不签真令牌再塞进 Authorization，正是为了把这条边界钉住——
  * 若实现偷偷自己解析令牌，本用例（只给头、不给令牌）会红。
  */
+@ActiveProfiles("test")
 @SpringBootTest(properties = "ti.jwt.secret=" + AuthControllerTest.SECRET)
 @AutoConfigureMockMvc
 @Import(SystemTestFixtures.class)

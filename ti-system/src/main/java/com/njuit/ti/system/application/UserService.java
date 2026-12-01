@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 账号维护（tasks 4.7.2；SCN-09、REQ-33、AC-40、plan 6.2、7.1）。
@@ -22,6 +23,7 @@ import java.util.Objects;
  * <p><b>`IllegalArgumentException` 在这里翻成 40001</b>：登录名/姓名/口令的必填由领域构造器承担
  * （{@code UK-33}、{@code CK-69}），全局兜底会把用户填错报成 50000。
  */
+@Service
 public final class UserService {
 
     /** `sys_user.password_hash` 能存 BCrypt 串；明文长度上限防止有人把整段 JSON 当口令传进来。 */

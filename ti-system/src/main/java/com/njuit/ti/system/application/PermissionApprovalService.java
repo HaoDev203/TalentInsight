@@ -15,6 +15,7 @@ import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
 
 /**
  * 授权审批两步生效（tasks 3.9.4；SCN-09、REQ-34、AC-41、BI-07、plan 7.2/3.7）。
@@ -30,6 +31,7 @@ import java.util.stream.Collectors;
  * <p>角色授予对象（谁被授权）存在 payload 里而不是单独列：本阶段用 JSON 快照承载（ReviewTask
  * 的既有字段），Phase 5 落库时按 bizType 解释 payload，不改表结构。
  */
+@Service
 public final class PermissionApprovalService {
 
     private final SysUserRepository users;

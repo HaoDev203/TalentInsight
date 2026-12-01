@@ -8,6 +8,7 @@ import com.njuit.ti.system.domain.DataScopeResolver.QueryShape;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
 
 /**
  * 数据范围应用服务（tasks 3.9.10；SCN-09、REQ-33、AC-13、BI-08、plan 7.3）。
@@ -19,6 +20,7 @@ import java.util.Map;
  * <p>数据载体用通用 {@link ScopedRow}（internal 标记 + payload）——业务实体分属 analysis/collection，
  * 放进 system 会撞「业务模块零类引用」门禁；调用方（各业务服务的查询层）把自己的行映射进来即可。
  */
+@Service
 public final class DataScopeService {
 
     private final DataScopeResolver resolver = new DataScopeResolver();

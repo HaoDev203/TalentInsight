@@ -72,25 +72,19 @@ public class SystemTestFixtures {
     }
 
     @Bean
-    public UserService userService(InMemorySysUserRepository users, PasswordEncoder encoder) {
-        return new UserService(users, encoder);
-    }
-
-    @Bean
-    public UserRoleService userRoleService(InMemorySysUserRepository users,
-                                           InMemorySysRoleRepository roles,
-                                           FunctionPermissionMatrix matrix) {
-        // 参数写具体替身类型：按接口注入会与分析域一样，将来被 primary 的实现抢走（P-63）
-        return new UserRoleService(users, roles, matrix);
-    }
-
-    @Bean
-    public OpLogService opLogService(InMemorySysOpLogRepository logs) {
-        return new OpLogService(logs);
-    }
-
-    @Bean
     public FakeSysParamReader sysParamReader() {
         return new FakeSysParamReader();
     }
+
+    @Bean
+    public InMemoryReviewTaskRepository reviewTaskRepository() {
+        return new InMemoryReviewTaskRepository();
+    }
+
+    // 三个应用服务（UserService / UserRoleService / OpLogService）不在这里 new 了：
+    // tasks 5.1.6 给它们加了 @Service，生产容器已注册。测试里再 @Bean 一份会同名冲突
+    // （spring.main.allow-bean-definition-overriding 默认关）。它们依赖的端口仍由上面三个
+    // 内存替身提供——生产适配器带 @Profile("!test")，测试用 @ActiveProfiles("test") 排除，
+    // 因此按接口注入时只有内存替身一个候选，不会出现 P-63 那种「被 primary 抢走」。
 }
+

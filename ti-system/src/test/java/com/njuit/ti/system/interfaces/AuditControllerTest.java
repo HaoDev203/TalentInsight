@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.7.3 / 4.7.4：审计日志接口（SCN-09、REQ-36、AC-43、NFR-10、plan 7.4）。
@@ -41,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>另加：导出**不接受排序参数**（4.7.4 判据「防注入」）——请求里带 `sort` 不报错但也不生效，
  * 顺序恒为「发生时间倒序」；以及 CSV 转义（动作里含逗号不会把行拆成两列）。
  */
+@ActiveProfiles("test")
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"
 })

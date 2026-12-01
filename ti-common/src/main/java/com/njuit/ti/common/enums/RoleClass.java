@@ -1,5 +1,7 @@
 package com.njuit.ti.common.enums;
 
+import java.util.Optional;
+
 /**
  * 角色类别（`db-design` §6.2.7 {@code sys_role.role_class}，约束 {@code ck_role_71}；BI-07）。
  *
@@ -34,5 +36,22 @@ public enum RoleClass {
     /** 是否属于三员分立中的一类（业务类返回 false）。 */
     public boolean isSeparationOfDuties() {
         return this != BUSINESS;
+    }
+
+    /**
+     * 按 DB 存储值反查（中文值与表上的 CHECK 约束逐字一致）。
+     *
+     * <p>与 {@link DataScope#of(String)} 同一约定：未知取值返回空，由调用方决定拒绝还是兜底。
+     */
+    public static Optional<RoleClass> of(String code) {
+        if (code == null) {
+            return Optional.empty();
+        }
+        for (RoleClass value : values()) {
+            if (value.code.equals(code)) {
+                return Optional.of(value);
+            }
+        }
+        return Optional.empty();
     }
 }

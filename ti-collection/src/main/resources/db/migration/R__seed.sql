@@ -32,6 +32,47 @@ AS new ON DUPLICATE KEY UPDATE
     data_scope = new.data_scope;
 
 -- -----------------------------------------------------------------------------
+-- 1b. 引导账号（tasks 5.1.6，「功能可用」的最小前提）
+--
+-- **为什么用 INSERT IGNORE，而不像角色那样 ON DUPLICATE KEY UPDATE**：
+--   口令哈希是用户资产。若每次部署都刷回种子值，任何一次改密都会在下次启动时被悄悄回滚，
+--   而 sys_op_log 里还留着「改密成功」的记录——这类问题事后极难定位。
+--   所以口径是「不存在则建，存在则一动不动」。
+--
+-- 开发环境基线口令（首次登录后应改）：admin/admin123、sec/sec123、auditor/audit123、
+--   leader/leader123、teacher/teacher123、analyst/analyst123。
+-- 哈希由 BCryptPasswordEncoder（默认强度 10）生成，定长 60（CK-69）。
+-- -----------------------------------------------------------------------------
+INSERT IGNORE INTO sys_user (username, display_name, password_hash, dept, city, status) VALUES
+    ('admin', '系统管理员', '$2a$10$ejPQNWVbx59BvS3eUu1Fkev3s5mqz7xiRFISzR7gBfhM4o3pzb93q', '信息中心', '南京', '启用'),
+    ('sec', '安全管理员', '$2a$10$tmGyxluJoz3POtluI9dz2OO3ITATlcecysDcFHz8zxwS0zYznbAtS', '信息中心', '南京', '启用'),
+    ('auditor', '审计员', '$2a$10$ROwD5T1cZ/Tjcmow7AMceOlrIfbRKPlKdz6Ww1UeDRzW4bAfAnJ/K', '审计处', '南京', '启用'),
+    ('leader', '专业负责人', '$2a$10$n209X0MQ1pcRycF6oTG2GekCYfrD44eDSJBauxKuGPcpmKeVHKiUW', '软件工程系', '南京', '启用'),
+    ('teacher', '教师', '$2a$10$O.XDo357cGJUuncLtBUGiOdInaCRQQBKiQkljxPoHzIhUr/b0p2Xm', '软件工程系', '南京', '启用'),
+    ('analyst', '数据分析员', '$2a$10$sXfH8WqWroT9OR64xAP0FuWoa9GzlIRxg5RAW90YlaAI85Xei9T22', '发展规划处', '南京', '启用');
+
+-- 账号-角色绑定：按 code 关联，不写死 role_id（角色 id 是自增，换库就变）。
+-- 每个账号一条，独立语句比 CROSS JOIN + OR 好读，也方便日后单独追加某个人的第二个角色。
+INSERT IGNORE INTO sys_user_role (user_id, role_id)
+    SELECT u.id, r.id FROM sys_user u JOIN sys_role r ON r.code = 'SYS_ADMIN'
+    WHERE u.username = 'admin';
+INSERT IGNORE INTO sys_user_role (user_id, role_id)
+    SELECT u.id, r.id FROM sys_user u JOIN sys_role r ON r.code = 'SEC_ADMIN'
+    WHERE u.username = 'sec';
+INSERT IGNORE INTO sys_user_role (user_id, role_id)
+    SELECT u.id, r.id FROM sys_user u JOIN sys_role r ON r.code = 'AUDITOR'
+    WHERE u.username = 'auditor';
+INSERT IGNORE INTO sys_user_role (user_id, role_id)
+    SELECT u.id, r.id FROM sys_user u JOIN sys_role r ON r.code = 'MAJOR_LEADER'
+    WHERE u.username = 'leader';
+INSERT IGNORE INTO sys_user_role (user_id, role_id)
+    SELECT u.id, r.id FROM sys_user u JOIN sys_role r ON r.code = 'TEACHER'
+    WHERE u.username = 'teacher';
+INSERT IGNORE INTO sys_user_role (user_id, role_id)
+    SELECT u.id, r.id FROM sys_user u JOIN sys_role r ON r.code = 'DATA_ANALYST'
+    WHERE u.username = 'analyst';
+
+-- -----------------------------------------------------------------------------
 -- 2. 系统参数（AC-46、OI-07、OI-11）
 --
 -- param_value 全部 NULL + is_confirmed = 0 —— 这是「未确认」的显式表达（§8.3 第 16 行），

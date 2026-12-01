@@ -1,5 +1,7 @@
 package com.njuit.ti.common.enums;
 
+import java.util.Optional;
+
 /**
  * 复核申请的业务类型（`db-design` §6.2.7 {@code sys_approval.biz_type}，约束 {@code ck_appr_74}；REQ-35）。
  *
@@ -28,5 +30,22 @@ public enum ApprovalBizType {
     /** DB 存储值，与 {@code ck_appr_74} 逐字一致。 */
     public String code() {
         return code;
+    }
+
+    /**
+     * 按 DB 存储值反查（中文值与表上的 CHECK 约束逐字一致）。
+     *
+     * <p>与 {@link DataScope#of(String)} 同一约定：未知取值返回空，由调用方决定拒绝还是兜底。
+     */
+    public static Optional<ApprovalBizType> of(String code) {
+        if (code == null) {
+            return Optional.empty();
+        }
+        for (ApprovalBizType value : values()) {
+            if (value.code.equals(code)) {
+                return Optional.of(value);
+            }
+        }
+        return Optional.empty();
     }
 }

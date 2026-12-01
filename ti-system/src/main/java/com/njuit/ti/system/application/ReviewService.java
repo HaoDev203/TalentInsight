@@ -9,6 +9,7 @@ import com.njuit.ti.system.domain.repository.ReviewTaskRepository;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 通用复核编排（tasks 3.9.6；SCN-09、REQ-35、AC-42、BI-07、plan 7.2）。
@@ -20,6 +21,7 @@ import java.util.Objects;
  *
  * <p>「两个操作人」由聚合的 applicantId / approverId 两列天然承载，复核时无需额外写字段。
  */
+@Service
 public final class ReviewService {
 
     private final ReviewTaskRepository repository;

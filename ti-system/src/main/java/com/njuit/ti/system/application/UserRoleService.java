@@ -10,6 +10,7 @@ import com.njuit.ti.system.domain.repository.SysUserRepository;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
+import org.springframework.stereotype.Service;
 
 /**
  * 用户角色分配与功能权限判定（tasks 3.9.2；SCN-09、REQ-33、AC-40、plan 7.2）。
@@ -23,6 +24,7 @@ import java.util.Set;
  *
  * <p>△ 配置开关（OI-18）由调用方传入，本类不内置放开值；默认拒绝是矩阵查询的既定行为。
  */
+@Service
 public final class UserRoleService {
 
     private final SysUserRepository users;
