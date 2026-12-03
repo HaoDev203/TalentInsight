@@ -19,6 +19,17 @@ deploy/dev/app/
 .workbuddy/tmp/
 .workbuddy/memory/
 .workbuddy/backup/
+# 运行态：本地日志、PID/停启记录、以及从 target/ 拷出的 exec jar（同 deploy/dev/app 理由）
+.workbuddy/logs/
+.workbuddy/run/
+.workbuddy/runtime-jars/
+.workbuddy/runtime-logs/
+.workbuddy/shots/
+.workbuddy/vitest-debug.json
+.workbuddy/commit_msg.txt
+# 前端调试缓存与 AI 工具会话文件，均非交付物
+frontend/.workbuddy/
+.impeccable.md
 导出/
 
 # 日志与临时文件
