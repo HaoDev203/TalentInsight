@@ -101,8 +101,8 @@ describe('1.5.10 request.ts 错误分流', () => {
     user.setSession({
       token: 'stale-token',
       roles: ['TEACHER'],
-      dataScope: 'SCHOOL_DETAIL',
-      displayName: '教师',
+      dataScope: '校内明细+校外聚合',
+      userId: '1',
     })
     replyWith({ code: 401, message: '未登录', data: null, traceId: 't-4' }, 401)
 

@@ -1,0 +1,134 @@
+import type {
+  CoursePageVO,
+  CourseRequest,
+  CoverageVO,
+  DownloadTicketVO,
+  KnowledgePointRequest,
+  KnowledgePointVO,
+  ProjectCaseRequest,
+  ProjectCaseVO,
+  ReviewRequest,
+  SuggestionRequest,
+  SuggestionVO,
+} from '@/types/api.generated'
+import service, { type PageParams } from './request'
+
+/**
+ * 课程与资源客户端：`CourseController`、`KnowledgePointController`、
+ * `ProjectCaseController`、`CoverageController`、`CourseUpdateSuggestionController` 的真实端点。
+ *
+ * <p><b>新建类端点返回的是 `{ xxxId }`，不是新建好的对象</b>：后端是
+ * `ApiResponse<Map<String, Long>>`，`Long` 按 plan 6.1 序列化为字符串，故下面的
+ * `string` 不是随意选的。
+ *
+ * <p><b>`issueDownloadTicket` 返回 `DownloadTicketVO`，不是 blob</b>：下载走
+ * 「先签短时令牌、再凭令牌取文件」两步，磁盘路径既不在列表里也不在这个响应里。
+ * 前端不在此处拼文件直链。
+ */
+
+export interface ProjectCaseQuery {
+  keyword?: string
+  courseId?: string
+}
+
+export interface CoverageQuery {
+  /** 不给 = 全部课程的全局覆盖率 */
+  courseId?: string
+}
+
+export interface SuggestionQuery {
+  courseId?: string
+  status?: string
+}
+
+/** 课程列表：`GET /resource/courses`，出参是两字段 `{list,total}`（`CoursePageVO`）。 */
+export function listCourses(params: PageParams = {}, signal?: AbortSignal): Promise<CoursePageVO> {
+  return service.get<unknown, CoursePageVO>('/resource/courses', { params, signal })
+}
+
+/** 新建课程：`POST /resource/courses` → `{ courseId }`。 */
+export function createCourse(request: CourseRequest): Promise<{ courseId: string }> {
+  return service.post<unknown, { courseId: string }>('/resource/courses', request)
+}
+
+/**
+ * 修改课程：`PUT /resource/courses/{id}`。本期**只能改状态**（`CourseController`
+ * 的 `CourseRequest` 只读取 `status`），故入参用 `Pick<..., 'status'>`，
+ * 不假装能改名称/学分/学时（登记于 P-64）。
+ */
+export function updateCourseStatus(
+  id: string,
+  request: Pick<CourseRequest, 'status'>,
+): Promise<void> {
+  return service.put<unknown, void>(`/resource/courses/${encodeURIComponent(id)}`, request)
+}
+
+/** 按课程列技能点：`GET /resource/knowledge-points?courseId=...`（courseId 必填）。 */
+export function listKnowledgePoints(
+  courseId: string,
+  signal?: AbortSignal,
+): Promise<KnowledgePointVO[]> {
+  return service.get<unknown, KnowledgePointVO[]>('/resource/knowledge-points', {
+    params: { courseId },
+    signal,
+  })
+}
+
+/** 新建技能点：`POST /resource/knowledge-points` → `{ kpId }`（多标签原样提交）。 */
+export function createKnowledgePoint(
+  request: KnowledgePointRequest,
+): Promise<{ kpId: string }> {
+  return service.post<unknown, { kpId: string }>('/resource/knowledge-points', request)
+}
+
+/** 检索项目案例：`GET /resource/project-cases`（可跨课程），返回纯数组。 */
+export function searchProjectCases(
+  params: ProjectCaseQuery = {},
+  signal?: AbortSignal,
+): Promise<ProjectCaseVO[]> {
+  return service.get<unknown, ProjectCaseVO[]>('/resource/project-cases', { params, signal })
+}
+
+/** 新建案例：`POST /resource/project-cases` → `{ caseId }`。 */
+export function createProjectCase(request: ProjectCaseRequest): Promise<{ caseId: string }> {
+  return service.post<unknown, { caseId: string }>('/resource/project-cases', request)
+}
+
+/** 下载令牌：`GET /resource/project-cases/{id}/download` → `DownloadTicketVO`（非 blob）。 */
+export function issueDownloadTicket(id: string, signal?: AbortSignal): Promise<DownloadTicketVO> {
+  return service.get<unknown, DownloadTicketVO>(
+    `/resource/project-cases/${encodeURIComponent(id)}/download`,
+    { signal },
+  )
+}
+
+/** 知识技能点覆盖率：`GET /resource/coverage`（分子分母与不可计算原因一并返回）。 */
+export function getCoverage(params: CoverageQuery = {}, signal?: AbortSignal): Promise<CoverageVO> {
+  return service.get<unknown, CoverageVO>('/resource/coverage', { params, signal })
+}
+
+/** 课程更新建议列表：`GET /resource/course-suggestions`，返回纯数组。 */
+export function listSuggestions(
+  params: SuggestionQuery = {},
+  signal?: AbortSignal,
+): Promise<SuggestionVO[]> {
+  return service.get<unknown, SuggestionVO[]>('/resource/course-suggestions', { params, signal })
+}
+
+/** 提交建议：`POST /resource/course-suggestions` → `{ suggestionId }`（提交人取自身份头）。 */
+export function submitSuggestion(request: SuggestionRequest): Promise<{ suggestionId: string }> {
+  return service.post<unknown, { suggestionId: string }>('/resource/course-suggestions', request)
+}
+
+/**
+ * 审批建议：`POST /resource/course-suggestions/{id}/review`。
+ *
+ * <p>后端绑定的是 `SuggestionRequest`，但只读取 `decision` / `reason`；这里用生成的
+ * `ReviewRequest`（恰好这两个字段）表达「动作 + 理由」，不传提交人/审批人。
+ */
+export function reviewSuggestion(id: string, request: ReviewRequest): Promise<void> {
+  return service.post<unknown, void>(
+    `/resource/course-suggestions/${encodeURIComponent(id)}/review`,
+    request,
+  )
+}

@@ -12,6 +12,8 @@
  * 两边不一致时以数据库为准——前端只做展示与可见性判断，不做权限裁决（plan 7.1）。
  */
 
+import type { LoginResponse } from './api.generated'
+
 /** 六角色编码（spec 4.1 / db-design 角色编码）。 */
 export type RoleCode =
   | 'SYS_ADMIN'
@@ -21,8 +23,14 @@ export type RoleCode =
   | 'TEACHER'
   | 'DATA_ANALYST'
 
-/** 角色中文名，用于菜单与页头展示。 */
-export const ROLE_LABELS: Record<RoleCode, string> = {
+/**
+ * 角色中文名，用于菜单与页头展示。
+ *
+ * <p>key 用 `string` 而不是 `Record<RoleCode, string>`：后端 `LoginResponse.roles`
+ * 是 `string[]`，前端原样保存。若出现未登记的角色码，展示时原样回显而不是查表失败
+ * 后静默丢掉——「少显示一个角色」会让用户以为自己没有那个权限。
+ */
+export const ROLE_LABELS: Record<string, string> = {
   SYS_ADMIN: '系统管理员',
   SEC_ADMIN: '安全管理员',
   AUDITOR: '审计员',
@@ -40,22 +48,42 @@ export type DataScope =
   | 'SCHOOL_DETAIL'
   | 'GRANTED'
 
-export const SCOPE_LABELS: Record<DataScope, string> = {
+/**
+ * 数据范围文案，key 覆盖**两套取值**：
+ *
+ * <p>后端 `LoginResponse.dataScope` 下发的是 `DataScope.code()`——**中文码**
+ * （「全部 / 本校及区域 / 校内明细+校外聚合 / 授权范围 / 日志只读」，见
+ * `ti-common/.../enums/DataScope.java`）；前端路由与菜单用的是 spec 4.1 的英文枚举。
+ *
+ * <p>前端**原样保存**后端值、只在展示时查表，不反向折算成英文再假装那是后端契约。
+ * 故这里是 `Record<string, string>` 而不是 `Record<DataScope, string>`；
+ * 未知/空值由展示侧兜底，不当作「未分配」之外的第三种结论。
+ */
+export const SCOPE_LABELS: Record<string, string> = {
+  // 后端中文码（登录响应的原样值）
+  '全部': '系统配置数据',
+  '本校及区域': '本校及全国区域数据',
+  '校内明细+校外聚合': '校内明细 + 校外聚合',
+  '授权范围': '授权范围',
+  '日志只读': '全量日志（只读）',
+  // 前端英文枚举（菜单/路由展示侧沿用）
   SYSTEM_CONFIG: '系统配置数据',
   AUTH_DATA: '安全配置与授权数据',
   LOG_READONLY: '全量日志（只读）',
-  SCHOOL_REGION: '本校及长三角区域数据',
+  SCHOOL_REGION: '本校及全国区域数据',
   SCHOOL_DETAIL: '校内明细 + 校外聚合',
   GRANTED: '授权范围',
 }
 
-/** 登录成功返回（4.1.2 `AuthController` 的契约，字段以 OpenAPI 为准）。 */
-export interface LoginResult {
-  token: string
-  roles: RoleCode[]
-  dataScope: DataScope
-  displayName: string
-}
+/**
+ * 登录成功返回：与生成的 `LoginResponse` **逐字段对齐**（P-68）。
+ *
+ * <p>`LoginResponse` 里没有 `displayName`，也没有 `username`（`UserVO` / `UserRequest`
+ * 的 `displayName` 是账号维护字段，与登录响应无关）：这里绝不加字段去凑页头。
+ * UI 需要展示名时用登录表单里的 `username` 兜底，作为 `stores/user` 的**可选** UI 态；
+ * 契约里不伪造后端字段，否则 `check:types` 与 OpenAPI 都会对不上。
+ */
+export type LoginResult = LoginResponse
 
 /** 字典项（参数与字典页、各下拉共用）。 */
 export interface DictItem {

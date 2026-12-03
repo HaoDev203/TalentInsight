@@ -40,12 +40,51 @@ export interface ApiResponse<T> {
   traceId: string
 }
 
-/** 分页出参（plan 6.1）。 */
+/**
+ * 四字段分页出参（后端 `com.njuit.ti.common.web.PageResult`，plan 6.1）。
+ *
+ * <p>`total` 必须是 **`string`**：后端是 `long`，按 plan 6.1 的全局 `Long → String`
+ * 序列化下发；生成的 `CoursePageVO.total` / `UserPageVO.total` 也是 string。
+ * 手写 `number` 既与生成类型冲突，又会在计数超出 JS 安全整数时静默丢精度。
+ *
+ * <p><b>不是所有集合出参都是这个形状</b>：见 {@link SimplePage} 与 {@link ListEnvelope}。
+ */
 export interface PageResult<T> {
   list: T[]
-  total: number
+  total: string
   page: number
   size: number
+}
+
+/** 两字段分页出参：`CoursePageVO` / `UserPageVO` 只有 `{ list, total }`，没有 page/size。 */
+export interface SimplePage<T> {
+  list: T[]
+  total: string
+}
+
+/**
+ * 纯列表出参：不少端点直接返回 `T[]`（`RoleVO[]`、`ParamVO[]`、`OpLogVO[]`、
+ * `MetricCatalogVO[]`、`SuggestionVO[]` …），没有任何分页字段。
+ * 它**不是**「total=0 的空分页」——折成 {@link PageResult} 等于凭空造出 page/size，
+ * 把「没有分页」伪装成「第 1 页 0 条」。
+ */
+export type ListEnvelope<T> = T[]
+
+/** 分页入参（`page` 从 1 起；不传由服务端取默认值，前端不预填）。 */
+export interface PageParams {
+  page?: number
+  size?: number
+}
+
+/**
+ * 后端未提供该能力时的显式拒绝：不发请求、不返回空数组、不返回 `undefined`，
+ * 更不把 N 次逐条调用用 `Promise.all` 伪装成一次批量调用。
+ *
+ * <p>调用方仍然得到 reject（由本函数抛出），错误不会被 api/view 的 try/catch 吞掉；
+ * 这类「根本没有端点」的失败不走 `request.ts` 的 HTTP 错误分流。
+ */
+export function unavailable(reason: string): never {
+  throw new Error(reason)
 }
 
 /** traceId 的可接受形态与后端 TraceContext 一致：8~64 位字母数字与 -_。 */
@@ -165,4 +204,10 @@ function notifyBusinessError(body: ApiResponse<unknown>): void {
   ElMessage.error(message)
 }
 
+/**
+ * 调用方在 `api/*.ts` 里写 `service.get<unknown, VO>(url, config)`：
+ * 第二个泛型把 axios 默认的 `Promise<AxiosResponse<T>>` 覆盖成 `Promise<VO>`，
+ * 因为成功拦截器已经把信封剥成 `body.data`，实际值就是 VO 本身。
+ * 失败仍由拦截器 reject，调用方不需要（也不允许）在 api/view 里 try/catch 兜底。
+ */
 export default service

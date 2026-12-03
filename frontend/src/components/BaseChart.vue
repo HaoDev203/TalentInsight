@@ -128,6 +128,7 @@ onBeforeUnmount(() => {
   background: var(--ti-color-bg-elevated);
   border: 1px solid var(--ti-color-border);
   border-radius: var(--ti-radius-md);
+  box-shadow: var(--ti-shadow-sm);
   padding: var(--ti-space-4);
 }
 

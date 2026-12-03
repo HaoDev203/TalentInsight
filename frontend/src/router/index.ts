@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import type { RoleCode } from '@/types'
+import { useUserStore } from '@/stores/user'
 
 /**
  * 路由骨架（tasks 1.5.4，依据 plan 6.3 的 20 行页面表）。
@@ -24,6 +25,22 @@ export interface RouteMeta {
   roles?: RoleCode[]
   /** 是否在侧栏显示 */
   inMenu?: boolean
+  /**
+   * 侧栏图标名，取值为 `@element-plus/icons-vue` 的导出名（PascalCase，如 `DataBoard`）。
+   *
+   * <p>写名字而不是直接写组件，是为了让路由表保持「纯数据」——`router` 层不必认识图标库，
+   * 换图标库只改 `AdminLayout` 的映射表。名字打错时开发环境会告警（见 `AdminLayout`），
+   * 不会静默渲染成空白。
+   */
+  icon?: string
+  /**
+   * 侧栏同组内的排序权重（小的在前）。
+   *
+   * <p><b>为什么不用 path 字母序</b>：字母序会把「数据看板」排到「查询分析」后面，
+   * 而看板既是登录后的默认落地页（`/` 的 redirect 目标），也是每周最先打开的一页。
+   * 菜单顺序要跟用户的使用顺序走，不跟 URL 的字典序走。
+   */
+  order?: number
 }
 
 const routes: RouteRecordRaw[] = [
@@ -34,6 +51,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '登录', inMenu: false } satisfies RouteMeta,
   },
   {
+    // 6.1.3：手改 URL 越权时的落地页。独立于 AdminLayout，避免越权判断再被布局菜单干扰
+    path: '/403',
+    name: 'no-permission',
+    component: () => import('@/views/NoPermissionView.vue'),
+    meta: { title: '无权限', inMenu: false } satisfies RouteMeta,
+  },
+  {
     path: '/',
     component: () => import('@/layouts/AdminLayout.vue'),
     redirect: '/dashboard',
@@ -42,7 +66,7 @@ const routes: RouteRecordRaw[] = [
         path: 'dashboard',
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
-        meta: { title: '数据看板', group: '分析', inMenu: true } satisfies RouteMeta,
+        meta: { title: '数据看板', group: '分析', inMenu: true, icon: 'DataBoard', order: 10 } satisfies RouteMeta,
       },
       {
         path: 'import',
@@ -52,6 +76,8 @@ const routes: RouteRecordRaw[] = [
           title: '数据导入',
           group: '治理',
           inMenu: true,
+          icon: 'Upload',
+          order: 10,
           roles: ['DATA_ANALYST', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -71,19 +97,19 @@ const routes: RouteRecordRaw[] = [
         path: 'analysis/query',
         name: 'analysis-query',
         component: () => import('@/views/AnalysisView.vue'),
-        meta: { title: '查询分析', group: '分析', inMenu: true } satisfies RouteMeta,
+        meta: { title: '查询分析', group: '分析', inMenu: true, icon: 'Search', order: 20 } satisfies RouteMeta,
       },
       {
         path: 'analysis/skills',
         name: 'analysis-skills',
         component: () => import('@/views/SkillAnalysisView.vue'),
-        meta: { title: '技能分析', group: '分析', inMenu: true } satisfies RouteMeta,
+        meta: { title: '技能分析', group: '分析', inMenu: true, icon: 'TrendCharts', order: 30 } satisfies RouteMeta,
       },
       {
         path: 'analysis/shortage',
         name: 'analysis-shortage',
         component: () => import('@/views/ShortageView.vue'),
-        meta: { title: '紧缺分析', group: '分析', inMenu: true } satisfies RouteMeta,
+        meta: { title: '紧缺分析', group: '分析', inMenu: true, icon: 'Aim', order: 40 } satisfies RouteMeta,
       },
       {
         path: 'governance/normalize',
@@ -93,6 +119,8 @@ const routes: RouteRecordRaw[] = [
           title: '待归一区',
           group: '治理',
           inMenu: true,
+          icon: 'Collection',
+          order: 20,
           roles: ['DATA_ANALYST', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -104,6 +132,8 @@ const routes: RouteRecordRaw[] = [
           title: '质量台账',
           group: '治理',
           inMenu: true,
+          icon: 'Tickets',
+          order: 40,
           roles: ['DATA_ANALYST', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -115,6 +145,8 @@ const routes: RouteRecordRaw[] = [
           title: '标签映射',
           group: '治理',
           inMenu: true,
+          icon: 'Connection',
+          order: 30,
           roles: ['DATA_ANALYST', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -122,7 +154,7 @@ const routes: RouteRecordRaw[] = [
         path: 'resource/courses',
         name: 'resource-courses',
         component: () => import('@/views/CourseView.vue'),
-        meta: { title: '课程与知识点', group: '课程', inMenu: true } satisfies RouteMeta,
+        meta: { title: '课程与知识点', group: '课程', inMenu: true, icon: 'Reading', order: 10 } satisfies RouteMeta,
       },
       {
         // 覆盖率做成页内 Tab，不单开路由（plan 6.3 第 3 条）
@@ -133,6 +165,8 @@ const routes: RouteRecordRaw[] = [
           title: '项目案例',
           group: '课程',
           inMenu: true,
+          icon: 'Folder',
+          order: 20,
           roles: ['MAJOR_LEADER', 'TEACHER', 'DATA_ANALYST', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -144,6 +178,8 @@ const routes: RouteRecordRaw[] = [
           title: '课程更新建议',
           group: '课程',
           inMenu: true,
+          icon: 'EditPen',
+          order: 40,
           roles: ['MAJOR_LEADER', 'TEACHER', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -156,6 +192,8 @@ const routes: RouteRecordRaw[] = [
           title: '课程缺口分析',
           group: '课程',
           inMenu: true,
+          icon: 'PieChart',
+          order: 30,
           roles: ['MAJOR_LEADER', 'TEACHER', 'DATA_ANALYST', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -167,6 +205,8 @@ const routes: RouteRecordRaw[] = [
           title: '年度报告',
           group: '分析',
           inMenu: true,
+          icon: 'Document',
+          order: 50,
           roles: ['MAJOR_LEADER', 'DATA_ANALYST', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -174,7 +214,9 @@ const routes: RouteRecordRaw[] = [
         path: 'system/users',
         name: 'system-users',
         component: () => import('@/views/UserRoleView.vue'),
-        meta: { title: '账号与角色', group: '系统', inMenu: true, roles: ['SYS_ADMIN'] } satisfies RouteMeta,
+        meta: { title: '账号与角色', group: '系统', inMenu: true,
+          icon: 'User',
+          order: 10, roles: ['SYS_ADMIN'] } satisfies RouteMeta,
       },
       {
         path: 'system/approvals',
@@ -184,6 +226,8 @@ const routes: RouteRecordRaw[] = [
           title: '授权审批',
           group: '系统',
           inMenu: true,
+          icon: 'Stamp',
+          order: 20,
           roles: ['SEC_ADMIN', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -191,7 +235,9 @@ const routes: RouteRecordRaw[] = [
         path: 'system/params',
         name: 'system-params',
         component: () => import('@/views/ParamView.vue'),
-        meta: { title: '参数与字典', group: '系统', inMenu: true, roles: ['SYS_ADMIN'] } satisfies RouteMeta,
+        meta: { title: '参数与字典', group: '系统', inMenu: true,
+          icon: 'Setting',
+          order: 30, roles: ['SYS_ADMIN'] } satisfies RouteMeta,
       },
       {
         path: 'system/audit-logs',
@@ -201,6 +247,8 @@ const routes: RouteRecordRaw[] = [
           title: '审计日志',
           group: '系统',
           inMenu: true,
+          icon: 'Notebook',
+          order: 40,
           roles: ['AUDITOR', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
@@ -209,7 +257,7 @@ const routes: RouteRecordRaw[] = [
         path: 'profile',
         name: 'profile',
         component: () => import('@/views/ProfileView.vue'),
-        meta: { title: '个人信息', group: '个人', inMenu: true } satisfies RouteMeta,
+        meta: { title: '个人信息', group: '个人', inMenu: true, icon: 'Avatar', order: 10 } satisfies RouteMeta,
       },
     ],
   },
@@ -225,19 +273,36 @@ const router = createRouter({
   routes,
 })
 
+/** 不需要令牌即可进入的页面（登录页与「无权限」提示页）。 */
+const PUBLIC_PATHS = new Set(['/login', '/403'])
+
 /**
- * 全局守卫：只做「有没有令牌」这一件事。
+ * 全局守卫（6.1.3）：三件事，按顺序。
  *
- * <p>角色不在这里拦：没权限的页面直接跳到 403 会让用户莫名其妙（他不知道发生了什么）。
- * 菜单已经按角色隐藏，剩余情况（手改 URL）由服务端返回 40301，走统一提示。
+ * <p>1. **无令牌访问受保护路由 → 登录**，并带上原目标，登录后按角色决定要不要回去。
+ * <p>2. 已登录再访问登录页 → 回看板。
+ * <p>3. **手改 URL 越权 → `/403` 无权限页**。这里读的是 `meta.roles`，
+ * 与 `AdminLayout` 的菜单过滤用的是同一份路由表；但两者都**只是可见性/提示**，
+ * 不是安全边界（plan 7.1）：真正的裁决在网关鉴权与服务端数据范围校验，
+ * 页面若真去取越权数据，服务端会返回 40301，由 `request.ts` 统一提示。
+ *
+ * <p>角色从 `useUserStore` 读；store 把整个会话（含 roles）落在 sessionStorage，
+ * 刷新后仍能判断，否则刷新一次全站都会被判成越权。
+ * 若会话不完整（有令牌但 roles 为空），不在这里臆造角色，直接放行交由服务端裁决。
  */
 router.beforeEach((to) => {
-  const token = sessionStorage.getItem('ti.token')
-  if (to.path !== '/login' && !token) {
+  const user = useUserStore()
+
+  if (!PUBLIC_PATHS.has(to.path) && !user.isLoggedIn) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-  if (to.path === '/login' && token) {
+  if (to.path === '/login' && user.isLoggedIn) {
     return { path: '/dashboard' }
+  }
+
+  const roles = (to.meta as Partial<RouteMeta>).roles
+  if (roles && roles.length > 0 && user.roles.length > 0 && !user.hasRole(...roles)) {
+    return { path: '/403', query: { from: to.fullPath } }
   }
   return true
 })

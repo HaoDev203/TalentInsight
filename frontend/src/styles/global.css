@@ -6,6 +6,12 @@
  * 只做三件事：盒模型与默认字体、页面的最小可读性、以及给 Element Plus 补几个
  * 与本项目语义对齐的变量。业务样式一律写在组件内（`<style scoped>`），
  * 这里膨胀起来就会变成「改一处影响全站」的泥潭。
+ *
+ * <p>2026-12-03 视觉整理补充两件事，都属于「没有归属组件的共享外观」：
+ * ① 滚动条与选区：Windows 默认滚动条是浅灰方块，在深色侧栏与白卡片上都很跳；
+ * ② 卡片抬升：各视图的 `.section` / `.pane` 都只写了底色与描边，全站卡片没有层次。
+ * 这里**只补 scoped 样式没写过的 `box-shadow`**，不重复定义它们的颜色与圆角，
+ * 否则会与组件内的同名规则抢同一属性，出现「改了不生效」的假象。
  */
 
 *,
@@ -30,6 +36,7 @@ body {
   color: var(--ti-color-text);
   background: var(--ti-color-bg);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -39,6 +46,7 @@ h4 {
   margin: 0;
   font-weight: 600;
   line-height: var(--ti-line-tight);
+  letter-spacing: -0.1px;
 }
 
 a {
@@ -50,19 +58,213 @@ a:hover {
   text-decoration: underline;
 }
 
-/* 键盘可达：所有可交互元素都要有可见焦点环（plan 6.3 提及「键盘可达」） */
-:focus-visible {
-  outline: 2px solid var(--ti-color-primary);
-  outline-offset: 2px;
+::selection {
+  background: rgba(26, 81, 201, 0.16);
 }
 
-/* Element Plus 主色对齐设计变量，避免组件默认蓝与本项目蓝并存 */
+/* 键盘可达：所有可交互元素都要有可见焦点环（plan 6.3 提及「键盘可达」） */
+:focus-visible {
+  outline: var(--ti-focus-ring-width) solid var(--ti-focus-ring-color);
+  outline-offset: var(--ti-focus-ring-offset);
+}
+
+/**
+ * 滚动条：细、圆头、悬停加深。
+ * 只在会滚的容器里出现，不占位（`scrollbar-gutter` 会把右侧留白撕成两段，不用）。
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #ccd4e2 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #ccd4e2;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #b0bacd;
+  background-clip: content-box;
+}
+
+/* 尊重系统「减少动态效果」：过渡与动画降级为瞬时，不给前庭敏感用户制造负担 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--ti-motion-reduced) !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--ti-motion-reduced) !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/**
+ * 三个共享布局类（tasks 6.2.x 通用组件层）。
+ *
+ * <p>只用「背景色差 + 留白」分区：页面灰底、区块白底，不万物皆卡片、
+ * 也不给每个内层元素补 1px 边框。需要强调的单块才用 `.ti-panel`。
+ */
+.ti-page {
+  max-width: var(--ti-content-max-width);
+  margin: 0 auto;
+  padding: var(--ti-space-5) var(--ti-space-6) var(--ti-space-6);
+}
+
+.ti-section {
+  margin-bottom: var(--ti-space-5);
+  padding: var(--ti-space-4) var(--ti-space-5);
+  background: var(--ti-color-bg-elevated);
+  border-radius: var(--ti-radius-md);
+}
+
+.ti-panel {
+  padding: var(--ti-space-4);
+  background: var(--ti-color-bg-hover);
+  border-radius: var(--ti-radius-sm);
+}
+
+/**
+ * 卡片抬升（见文件头的第 ② 条）。
+ *
+ * <p>`.section` / `.pane` 是各视图里事实上的「卡片」类名，但它们各自 scoped 写死了
+ * 底色、描边与圆角，**没写投影**。这里只补投影，取值与组件内的卡片保持同一档，
+ * 避免出现「同样两张卡片，一张浮着、一张贴着」的割裂感。
+ */
+.section,
+.pane {
+  box-shadow: var(--ti-shadow-sm);
+}
+
+/**
+ * Element Plus 主题对齐。
+ *
+ * <p>只改 `--el-color-primary` 是不够的：EP 的 hover / disabled / 浅底都是
+ * 预先写死的 `--el-color-primary-light-N`，不改就会在同一个页面里出现
+ * 「我们的蓝」和「EP 的另一个蓝」。下面按 30/50/70/80/90% 白混合逐一给出，
+ * 与主色同源，改主色时这几个值要跟着手算（EP 不在构建期生成它们）。
+ */
 :root {
   --el-color-primary: var(--ti-color-primary);
+  --el-color-primary-light-3: #5f85d9;
+  --el-color-primary-light-5: #8ca8e4;
+  --el-color-primary-light-7: #bacaef;
+  --el-color-primary-light-8: #d1dcf4;
+  --el-color-primary-light-9: #e8edfa;
+  --el-color-primary-dark-2: #1541a1;
+
   --el-color-success: var(--ti-color-success);
+  --el-color-success-light-9: #eaf5ef;
   --el-color-warning: var(--ti-color-warning);
+  --el-color-warning-light-9: #faf3e8;
   --el-color-danger: var(--ti-color-danger);
+  --el-color-danger-light-9: #faeceb;
+  --el-color-error: var(--ti-color-danger);
   --el-color-info: var(--ti-color-info);
-  --el-border-radius-base: var(--ti-radius-sm);
+  --el-color-info-light-9: #f0f1f2;
+
+  --el-text-color-primary: var(--ti-color-text);
+  --el-text-color-regular: var(--ti-color-text-secondary);
+  --el-text-color-secondary: var(--ti-color-text-secondary);
+  --el-text-color-placeholder: var(--ti-color-text-disabled);
+  --el-border-color: var(--ti-color-border-strong);
+  --el-border-color-light: var(--ti-color-border);
+  --el-border-color-lighter: var(--ti-color-border);
+  --el-fill-color-light: var(--ti-color-bg-subtle);
+  --el-fill-color-blank: var(--ti-color-bg-elevated);
+  --el-bg-color: var(--ti-color-bg-elevated);
+  --el-bg-color-page: var(--ti-color-bg);
+
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-radius-round: 999px;
   --el-font-size-base: var(--ti-font-md);
+}
+
+/* 表单控件：默认是「1px 灰边 + 方角」，圆角与输入框高度统一到 8px / 34px */
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: var(--el-border-radius-base);
+  box-shadow: 0 0 0 1px var(--ti-color-border-strong) inset;
+  transition: box-shadow var(--ti-motion-fast) ease;
+}
+
+.el-input__wrapper:hover,
+.el-select__wrapper:hover,
+.el-textarea__inner:hover {
+  box-shadow: 0 0 0 1px var(--ti-color-primary-light) inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  box-shadow:
+    0 0 0 1px var(--ti-color-primary) inset,
+    0 0 0 3px rgba(26, 81, 201, 0.12);
+}
+
+/* 按钮：字重 500，主按钮带一层主色投影，让它从白色工具条上浮起来 */
+.el-button {
+  font-weight: 500;
+  border-radius: var(--el-border-radius-base);
+}
+
+.el-button--primary:not(.is-text, .is-link, .is-plain) {
+  box-shadow: var(--ti-shadow-brand);
+}
+
+/* 表格：表头浅底、去掉重描边；行悬停给一层极浅底色，方便横向读长表 */
+.el-table th.el-table__cell {
+  background: var(--ti-color-bg-subtle);
+  color: var(--ti-color-text-secondary);
+  font-weight: 600;
+}
+
+.el-table td.el-table__cell,
+.el-table th.el-table__cell.is-leaf {
+  border-bottom-color: var(--ti-color-border);
+}
+
+.el-table__body tr:hover > td.el-table__cell {
+  background: var(--ti-color-bg-hover);
+}
+
+.el-tag {
+  border-radius: var(--ti-radius-sm);
+}
+
+.el-pagination.is-background .el-pager li,
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next {
+  border-radius: var(--ti-radius-sm);
+}
+
+.el-dropdown-menu__item {
+  border-radius: var(--ti-radius-sm);
+}
+
+.el-dialog {
+  border-radius: var(--ti-radius-lg);
+}
+
+.el-message {
+  border-radius: var(--ti-radius-md);
+  box-shadow: var(--ti-shadow-md);
+}
+
+.el-popper.is-light {
+  border-radius: var(--ti-radius-md);
+  box-shadow: var(--ti-shadow-md);
 }
