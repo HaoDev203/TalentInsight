@@ -13,23 +13,15 @@ deploy/dev/app/
 .env.local
 *.local
 
-# 本地工作数据（非交付物）：tmp 含虚机 SSH 明文口令，memory/backup 是本机会话数据。
-# 注意只挡这三个子目录——.workbuddy/rules/ 与 skills/ 是治理/技能资产，需保留入库能力
-# （根目录 AGENTS.md 作为治理入口已入库，指针即指向 rules/）。
-.workbuddy/tmp/
-.workbuddy/memory/
-.workbuddy/backup/
-# 运行态：本地日志、PID/停启记录、以及从 target/ 拷出的 exec jar（同 deploy/dev/app 理由）
-.workbuddy/logs/
-.workbuddy/run/
-.workbuddy/runtime-jars/
-.workbuddy/runtime-logs/
-.workbuddy/shots/
-.workbuddy/vitest-debug.json
-.workbuddy/commit_msg.txt
+# 本地工作数据（整体不入库）：含 tmp 里的虚机 SSH 明文口令、memory/ 会话日志、
+# runtime-jars/ 与 logs/ 运行态、shots/ 验收截图、vitest-debug.json 调试缓存。
+# rules/ 与 skills/ 虽是治理/技能资产，按需求也不上传，仅保留在本机。
+.workbuddy/
 # 前端调试缓存与 AI 工具会话文件，均非交付物
 frontend/.workbuddy/
 .impeccable.md
+# 内部过程文档（前后端联调清单等），不上传；正式文档一律走 SDD/
+/docs/
 导出/
 
 # 日志与临时文件
