@@ -1,7 +1,7 @@
 # db-design.md — 南京工业职业技术大学产业数据库与人才需求预测系统（数据库设计）
 
-> **状态：** 草案 v0.20（待评审）
-> **上游依据：** `spec.md` v2.3（业务事实唯一来源）、`plan.md` v0.29（技术方案）、`tasks.md` v4.41（数据库基线任务）
+> **状态：** 草案 v0.21（待评审）
+> **上游依据：** `spec.md` v2.4（业务事实唯一来源）、`plan.md` v0.29（技术方案）、`tasks.md` v4.41（数据库基线任务）
 > **优先级链：** `constitution.md` > `AGENTS.md` > `spec.md` > `plan.md` > `tasks.md` > 本文件 > 既有代码
 > **本文件不做的事：** 不新增、不修改业务需求；不选择 ORM、不写代码、不做性能优化实现与运维实施方案。凡与 `spec.md` 冲突，一律以 `spec.md` 为准，冲突登记于 §12.2。
 
@@ -12,15 +12,15 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目代号 | TalentInsight |
-| 文档版本 | v0.20 |
+| 文档版本 | v0.21 |
 | 状态 | 草案，待评审（评审签署规则沿用 `spec.md` 14.2） |
 | 作者 | 数据库架构师（AI 协作产出，**需人类评审签署**；签署人待定） |
-| 日期 | 2026-11-27 |
-| 关联需求文档版本 | `spec.md` **v2.3**（v2.0 范围收窄：删 SCN-05/07 两场景、REQ 46→37、AC 64→50、MET 10→9；v2.1 补齐 BI-02/BI-05 改写时遗留的 6 处表述不一致——分类维度由多值降为单值、DC-02 改「一帖一行」、AC-20 期望值随之改写；**v2.2 恢复 REQ-41「企业赛道判定」与 AC-48（REQ 37→38、AC 50→51），复用既有 `ent_enterprise.track` 列，不建表、不恢复 MET-05 与 `target_enterprise`**；**v2.3 恢复 SCN-07 的缺口分析能力 REQ-27 与 AC-33/34/35（REQ 38→39、AC 51→54），同样不建表——结论是派生值，见 §6.2.4**） |
+| 日期 | 2026-12-02 |
+| 关联需求文档版本 | `spec.md` **v2.4**（v2.0 范围收窄：删 SCN-05/07 两场景、REQ 46→37、AC 64→50、MET 10→9；v2.1 补齐 BI-02/BI-05 改写时遗留的 6 处表述不一致——分类维度由多值降为单值、DC-02 改「一帖一行」、AC-20 期望值随之改写；**v2.2 恢复 REQ-41「企业赛道判定」与 AC-48（REQ 37→38、AC 50→51），复用既有 `ent_enterprise.track` 列，不建表、不恢复 MET-05 与 `target_enterprise`**；**v2.3 恢复 SCN-07 的缺口分析能力 REQ-27 与 AC-33/34/35（REQ 38→39、AC 51→54），同样不建表——结论是派生值，见 §6.2.4**） |
 | 关联技术方案版本 | `plan.md` **v0.29**（4.5 迁移基线为分 **4 段**、`V1` 17 张；v0.24 承 spec v2.0 删除预测与调整建议的技术设计，v0.25 修正 `skill_tag.category` 与迁移文件名等 4 处，v0.26 补齐正文自述数字，v0.27 恢复 T-04 调用口径，v0.28 恢复 T-06 缺口分析口径并新增 `v_course_skill_coverage`，v0.29 订正 4.5/8.4 中基于 Hibernate `ddl-auto` 的三处假设） |
 | 关联任务清单版本 | `tasks.md` **v4.5**（数据库基线 = 1.3.0 语义核对与签署 + **S1** 的 1.3.1/1.3.6~1.3.10 + **S3** 的 1.3.11 + **S4** 的 1.3.12；1.3.13 已废止，建表分段见 §12.8。v4.1 修正 `skill_tag.category`、`dq_issue` 字段、`annual_report` 路径列；v4.2 补齐三处自述数字；v4.3 新增赛道判定任务；v4.4 新增缺口分析任务与 `v_course_skill_coverage` 建视图任务；v4.5 改写 1.3.4 的不可执行判据、强化 1.3.0 的比对规则） |
 | 数据库 | MySQL 8.0 / InnoDB，单实例单库 |
-| 覆盖范围 | spec 附录 B 全部 9 个业务实体（ENTITY-01~09）＋ **15 张支撑/关联表 = 24 张**；REQ-01~REQ-46（现存 39 条）、BI-01~BI-12、DC-01~DC-10、MET-01~MET-04/06~10（现存 9 项）全部落点；**建表分 4 段**（§12.8），`V1` 只建 **17 张**；**跨服务只读视图 5 个**（4 个随 `V2`、`v_course_skill_coverage` 随 `V3`） |
+| 覆盖范围 | spec 附录 B 全部 9 个业务实体（ENTITY-01~09）＋ **15 张支撑/关联表 = 24 张**；REQ-01~REQ-46（现存 39 条）、BI-01~BI-12、DC-01~DC-10、MET-01~MET-04/06~10（现存 9 项）全部落点；**建表分 4 段**（§12.8），`V1` 只建 **17 张**；**跨服务只读视图 6 个**（4 个随 `V2`、`v_course_skill_coverage` 与 `v_skill_tag_type_for_resource` 随 `V3`） |
 
 **本轮已裁决的三项结构取舍（人类裁决，2026-11-24）：**
 
@@ -38,7 +38,7 @@
 
 ### 2.1 业务背景（摘自 spec 2.1，不重复论证）
 
-系统聚焦长三角（苏浙沪皖）软件和信息技术服务业，贯通「采集—岗位与技能分析—需求预测—课程与资源建设—报告输出」闭环，为软件工程专业动态调整提供数据支撑。数据的可信度取决于三件事：**来源可追溯**（BI-01）、**口径唯一**（BI-11）、**未就绪可辨识**（BI-09、BI-12）。数据库设计因此不是"把字段存下来"，而是把这三条不变量变成结构性保证。
+系统聚焦全国软件和信息技术服务业，贯通「采集—岗位与技能分析—需求预测—课程与资源建设—报告输出」闭环，为软件工程专业动态调整提供数据支撑。数据的可信度取决于三件事：**来源可追溯**（BI-01）、**口径唯一**（BI-11）、**未就绪可辨识**（BI-09、BI-12）。数据库设计因此不是"把字段存下来"，而是把这三条不变量变成结构性保证。
 
 ### 2.2 设计目标与原则
 
@@ -240,7 +240,7 @@ erDiagram
 | `name` | VARCHAR(200) | 否 | — | CK-05 非空串 | 规范名称（归一后） |
 | `name_norm` | VARCHAR(200) | 否 | — | UK-01 | 归一化名称，应用层写入 |
 | `credit_code` | CHAR(18) | 是 | NULL | UK-02、CK-06 长度=18 | 统一社会信用代码，归一强依据 |
-| `province` | VARCHAR(8) | 否 | — | CK-01 | 江苏 / 浙江 / 上海 / 安徽 |
+| `province` | VARCHAR(8) | 否 | — | CK-01 | 中国大陆 31 个省级行政区（v0.21 由四值放宽，见 `V6`） |
 | `city` | VARCHAR(64) | 否 | — | IX-01 | 企业所在市 |
 | `track` | VARCHAR(8) | 是 | NULL | CK-02 | 软件 / 数据 / 智能 / 云计算 / 其他；**NULL = 未判定**（无足够岗位文本可判，REQ-41），与「其他」（判过但不属四类）严格区分 |
 | `is_internal` | TINYINT(1) | 是 | NULL | CK-04 | 1=校内企业；0=校外；NULL=未判定（BI-08 落地依据） |
@@ -713,7 +713,7 @@ spec 附录 B.8 列出的枚举**全部封闭**（省份、赛道、岗位分类
 
 视图在本项目里**不是"方便查询"的语法糖，而是权限边界的载体**：`ti_analysis` 对 `job_post` 连 SELECT 都没有（七个运行账号的划分见 plan 4.1，授权脚本见 1.3.9），跨服务读只走视图。因此视图的列集合与行过滤，等价于一次授权决策——**给既有视图加列，等于给所有已持有该视图授权的账号一并扩权**。
 
-五个视图的分工（**前四个都由 1.3.10 建在 `V2` 段**；`v_course_skill_coverage` 为 v0.18 新增，**随 `V3` 段建**，理由见本节末）：
+六个视图的分工（**前四个都由 1.3.10 建在 `V2` 段**；`v_course_skill_coverage` 为 v0.18 新增、`v_skill_tag_type_for_resource` 为 tasks 5.1 落地时新增，**两者均随 `V3` 段建**，理由见本节末）：
 
 | 视图 | 使用方 | 用途 | 行过滤 | 授权 |
 | --- | --- | --- | --- | --- |
@@ -722,6 +722,7 @@ spec 附录 B.8 列出的枚举**全部封闭**（省份、赛道、岗位分类
 | `v_enterprise_for_report` | report | 报告侧企业维度 | — | `ti_report` SELECT |
 | **`v_post_pending_extract`**（v0.6 新增） | analysis | **抽取任务的待处理行来源** | `skill_extract_state = '未抽取'` | `ti_analysis` SELECT |
 | **`v_course_skill_coverage`**（**v0.18 新增**） | analysis | **课程缺口分析的供给侧输入**（REQ-27、AC-33） | — | `ti_analysis` SELECT |
+| **`v_skill_tag_type_for_resource`**（**tasks 5.1 新增，P-69**） | resource | **知识点挂标签时读取标签类型**（4.5.4） | — | `ti_resource` SELECT |
 
 **`v_post_pending_extract` 的列与理由：**
 
@@ -758,6 +759,8 @@ REQ-27 要在 analysis 侧判断「课程已经覆盖了哪些技能标签」，
 **创建与安全：本视图不能建在 `V2` 段。** `course` / `knowledge_point` / `kp_skill_tag` 三张表到 **`V3` 段（M3）** 才存在，而给不存在的表建视图会直接报错——这与「给不存在的表授权会在 `mysql.tables_priv` 留假记录」是同一类错误的两种表现。故它随 `V3__teaching_schema.sql` 在**建表同一脚本内创建**，`DEFINER` 为 `ti_migrator`、显式 `SQL SECURITY DEFINER`。写成 `INVOKER` 会让 analysis 因无底层表权限直接报错，而最常见的"修复"是反过来给它授表权限，边界当场失守（plan 4.1 规则 2）。
 
 **写入仍不经过视图**：视图只读。课程体系（课程、知识技能点、知识点—技能标签映射）的维护由 `ti_resource` 按 REQ-23/24 经自身接口写入；`ti_analysis` 对这三张表**既无写权限也无表级读权限**——这正是建这个视图的全部理由。
+
+**第 6 个视图 `v_skill_tag_type_for_resource` 的由来（tasks 5.1 落地记录 P-69）：** 4.5.4 要求知识点挂技能标签时真查 `TagType`，而 `skill_tag` 属治理域、`ti_resource` 按 plan 4.1 只获课程侧六张表的授权。按规则 2「跨服务读只授视图、不授表」，新增只暴露 `(skill_tag_id, tag_type)` 两列的只读视图，授 `ti_resource` SELECT。它与 `v_course_skill_coverage` **同写在 `V3__teaching_schema.sql`**（教学侧的视图与授权一次核对完），依赖的 `skill_tag` 在 V1 已存在，故不存在「给不存在的表建视图」问题。视图计数由 **5 个改为 6 个**；视图不是表，§12.8 的 24 张表计数不变。
 
 ---
 
@@ -890,7 +893,7 @@ REQ-27 要在 analysis 侧判断「课程已经覆盖了哪些技能标签」，
 
 | 枚举 | 取值 | 用于 | 来源 |
 | --- | --- | --- | --- |
-| 省份 | 江苏 / 浙江 / 上海 / 安徽 | `ent_enterprise.province` | 附录 B.1、5.1 |
+| 省份 | 中国大陆 31 个省级行政区 | `ent_enterprise.province` | 附录 B.1、5.1（v0.21 放宽） |
 | 赛道 | 软件 / 数据 / 智能 / 云计算 / 其他 | `ent_enterprise.track` | 附录 B.1 |
 | 岗位分类 | 软件研发 / 数据与 AI / 测试运维 | `std_position.category` | 附录 B.2、MET-06、AS-06 |
 | AI 协同判定 | 1 = 是 / 0 = 否 / NULL = 未判定（`CHECK is_ai_related IN (0,1)`，NULL 自动通过） | `std_position.is_ai_related` | 附录 B.2、B.8、D-35 |
@@ -1204,7 +1207,7 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | --- | --- | --- | --- | --- |
 | S1 | `V1__init_schema.sql` | M0 地基 + M1 数据入口 | **17** | 主题库 **7**：`ent_enterprise`、`std_position`、`job_title`、`job_post`、`skill_tag`、`post_skill_tag`、`mth_demand`；采集 **2**：`imp_task`、`imp_row_result`；治理 **2**：`dq_rule`、`dq_issue`；系统 **6**：`sys_user`、`sys_role`、`sys_user_role`、`sys_approval`、`sys_op_log`、`sys_param` |
 | S2 | `V2__grants_and_views.sql` | M0 | 0（账号 + 授权 + 4 视图） | 只对 S1 的 17 张表授权；`ti_analysis` 对 `post_skill_tag`、`mth_demand` 的 DML 在此段授予，其余 DML 随 S3/S4。**`v_course_skill_coverage` 不在此段**——它依赖 `course`/`knowledge_point`/`kp_skill_tag`，三表到 S3 才建 |
-| S3 | `V3__teaching_schema.sql` | M3 教学侧 | **6** | `course`、`knowledge_point`、`kp_skill_tag`、`project_case`、`case_kp`、`course_update_suggestion`（含触发器 `TR-01`）；**并建 `v_course_skill_coverage` 视图并授 `ti_analysis` SELECT**——视图依赖本段三张表，只能在此段创建（给不存在的表建视图会直接报错，与「给不存在的表授权会留假记录」是同一类错误的两种表现） |
+| S3 | `V3__teaching_schema.sql` | M3 教学侧 | **6** | `course`、`knowledge_point`、`kp_skill_tag`、`project_case`、`case_kp`、`course_update_suggestion`（含触发器 `TR-01`）；**并建 `v_course_skill_coverage` 视图并授 `ti_analysis` SELECT**、**`v_skill_tag_type_for_resource` 视图并授 `ti_resource` SELECT**（P-69）——前者依赖本段三张表，只能在此段创建（给不存在的表建视图会直接报错，与「给不存在的表授权会留假记录」是同一类错误的两种表现）；后者同段建是便于一次性核对教学侧权限边界 |
 | S4 | `V4__report_schema.sql` | M4 权限与报告 | **1** | `annual_report` |
 
 **合计 17 + 6 + 1 = 24 张。**
@@ -1313,7 +1316,7 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | `V3__teaching_schema.sql`（**1.3.11**） | **6 张**：`course`、`knowledge_point`、`kp_skill_tag`、`project_case`（含 `file_name`/`storage_path`/`content_type`/`size_bytes` 四列，**无 `file_id`**）、`case_kp`、`course_update_suggestion`；含触发器 **`TR-01`**（案例至少 1 技能点）；**自带** `ti_resource` 对本段表的 DML 授权。**M2 验收通过后才执行** |
 | `V4__report_schema.sql`（**1.3.12**） | **1 张**：`annual_report`，含 `docx_path` / `pdf_path` / `xlsx_path` 三列（**无 `*_file_id`**，`resource_file` 已裁撤，DB-CUT-10）；**自带** `ti_report` 授权。**M3 验收通过后才执行** |
 | 1.3.2 `R__seed.sql` | 只增 `sys_param`（含未确认参数置 NULL + `is_confirmed=0`）与 `sys_role`（6 行）；**不再播 `sys_perm` 的 24 行种子**（DB-CUT-14，权限改为 `RoleCode` 枚举 + `@PreAuthorize`），也**不再有** `metric_catalog` 种子与 4 类字典种子（口径走常量类、值域走 `CHECK`） |
-| 1.3.9 / 1.3.10 `V2__grants_and_views.sql` | **只对 `V1` 的 17 张表授权**；**四个**跨服务只读视图（`v_post_for_analysis` 不再需要版本过滤——一帖一行；`v_post_pending_extract` 列与谓词见 §6.4）。**第五个视图 `v_course_skill_coverage`（v0.18 新增）不在此段**——它依赖 `course`/`knowledge_point`/`kp_skill_tag`，随 `V3` 建于 M3。`ti_analysis` 在本段拿到 `post_skill_tag` 与 `mth_demand` 的 DML，`course`/`annual_report` 的 DML 随 `V3`/`V4` 授予——**那两张表此时还不存在，不能提前授**（给空表授权会在 `mysql.tables_priv` 留假记录，`SHOW GRANTS` 显示已授而实际无对象） |
+| 1.3.9 / 1.3.10 `V2__grants_and_views.sql` | **只对 `V1` 的 17 张表授权**；**四个**跨服务只读视图（`v_post_for_analysis` 不再需要版本过滤——一帖一行；`v_post_pending_extract` 列与谓词见 §6.4）。**第五个视图 `v_course_skill_coverage`（v0.18 新增）不在此段**——它依赖 `course`/`knowledge_point`/`kp_skill_tag`，随 `V3` 建于 M3。`ti_analysis` 在本段拿到 `post_skill_tag` 与 `mth_demand` 的 DML，`course`/`annual_report` 的 DML 随 `V3`/`V4` 授予——**那两张表此时还不存在，不能提前授**（给空表授权会在 `mysql.tables_priv` 留假记录，`SHOW GRANTS` 显示已授而实际无对象）。**第六个视图 `v_skill_tag_type_for_resource` 随 `V3` 建**（P-69），与本段四个视图合计 6 个 |
 | 1.3.5 `DbPrivilegeTest` | 增断言：`sys_op_log` 无 `UPDATE/DELETE` 权限；全库无 `DELETE` 授权；`ti_analysis` 对 `v_post_pending_extract` SELECT 成功、对 `job_post` SELECT 被拒（§6.4 的边界必须由测试守住，不靠评审记忆）。**断言只使用 `V1` 的 17 张表**，不依赖 `V3`/`V4`，否则 M0 跑不起来 |
 
 ---
@@ -1342,3 +1345,4 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | **v0.18** | **2026-11-27** | **承 spec v2.3：SCN-07 恢复后仍不建表（表数仍 24，DDL 与索引零变更，视图 +1）**。① **§6.2.4 新增「`curriculum_gap` 课程缺口结论 —— 不建表」一节**，给三条独立判据：结论是派生值（DC-08）；无生命周期（REQ-28 审批 / REQ-29 归档在 v2.3 仍为空号）；硬塞 `course_update_suggestion` 不成立（其 `course_id` 为 `NOT NULL`，而缺口恰指「本校没有这门课」）。落点写实为 `ti-analysis` 计算 + 缓存（键含筛选条件与数据版本），并留下「将来要留历史再补 `curriculum_gap`」的字段草案；② **§6.2.5 改写 `adj_*` 三表的裁撤说明**——v0.15 的裁撤理由是「整场景删除」，v2.3 恢复分析能力后该理由不再成立，故改逐表说明各自失去的对象（`adj_package`↔「≥4 条」、`adj_suggestion`↔建议包形态、`adj_case`↔配套项目清单），结论仍是不建；③ **§12.7 新增 12.7.5「恢复了需求，但没恢复表」**，并明确本轮判据与前两轮不同——前两轮问「删了它有没有 AC 失效」，本轮问「这条需求需不需要表」，判据落在**「有没有人工作出的、需要留存的状态」**上，与 T-04「有需求且有落点故写库」形成同一条原则的两面；④ **DB-CUT-13 行补 v0.18 复核结论**，避免下一轮评审看到「SCN-07 恢复了但表还没回来」时重复讨论；⑤ **新增第 5 个跨服务只读视图 `v_course_skill_coverage`**（`course` → `knowledge_point` → `skill_tag` 三表投影，授 `ti_analysis` SELECT）——analysis 对课程三表无任何权限，REQ-27 的「覆盖对比」必须有这条读通道；**它必须建在 `V3` 段而非 `V2`**：三张底层表到 M3 才存在，给不存在的表建视图会直接报错，与「给不存在的表授权会留假记录」是同一类错误的两种表现（§12.8 的 S3 行与 §6.4 均已写明）。**记一条经验**：需求存在 ≠ 表必须存在——派生值随时可重算，落库只会多一份可能过期的副本（依据 `spec.md` v2.3、REQ-27、AC-33/34/35） |
 | **v0.19** | **2026-11-27** | **订正 §6.2.1 `track` 的可空性与 §8.3 的 7 处陈旧计数（DDL 零变更——已发布的 `V1` 本就是 `VARCHAR(8) NULL`）**。① **实质订正**：§6.2.1 `ent_enterprise.track` 的「空 / 默认」写「否 / —」（不可空），与该行说明「NULL = 未判定」及 §8.3 第 17 行冲突；同表 `is_internal` 用的是「是 / NULL」，句式一致，可判定为填错而非设计分歧。已改「是 / NULL」。不改的后果是**指标静默算错**：MET-04 的目标企业占比以 `track IS NOT NULL` 为分母、未判定单列，若照「不可空」落成 `NOT NULL DEFAULT '其他'`，未判定企业会被并进「其他」，分母凑满而分子不变，占比永远偏高，且报表上少一档「未判定」，看起来数据更完整，无法自查；同时 T-04 判定失败的记录只能写「其他」，把「不知道」伪装成「判过但不属四类」。② **记账订正**：§8.3 表格实为 **17 行**（v0.15 去掉 `is_target`、v0.17 补入 `track`），但 7 处仍写 15/16 列——§7.2 的 DC-07 行、§8.3 的裁决状态段与「唯一输入」段、签署记录的比对基数和明细（明细合计原为 16，漏 `track`）、§12.8 的 S1 门禁、附录任务影响 1.3.0。全部改为 17。**这处不只是数字难看**：1.3.0 的判据就是「逐列比对」，按「15 行」执行会正好漏掉最后补入的两行，而首轮核对正是这样漏掉 `track` 却签了「一致」——已在签署记录里改为显式记录该发现与教训。③ **定性为订正而非裁决**：`track` 的可空性在 v0.17 已由 §8.3 第 17 行定死（`NULL` = 未判定），§6.2 只是漏改，故不新增 DB-CF/DB-TBD 编号，也不涉及任何表数、列数、REQ/AC 计数变化。**教训**：一处计数的滞后会让核对动作本身失效——而核对是"文档驱动建表"链条上唯一的拦截点（依据 `spec.md` v2.2 REQ-41/AC-48、BI-12；本文件 §8.3、§6.2.1、§12.8） |
 | **v0.20** | **2026-11-30** | **`condition_expr` 的受控语法收敛为「单字段三形态」，原 `AND` 举例作废（表结构、DDL、索引、视图零变更）**。① **触发**：tasks P-44（`condition_expr` 无正式语法，两个举例互相矛盾）经人类裁决取方案 ①——只支持 `字段 IS NULL` / `字段 = '值'` / `字段 != '值'`，其余 40001。② **改动**：§6.2.3 的安全边界段落重写，删去 `headcount IS NULL AND education='未标注'` 与 `CITY_NOT_IN_LIST` 两个举例（前者需 `AND`、后者是具名谓词，均在拒收范围内），改为单字段形态并说明四条求值语义（`IS NULL` 不认空串、`!=` 遇 `NULL` 不命中、语法外一律 40001 不静默放行、解析成参数化条件而非拼接 SQL）。③ **为什么必须改而不是留个「举例而已」**：举例是配置人的抄写模板，`AND` 示例会让第一条真实规则就被 40001 拒收，实施时最可能的反应是「把校验放宽」而不是「改规则」。④ **连带**：`R__seed.sql` §3 播出 5 条基线规则（缺失 4 + 重复 1），其中 `缺失检测·招聘人数`（`headcount IS NULL`）与 `缺失检测·学历要求`（`education = '未标注'`）正是原 `AND` 举例拆开后的两条——口径不变，只是不能写在一行（依据：tasks P-44/P-48 裁决 2026-11-30；`spec.md` v2.3 REQ-07、AC-10；本文件 §6.2.3、§6.2.5） |
+| **v0.21** | **2026-12-02** | **承 spec v2.4 / plan v0.32：`ent_enterprise.province` 值域由长三角四值放宽到全国 31 个省级行政区（DDL 变更 1 处，表数仍 24）**。① **实质变更**：`ck_ent_01` 由 `province IN ('江苏','浙江','上海','安徽')` 改为 31 个省级行政区的枚举，约束强度不降（仍是白名单，不是「任意字符串」）；已发布迁移 `V1` 不回改，新增 **`V6__widen_enterprise_province.sql`** 以 `DROP CHECK` + `ADD CONSTRAINT` 方式落地（`V1` 的 checksum 不破坏，历史库可平滑升级）。② §6.2.1 `province` 行与 §9 枚举汇总「省份」行同步改写；§1 定位去掉「长三角（苏浙沪皖）」。③ 索引 `ix_ent_prov_city` 不变——放宽值域不改查询形态，MET-08 仍按 (province, city) 过滤。**表结构其余部分、索引、视图、授权全部零变更**；本次不放宽任何其它枚举。 |
