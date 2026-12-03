@@ -1,0 +1,459 @@
+# =============================================================================
+# docker-compose.prod.yml — 最小部署编排（tasks 7.1.1）
+#
+# 依据：
+#   · plan 9.2   最小部署形态（单机 8C/16G，**全组件**：nginx + 网关 + 6 服务 + mysql
+#                + redis + nacos + es + rocketmq）
+#   · plan 9.4   备份策略（每日 02:00 全备、保留 30 天、binlog 7 天）
+#   · plan 9.5   环境效力边界（本文件只描述「部署什么」，不描述「达标什么」，
+#                达标判定见 ENVIRONMENTS.md）
+#   · plan 9.6   端口归属；plan 9.7 部署顺序（先基础层、后应用层）
+#   · spec NFR-04 安全分区：**对外暴露端口仅限 Web 服务端口**
+#   · spec NFR-05 数据保护：每日全量备份 + 恢复演练
+#
+# 与 deploy/dev/docker-compose.yml 的三处刻意差异（不是笔误）：
+#   1. 只发布 443。开发环境发布 8080/8101~8106/8848/9848 是为了本机直连调试；
+#      生产按 NFR-04 全部收回，业务入口只有 nginx。
+#   2. 应用层全部配置数据源。开发环境只有 collection 连库（其余服务在 M0 阶段无数据源），
+#      生产 6 个服务各自读写自己的表，缺一个就是启动即失败。
+#   3. 内存限额按 16 GiB 分配，不是 8 GiB。总和 11.7 GiB，留 ~4 GiB 给 OS 与页缓存。
+#      **这不是「有余量」，plan 9.2 已写明「可跑但无余量」**——余量指不能再加组件，
+#      不是指可以调高某个容器。
+#
+# 三件必须遵守的事（与开发环境同源，违反任一条都会以「难以归因」的方式出问题）：
+#   ① json-file 日志必须限 max-size/max-file，否则日志会写满数据盘；
+#   ② 3306 / 6379 / 8848 / 9200 不发布到宿主机。数据库与缓存的访问边界靠
+#      「应用只能用自己的账号 + compose 网络」，发布出去等于把边界交给网络；
+#   ③ 应用容器依赖基础层的 healthcheck。Spring Cloud 服务启动即注册，
+#      Nacos 没就绪会触发重试风暴，且注册可能「幻影成功」。
+#
+# 变量全部来自 deploy/prod/.env（见 .env.example），口令不出现在本文件。
+# =============================================================================
+
+name: talentinsight-prod
+
+# ---------------------------------------------------------------------------
+# 应用容器公共部分：7 个应用（网关 + 6 服务）只有 jar、端口、内存、profile 不同
+# ---------------------------------------------------------------------------
+x-app: &app
+  image: eclipse-temurin:17-jre
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "100m"
+      max-file: "3"
+  environment: &app-env
+    TZ: Asia/Shanghai
+    # 容器内用服务名而不是宿主 IP：跨 compose 网络靠 DNS，写 IP 换环境即失效
+    NACOS_ADDR: nacos:8848
+    NACOS_DISCOVERY_ENABLED: "true"
+    LOG_DIR: /app/logs
+  volumes:
+    - ${LOG_ROOT:-./logs}:/app/logs
+  # 启动命令必须显式写出：eclipse-temurin:17-jre 的默认 CMD 是 jshell，
+  # 挂 jar 进去也不会执行，容器表现为「正常退出 exit 0」然后被反复拉起，
+  # docker logs 一片空白——极易误判成 jar 有问题。
+  command: ["java", "-jar", "/app/app.jar"]
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    nacos:
+      condition: service_healthy
+
+services:
+
+  # =========================================================================
+  # 基础层（plan 9.7 第 3 步：先起这一层）
+  # =========================================================================
+
+  mysql:
+    image: mysql:8.0
+    container_name: ti-prod-mysql
+    restart: unless-stopped
+    mem_limit: 2g
+    command:
+      # plan 9.2 给 MySQL 2G，池给 1G，其余留给连接与排序缓冲
+      - --innodb-buffer-pool-size=1G
+      # binlog 开着时非 SUPER 建触发器报 ERROR 1419，V1 末尾的 CREATE TRIGGER 会全挂，
+      # 且报错行号指向脚本末尾、极难定位（tasks 1.3 已踩）
+      - --log-bin-trust-function-creators=1
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      # 与 V1 的 DATETIME(3) 对齐：默认 0 会让毫秒被静默截断
+      - --default-time-zone=+08:00
+      # 全备期间 mysqldump --single-transaction 不锁表，但需保证 binlog 保留 7 天（NFR-05）
+      - --binlog-expire-logs-seconds=604800
+      - --max-connections=300
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: Asia/Shanghai
+    volumes:
+      - ti_mysql_data:/var/lib/mysql
+      # 备份产物落在宿主机，便于拷走；由 backup.sh 写入
+      - ${BACKUP_ROOT:-./backup}:/backup
+    # 不发布 3306（plan 9.6 / NFR-04）
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    container_name: ti-prod-redis
+    restart: unless-stopped
+    mem_limit: 512m
+    command:
+      - redis-server
+      # 容器 512M，Redis 自管 384M，留 128M 给进程本身与 fork
+      - --maxmemory
+      - 384mb
+      - --maxmemory-policy
+      - allkeys-lru
+      # 缓存可丢，但 AOF 让「重启后会话与任务锁」不至于全空；
+      # 只开 RDB 会丢最后一个快照窗口，对任务锁不友好
+      - --appendonly
+      - "yes"
+    volumes:
+      - ti_redis_data:/data
+    # 不发布 6379
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  nacos:
+    image: nacos/nacos-server:v2.2.3
+    container_name: ti-prod-nacos
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      MODE: standalone
+      JVM_XMS: 512m
+      JVM_XMX: 512m
+      JVM_XMN: 256m
+      # 生产开鉴权。**首次启动要改默认口令**，见 DEPLOY.md 第 3 步；
+      # 保持 false 等于把注册中心与配置中心对 compose 网络内任何容器开放。
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_IDENTITY_KEY: ${NACOS_AUTH_IDENTITY_KEY}
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE}
+      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN}
+      TZ: Asia/Shanghai
+    volumes:
+      - ti_nacos_data:/home/nacos/data
+      - ti_nacos_logs:/home/nacos/logs
+    # 不发布 8848/9848：控制台由运维 `docker exec` 进容器或用 SSH 隧道访问，
+    # 不对宿主机开端口（NFR-04「最小化端口暴露」）
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8848/nacos/v1/console/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.4
+    container_name: ti-prod-es
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      # plan DV-02：ES 只承载「多条件筛选 + 全文检索」，**不作为任何统计口径的数据来源**
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+      # 单机部署 + 仅 compose 内网可达，关闭 xpack 安全；对外只经网关访问。
+      # 若日后 ES 需跨网段访问，必须改回 true 并配证书（见 ENVIRONMENTS.md 风险栏）
+      - xpack.security.enabled=false
+      - xpack.security.enrollment.enabled=false
+      - bootstrap.memory_lock=true
+      - TZ=Asia/Shanghai
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - ti_es_data:/usr/share/elasticsearch/data
+    # 不发布 9200/9300
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.0
+    container_name: ti-prod-rmq-namesrv
+    restart: unless-stopped
+    mem_limit: 320m
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn128m"
+      TZ: Asia/Shanghai
+    volumes:
+      - ti_rmq_namesrv_logs:/home/rocketmq/logs
+    # 9876 只在 compose 网络内。
+    # **不设 healthcheck**：RocketMQ 镜像内没有可用的端口探测工具（`/dev/tcp` 是 bash
+    # 特性，镜像的 /bin/sh 不支持），硬写一个探测命令的结果是容器长期 unhealthy
+    # 而服务其实是好的——那会让「依赖它的容器不起」变成常态，比不检查更糟。
+    # 存活判定改由 DEPLOY.md 第 7 节的 `mqadmin clusterList` 承担（真实语义）。
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  rocketmq-broker:
+    image: apache/rocketmq:5.3.0
+    container_name: ti-prod-rmq-broker
+    restart: unless-stopped
+    mem_limit: 768m
+    command: sh mqbroker -n rocketmq-namesrv:9876 -c /home/rocketmq/conf/broker.conf
+    environment:
+      JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m"
+      TZ: Asia/Shanghai
+    volumes:
+      - ./rocketmq/broker.conf:/home/rocketmq/conf/broker.conf:ro
+      - ti_rmq_store:/home/rocketmq/store
+      - ti_rmq_broker_logs:/home/rocketmq/logs
+    depends_on:
+      # 只保证启动顺序（namesrv 先起）。broker 与 namesrv 之间是「注册」关系，
+      # Compose 无法表达「已注册」，用 service_started 并在 DEPLOY.md 里验活。
+      rocketmq-namesrv:
+        condition: service_started
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  # =========================================================================
+  # 入口层：唯一对外暴露的组件（NFR-04）
+  # =========================================================================
+
+  nginx:
+    image: nginx:1.25
+    container_name: ti-prod-nginx
+    restart: unless-stopped
+    mem_limit: 128m
+    volumes:
+      # 前端产物由宿主机构建后拷入 /opt/talentinsight/dist（plan 9.1 决定 1：
+      # 不在目标机跑 npm）。只读挂载，容器内不改前端文件。
+      - ${DIST_ROOT:-./dist}:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      # 证书由部署方提供（校内 CA 或自签），路径固定 /etc/nginx/certs
+      - ${CERT_ROOT:-./certs}:/etc/nginx/certs:ro
+    ports:
+      # 只开 443。tasks 7.1.2 判据「非 443 端口无监听」——80 也不开，
+      # 校内访问统一走 https，避免明文口令在登录接口上裸奔。
+      - "443:443"
+    depends_on:
+      # 网关先起，否则首屏 502；这不替代 NFR-09 的可用性结论
+      ti-gateway:
+        condition: service_started
+    # **不设 healthcheck**：nginx:1.25 官方镜像不含 wget / curl / nc，
+    # 唯一能探的方式是 `nginx -t`（只验配置，不验服务），写上去等于给自己一个假绿灯。
+    # 存活判定由 DEPLOY.md 第 7 节的 `curl -k https://127.0.0.1/healthz` 承担。
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  # =========================================================================
+  # 应用层（plan 9.7 第 4 步：基础层 healthy 之后再起）
+  # 只读挂载自己的 *-exec.jar。薄 jar 不可部署：会得到 no main manifest attribute。
+  # =========================================================================
+
+  ti-gateway:
+    <<: *app
+    container_name: ti-prod-gateway
+    mem_limit: 640m
+    environment:
+      <<: *app-env
+      # WebFlux 无 Tomcat，640m 容器给 384m 堆
+      JAVA_TOOL_OPTIONS: -Xmx384m -XX:MaxMetaspaceSize=128m
+      SERVER_PORT: "8080"
+    volumes:
+      - ${APP_ROOT:-./app}/ti-gateway-exec.jar:/app/app.jar:ro
+      - ${LOG_ROOT:-./logs}:/app/logs
+    # 网关不对外发布 8080：只有 nginx 经 compose 网络访问它
+
+  ti-collection:
+    <<: *app
+    container_name: ti-prod-collection
+    mem_limit: 768m
+    environment:
+      <<: *app-env
+      JAVA_TOOL_OPTIONS: -Xmx512m -XX:MaxMetaspaceSize=160m
+      SERVER_PORT: "8101"
+      # 只有 collection 连库并跑迁移（plan 4.5 硬约束 4：迁移执行者唯一）
+      SPRING_PROFILES_INCLUDE: db
+      TI_DB_HOST: mysql
+      TI_DB_PORT: "3306"
+      TI_DB_NAME: ${TI_DB_NAME}
+      TI_DB_USER: ti_collection
+      TI_DB_PASSWORD: ${TI_DB_PASSWORD_COLLECTION}
+      TI_MIGRATOR_USER: ti_migrator
+      TI_MIGRATOR_PASSWORD: ${TI_MIGRATOR_PASSWORD}
+      # V2 建 7 个运行账号，占位符逐账号注入——一个口令走天下会让
+      # 「账号隔离」退化成「同一个秘密的 7 个别名」
+      TI_DB_PASSWORD_GOVERNANCE: ${TI_DB_PASSWORD_GOVERNANCE}
+      TI_DB_PASSWORD_ANALYSIS: ${TI_DB_PASSWORD_ANALYSIS}
+      TI_DB_PASSWORD_RESOURCE: ${TI_DB_PASSWORD_RESOURCE}
+      TI_DB_PASSWORD_REPORT: ${TI_DB_PASSWORD_REPORT}
+      TI_DB_PASSWORD_SYSTEM: ${TI_DB_PASSWORD_SYSTEM}
+    volumes:
+      - ${APP_ROOT:-./app}/ti-collection-exec.jar:/app/app.jar:ro
+      - ${LOG_ROOT:-./logs}:/app/logs
+      # 原始导入文件落宿主机：NFR-05 要求文件同步进备份，容器内卷不便拷出
+      - ${IMPORT_ROOT:-./import}:/app/import
+
+  ti-governance:
+    <<: *app
+    container_name: ti-prod-governance
+    mem_limit: 768m
+    environment:
+      <<: *app-env
+      JAVA_TOOL_OPTIONS: -Xmx512m -XX:MaxMetaspaceSize=160m
+      SERVER_PORT: "8102"
+      SPRING_PROFILES_INCLUDE: db
+      TI_DB_HOST: mysql
+      TI_DB_PORT: "3306"
+      TI_DB_NAME: ${TI_DB_NAME}
+      TI_DB_USER: ti_governance
+      TI_DB_PASSWORD: ${TI_DB_PASSWORD_GOVERNANCE}
+    volumes:
+      - ${APP_ROOT:-./app}/ti-governance-exec.jar:/app/app.jar:ro
+      - ${LOG_ROOT:-./logs}:/app/logs
+
+  ti-analysis:
+    <<: *app
+    container_name: ti-prod-analysis
+    mem_limit: 896m
+    environment:
+      <<: *app-env
+      JAVA_TOOL_OPTIONS: -Xmx640m -XX:MaxMetaspaceSize=192m
+      SERVER_PORT: "8103"
+      # es：检索走 ElasticsearchSearchGateway（@Primary）；mq：发布走 RocketMqPublisher
+      # 两个 profile 的装配点见 AnalysisConfig 5.6.3 / 5.6.7。缺配置时这两个 Bean
+      # 会直接抛异常启动失败——这是有意的 fail-fast，不是漏配。
+      SPRING_PROFILES_INCLUDE: db,es,mq
+      TI_DB_HOST: mysql
+      TI_DB_PORT: "3306"
+      TI_DB_NAME: ${TI_DB_NAME}
+      TI_DB_USER: ti_analysis
+      TI_DB_PASSWORD: ${TI_DB_PASSWORD_ANALYSIS}
+      TI_SEARCH_ES_URL: http://elasticsearch:9200
+      TI_SEARCH_ES_INDEX: posts
+      TI_MQ_NAME_SERVER: rocketmq-namesrv:9876
+    volumes:
+      - ${APP_ROOT:-./app}/ti-analysis-exec.jar:/app/app.jar:ro
+      - ${LOG_ROOT:-./logs}:/app/logs
+
+  ti-resource:
+    <<: *app
+    container_name: ti-prod-resource
+    mem_limit: 768m
+    environment:
+      <<: *app-env
+      JAVA_TOOL_OPTIONS: -Xmx512m -XX:MaxMetaspaceSize=160m
+      SERVER_PORT: "8104"
+      SPRING_PROFILES_INCLUDE: db
+      TI_DB_HOST: mysql
+      TI_DB_PORT: "3306"
+      TI_DB_NAME: ${TI_DB_NAME}
+      TI_DB_USER: ti_resource
+      TI_DB_PASSWORD: ${TI_DB_PASSWORD_RESOURCE}
+    volumes:
+      - ${APP_ROOT:-./app}/ti-resource-exec.jar:/app/app.jar:ro
+      - ${LOG_ROOT:-./logs}:/app/logs
+      # 课程资源与项目案例的文件落宿主机（NFR-05 文件同步）
+      - ${RESOURCE_FILE_ROOT:-./files}:/app/files
+
+  ti-report:
+    <<: *app
+    container_name: ti-prod-report
+    mem_limit: 768m
+    environment:
+      <<: *app-env
+      JAVA_TOOL_OPTIONS: -Xmx512m -XX:MaxMetaspaceSize=160m
+      SERVER_PORT: "8105"
+      SPRING_PROFILES_INCLUDE: db
+      TI_DB_HOST: mysql
+      TI_DB_PORT: "3306"
+      TI_DB_NAME: ${TI_DB_NAME}
+      TI_DB_USER: ti_report
+      TI_DB_PASSWORD: ${TI_DB_PASSWORD_REPORT}
+      # 报告取数走 HTTP 调用 analysis 的批量指标接口（P-75）。
+      # 生产以服务令牌替代临时身份尚未落地，此处沿用最小合法身份占位（id=1）。
+      # 这是**已知缺口**，登记在 tasks 5.1 记录 P-75，不在本文件自行修补。
+      TI_REPORT_SERVICE_USER_ID: "1"
+    volumes:
+      - ${APP_ROOT:-./app}/ti-report-exec.jar:/app/app.jar:ro
+      - ${LOG_ROOT:-./logs}:/app/logs
+      # docx/pdf/xlsx 三格式产物落宿主机，随备份同步
+      - ${REPORT_ROOT:-./reports}:/app/reports
+
+  ti-system:
+    <<: *app
+    container_name: ti-prod-system
+    mem_limit: 768m
+    environment:
+      <<: *app-env
+      JAVA_TOOL_OPTIONS: -Xmx512m -XX:MaxMetaspaceSize=160m
+      SERVER_PORT: "8106"
+      SPRING_PROFILES_INCLUDE: db
+      TI_DB_HOST: mysql
+      TI_DB_PORT: "3306"
+      TI_DB_NAME: ${TI_DB_NAME}
+      TI_DB_USER: ti_system
+      TI_DB_PASSWORD: ${TI_DB_PASSWORD_SYSTEM}
+    volumes:
+      - ${APP_ROOT:-./app}/ti-system-exec.jar:/app/app.jar:ro
+      - ${LOG_ROOT:-./logs}:/app/logs
+
+volumes:
+  ti_mysql_data:
+    # 命名卷而非 external：生产从零初始化，不像开发环境要接管既有匿名卷。
+    # 换机/重装时数据随卷保留；`docker compose down -v` 会删卷，不要在生产执行。
+    name: ti_prod_mysql_data
+  ti_redis_data:
+    name: ti_prod_redis_data
+  ti_nacos_data:
+    name: ti_prod_nacos_data
+  ti_nacos_logs:
+    name: ti_prod_nacos_logs
+  ti_es_data:
+    name: ti_prod_es_data
+  ti_rmq_namesrv_logs:
+    name: ti_prod_rmq_namesrv_logs
+  ti_rmq_store:
+    name: ti_prod_rmq_store
+  ti_rmq_broker_logs:
+    name: ti_prod_rmq_broker_logs
