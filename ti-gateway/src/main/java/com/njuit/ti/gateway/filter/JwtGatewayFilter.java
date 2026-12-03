@@ -3,6 +3,7 @@ package com.njuit.ti.gateway.filter;
 import com.njuit.ti.common.enums.DataScope;
 import com.njuit.ti.common.security.AuthHeaders;
 import com.njuit.ti.common.security.JwtUtils;
+import com.njuit.ti.common.security.PublicPaths;
 import com.njuit.ti.common.trace.TraceContext;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -61,17 +62,20 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
 
     private static final Logger log = LoggerFactory.getLogger(JwtGatewayFilter.class);
 
-    /** 登录：唯一不需要令牌的业务入口。 */
-    public static final String LOGIN_PATH = "/api/v1/system/auth/login";
-
     /**
-     * 健康检查：网关自身的 actuator 端点通常不经过 GlobalFilter，列入白名单是为了
-     * 「将来某条宽路由匹配到它时也不拦」，而不是因为它当前真会走到这里。
+     * 登录：唯一不需要令牌的业务入口。
+     *
+     * <p><b>5.2.2 下沉</b>：常量改指向 {@link PublicPaths}，服务侧 {@code SecurityConfig}
+     * 与网关共用同一份白名单（本类注释早已预留这一指向）。保留本类别名是为了不改动
+     * 既有测试对 {@code JwtGatewayFilter.PUBLIC_PATHS} 的引用。
      */
-    public static final String HEALTH_PATH = "/actuator/health";
+    public static final String LOGIN_PATH = PublicPaths.LOGIN_PATH;
+
+    /** 健康检查：见 {@link PublicPaths#HEALTH_PATH}。 */
+    public static final String HEALTH_PATH = PublicPaths.HEALTH_PATH;
 
     /** 白名单（4.1.3 判据：恰好两条）。公开给测试与 5.2.2 对齐用。 */
-    public static final List<String> PUBLIC_PATHS = List.of(LOGIN_PATH, HEALTH_PATH);
+    public static final List<String> PUBLIC_PATHS = PublicPaths.PUBLIC_PATHS;
 
     /**
      * 内部端点：网关**直接短路**，不转发下游（tasks 4.2.4 判据、plan 6.2 的 E-02 第 3 点）。
@@ -85,9 +89,7 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
      * 服务侧另有服务间令牌（{@code ServiceTokenGuard}）兜第二道，两道都要有：
      * 网关是边界，服务侧是最后一道，任一被误配都不至于直接失守。
      */
-    public static final List<String> INTERNAL_PATHS = List.of(
-            "/api/v1/collection/posts/skill-extract-status",
-            "/api/v1/collection/posts:ingest");
+    public static final List<String> INTERNAL_PATHS = PublicPaths.INTERNAL_PATHS;
 
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String BEARER_SCHEME = "Bearer";

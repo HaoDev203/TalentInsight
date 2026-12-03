@@ -1,7 +1,6 @@
 package com.njuit.ti.report.domain.port;
 
 import com.njuit.ti.report.domain.ReportMetric;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 

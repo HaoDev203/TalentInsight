@@ -33,6 +33,19 @@ public interface FileStorage {
     /** @param ttl 必须为正；令牌过期后由 5.4.3 的下载端点返回 40301 */
     DownloadTicket issueDownloadTicket(String storagePath, Duration ttl);
 
+    /**
+     * 按相对存储路径读回字节（5.4.3 的下载端点用）。
+     *
+     * <p>写成 {@code default} 而不是抽象方法：Phase 3/4 的四个内存替身只关心「签发票据」，
+     * 不该因为 5.4 新增一个读方法就被迫全部改动（用户要求外科手术式修改）。
+     * 默认实现<b>显式失败</b>而不是返回空数组——空数组会让下载端点回一个 0 字节的
+     * 「成功」文件，比报错更难排查。
+     */
+    default byte[] read(String storagePath) {
+        throw new UnsupportedOperationException(
+                getClass().getSimpleName() + " 未实现文件读取，不能用于下载端点");
+    }
+
     record DownloadTicket(String token, String location, long expiresAtEpochSecond) {
         public DownloadTicket {
             if (token == null || token.isBlank()) {

@@ -6,8 +6,10 @@ import com.njuit.ti.analysis.domain.port.PendingExtractReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 补抽触发编排（tasks 4.4.6 的 `POST /extract/retry`；SCN-04、REQ-21、AC-58、BI-09）。
@@ -27,6 +29,7 @@ import java.util.Objects;
  * 一次触发恰好一批，失败批号也就只有一个；另设 1000 会让「一批成功一批失败」成为常态，
  * 而失败批要人工重放时才需要判断该重放哪一批。
  */
+@Service
 public final class ExtractRetryTriggerService {
 
     private static final Logger log = LoggerFactory.getLogger(ExtractRetryTriggerService.class);
@@ -37,13 +40,16 @@ public final class ExtractRetryTriggerService {
     private final PendingExtractReader reader;
     private final ExtractRetryService retryService;
     private final ExtractWriteBackService writeBackService;
+    private final Clock clock;
 
     public ExtractRetryTriggerService(PendingExtractReader reader,
                                       ExtractRetryService retryService,
-                                      ExtractWriteBackService writeBackService) {
+                                      ExtractWriteBackService writeBackService,
+                                      Clock clock) {
         this.reader = Objects.requireNonNull(reader, "待补抽取数端口不能为空");
         this.retryService = Objects.requireNonNull(retryService, "退避计算服务不能为空");
         this.writeBackService = Objects.requireNonNull(writeBackService, "回写服务不能为空");
+        this.clock = Objects.requireNonNull(clock, "时钟不能为空");
     }
 
     /**
@@ -57,7 +63,7 @@ public final class ExtractRetryTriggerService {
         if (limit <= 0) {
             throw new IllegalArgumentException("补抽条数必须为正：" + limit);
         }
-        List<ExtractRetryCandidate> candidates = reader.dueForRetry(limit);
+        List<ExtractRetryCandidate> candidates = reader.dueForRetry(limit, clock.instant());
         if (candidates == null) {
             // 端口返回 null 是违约（应返回空列表），此时不能当成「没有到期行」静默放过
             throw new IllegalStateException("待补抽取数端口返回 null（应返回空列表表示无到期行）");

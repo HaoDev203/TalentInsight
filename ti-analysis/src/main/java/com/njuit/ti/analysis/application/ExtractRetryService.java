@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 抽取失败退避计算（tasks 3.4.4；SCN-04、REQ-14、AC-19、BI-09、db-design DB-DV-05）。
@@ -21,6 +22,7 @@ import java.util.Objects;
  * <p>退避 1m → 5m → 30m → 2h；第 5 次失败置 {@code nextRetryAt=null} 转人工，
  * 不落 0、不静默丢弃。所有时刻来自构造注入的 {@link Clock}，用例不 sleep。
  */
+@Service
 public final class ExtractRetryService {
 
     private static final List<Duration> BACKOFFS = List.of(

@@ -23,6 +23,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.4.3 / 4.4.4：多维查询、区域下钻、趋势（SCN-03、REQ-10~13、AC-13/14/16/17/56）。
@@ -47,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(AnalysisTestFixtures.class)
 @DisplayName("4.4.3/4.4.4 多维查询 · 下钻 · 趋势（REQ-10~13）")
+@ActiveProfiles("test")
 class QueryControllerTest {
 
     private static final String ANALYST_ID = "7";
@@ -299,7 +301,7 @@ class QueryControllerTest {
     }
 
     @Test
-    @DisplayName("权限：教师可读三个端点（仅聚合），系统管理员不可读业务数据")
+    @DisplayName("权限：教师可读三个端点（仅聚合），安全管理员不可读业务数据，超管放行（D-37）")
     void enforcesMatrixRoles() throws Exception {
         mockMvc.perform(get("/api/v1/analysis/query/summary?" + WINDOW)
                         .header("X-User-Id", "9")
@@ -308,11 +310,18 @@ class QueryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.activeDimensions[0]").value(notNullValue()));
 
+        // 反例改用 SEC_ADMIN：D-37 之后 SYS_ADMIN 一律放行，再拿它当反例就验不到闸门
+        mockMvc.perform(get("/api/v1/analysis/query/summary?" + WINDOW)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Roles", "SEC_ADMIN")
+                        .header("X-User-Data-Scope", "ALL"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+
         mockMvc.perform(get("/api/v1/analysis/query/summary?" + WINDOW)
                         .header("X-User-Id", "1")
                         .header("X-User-Roles", "SYS_ADMIN")
                         .header("X-User-Data-Scope", "ALL"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(40301));
+                .andExpect(status().isOk());
     }
 }

@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.4.9 / 4.4.10：重算触发与口径目录（SCN-03、REQ-10、AC-45、plan 6.2 / E-02、TR-07）。
@@ -42,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(AnalysisTestFixtures.class)
 @DisplayName("4.4.9/4.4.10 重算触发与口径目录（AC-45 · plan 6.2 · TR-07）")
+@ActiveProfiles("test")
 class AdminOpsControllerTest {
 
     private static final String ADMIN_ID = "1";

@@ -82,7 +82,13 @@ public class CurriculumGapController {
         return ApiResponse.ok(toVO(result));
     }
 
-    private static CurriculumGapVO toVO(CurriculumGapResult result) {
+    /**
+     * 三态结论 → 响应体。
+     *
+     * <p>包内可见：异步任务端点取到结果后也要转一次，两处各写一份映射必然漂移
+     * （某天一边补了 `basis`、另一边忘了，同一份结论在两个入口长得不一样）。
+     */
+    static CurriculumGapVO toVO(CurriculumGapResult result) {
         List<GapDirectionVO> gaps = new ArrayList<>(result.gaps().size());
         for (GapDirection gap : result.gaps()) {
             gaps.add(new GapDirectionVO(gap.title(), gap.tagIds(), gap.postCount(),

@@ -1,8 +1,13 @@
 package com.njuit.ti.common.config;
 
 import com.njuit.ti.common.security.AuthContextArgumentResolver;
+import com.njuit.ti.common.security.FieldMaskAdvice;
 import com.njuit.ti.common.security.JwtProperties;
 import com.njuit.ti.common.security.JwtUtils;
+import com.njuit.ti.common.storage.DownloadTokenService;
+import com.njuit.ti.common.storage.FileDownloadController;
+import com.njuit.ti.common.storage.FileStorage;
+import com.njuit.ti.common.task.AiTaskRegistry;
 import com.njuit.ti.common.trace.TraceIdFilter;
 import com.njuit.ti.common.web.GlobalExceptionHandler;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -10,6 +15,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,6 +26,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -60,11 +68,29 @@ public class TiCommonAutoConfiguration {
         return new JwtUtils(properties);
     }
 
+    /**
+     * AI 任务注册表（tasks 5.5.5；plan 5.3.1、D-38）。
+     *
+     * <p><b>只在显式开启的服务里注册</b>（{@code ti.ai-task.enabled=true}）：任务池会给服务
+     * 常驻几个线程与一个队列，网关和没有模型调用的服务没理由背这份开销；默认关闭也避免
+     * 「以为开了、实际没开」——需要它的服务注入不到就会当场启动失败，不会静默降级。
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "ti.ai-task", name = "enabled", havingValue = "true")
+    public AiTaskRegistry aiTaskRegistry(
+            @Value("${ti.ai-task.pool-size:2}") int poolSize,
+            @Value("${ti.ai-task.queue-capacity:20}") int queueCapacity,
+            @Value("${ti.ai-task.retention-minutes:10}") long retentionMinutes) {
+        return new AiTaskRegistry(poolSize, queueCapacity,
+                Duration.ofMinutes(Math.max(1, retentionMinutes)));
+    }
+
     /** 只有 Servlet 应用（六个业务服务）才注册追踪过滤器与统一异常映射；网关走不到这里。 */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnClass(name = "jakarta.servlet.Filter")
-    @Import(GlobalExceptionHandler.class)
+    @Import({GlobalExceptionHandler.class, FieldMaskAdvice.class})
     static class ServletSection {
 
         /**
@@ -93,6 +119,28 @@ public class TiCommonAutoConfiguration {
                     resolvers.add(new AuthContextArgumentResolver());
                 }
             };
+        }
+
+        /**
+         * 下载令牌服务（5.4.3）。无条件注册：无状态、无外部依赖，六个服务都能验签同一个令牌。
+         */
+        @Bean
+        @ConditionalOnMissingBean
+        public DownloadTokenService downloadTokenService() {
+            return new DownloadTokenService();
+        }
+
+        /**
+         * 下载端点只在<b>确实有文件存储</b>的服务里注册（tasks 5.4.3）。
+         *
+         * <p>用 {@code ObjectProvider} 惰性取 {@link FileStorage}：另外四个服务没有存储 bean，
+         * 若这里按类型强制注入会启动即失败；只在真正收到下载请求时按需取。
+         */
+        @Bean
+        @ConditionalOnMissingBean
+        public FileDownloadController fileDownloadController(DownloadTokenService tokens,
+                                                              ObjectProvider<FileStorage> storages) {
+            return new FileDownloadController(tokens, storages);
         }
     }
 }

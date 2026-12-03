@@ -11,13 +11,13 @@ import com.njuit.ti.governance.domain.ConditionExpr;
 import com.njuit.ti.governance.domain.DqIssue;
 import com.njuit.ti.governance.domain.repository.CleaningRuleRepository;
 import com.njuit.ti.governance.domain.repository.DqIssueRepository;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
 
 /**
  * 清洗规则执行服务（tasks 3.2.6；SCN-02、REQ-07、AC-10、spec B.3/B.4）。
@@ -48,6 +48,7 @@ import java.util.stream.Collectors;
  *
  * <p>对应 tasks 3.2.6。
  */
+@Service
 public final class CleaningRuleService {
 
     /**

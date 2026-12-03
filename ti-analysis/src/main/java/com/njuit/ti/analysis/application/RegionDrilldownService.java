@@ -9,6 +9,7 @@ import com.njuit.ti.common.web.ErrorCode;
 
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 区域两级下钻（tasks 3.3.8；SCN-03、REQ-11、AC-14）。
@@ -19,18 +20,23 @@ import java.util.Objects;
  * 把差额摊给某个市（哪怕是最小的那个）会让两条口径永远对得上，而下一次真出问题时
  * 谁也发现不了；把省级值改成各市之和则等于用一条错误的查询覆盖另一条。
  *
- * <p><b>直辖市单节点。</b>上海没有下级地级市，下钻只有一层。硬造「上海市 → 上海市」的两层，
+ * <p><b>直辖市单节点。</b>直辖市没有下级地级市，下钻只有一层。硬造「北京市 → 北京市」的两层，
  * 界面上会出现一个永远只有一个子项的下钻箭头，看起来像少了数据。
+ * 全国口径下有四个直辖市（北京 / 天津 / 上海 / 重庆），判定统一走
+ * {@link Province#isMunicipality()}，不在本类里写死任何一个值。
  *
  * <p><b>不做「全省下钻」。</b>未指定省份时拒绝：那不是下钻，是「不筛区域」，
  * 应当走汇总查询（3.3.6）。允许它会让「区域」维度在界面上有两个入口，两条口径。
  *
  * <p>对应 tasks 3.3.8。
  */
+@Service
 public final class RegionDrilldownService {
 
-    /** 长三角四地中唯一的直辖市（{@link Province} 只含这四地）。 */
-    private static final Province MUNICIPALITY = Province.SHANGHAI;
+    /** 直辖市集合由 {@link Province#isMunicipality()} 判定（全国口径下共四个）。 */
+    private static final java.util.Set<String> MUNICIPALITY_CODES =
+            Province.all().stream().filter(Province::isMunicipality)
+                    .map(Province::code).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     private final MetricQueryRepository repository;
 
@@ -95,6 +101,6 @@ public final class RegionDrilldownService {
     }
 
     private static boolean isMunicipality(String province) {
-        return MUNICIPALITY.code().equals(province);
+        return MUNICIPALITY_CODES.contains(province);
     }
 }

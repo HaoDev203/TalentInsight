@@ -8,6 +8,8 @@ import com.njuit.ti.resource.domain.SkillTagRef;
 import com.njuit.ti.resource.domain.repository.InMemoryCourseRepository;
 import com.njuit.ti.resource.domain.repository.InMemoryKnowledgePointRepository;
 import com.njuit.ti.resource.domain.repository.InMemoryProjectCaseRepository;
+import java.math.BigDecimal;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,11 +18,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.math.BigDecimal;
-import java.util.List;
-
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.notNullValue;
@@ -48,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>另加：DC-09（零关联案例 40001）、无文件案例下载 40901（D-32），以及分母为 0 时
  * `rate=null` + `reason`（BI-12：不可计算不是 0%）。
  */
+@ActiveProfiles("test")
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"
 })

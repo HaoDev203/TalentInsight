@@ -35,4 +35,17 @@ public enum RuleAction {
     public boolean requiresReplacement() {
         return this == REPLACE;
     }
+    /** 按存储值反查（Phase 5 适配器读库时用，与 {@link IssueStatus#of(String)} 同形）。 */
+    public static java.util.Optional<RuleAction> of(String code) {
+        if (code == null) {
+            return java.util.Optional.empty();
+        }
+        String trimmed = code.trim();
+        for (RuleAction value : values()) {
+            if (value.code.equals(trimmed)) {
+                return java.util.Optional.of(value);
+            }
+        }
+        return java.util.Optional.empty();
+    }
 }

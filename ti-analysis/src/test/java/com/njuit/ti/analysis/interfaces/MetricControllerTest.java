@@ -16,6 +16,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.4.1 / 4.4.2：看板指标（SCN-03、REQ-10/13、AC-45、BI-12、plan 6.2）。
@@ -38,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(AnalysisTestFixtures.class)
 @DisplayName("4.4.1/4.4.2 看板指标（REQ-10 · AC-45 · BI-12）")
+@ActiveProfiles("test")
 class MetricControllerTest {
 
     private static final String ANALYST_ID = "7";
@@ -170,7 +172,7 @@ class MetricControllerTest {
     }
 
     @Test
-    @DisplayName("权限：教师可读（仅聚合），系统管理员不可读业务数据")
+    @DisplayName("权限：教师可读（仅聚合），安全管理员不可读业务数据，超管放行（D-37）")
     void enforcesMatrixRoles() throws Exception {
         mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?" + WINDOW)
                         .header("X-User-Id", "9")
@@ -178,11 +180,20 @@ class MetricControllerTest {
                         .header("X-User-Data-Scope", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"))
                 .andExpect(status().isOk());
 
+        // 「非分析角色被拒」改用 SEC_ADMIN 证明。原用 SYS_ADMIN 是在 D-37 之前的口径：
+        // 超管一律放行后，再拿它当反例，这条断言就只能靠删掉才绿——那样门到底还灵不灵就没人验了。
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?" + WINDOW)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Roles", "SEC_ADMIN")
+                        .header("X-User-Data-Scope", "ALL"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+
+        // 超管放行，且范围仍取令牌值（此处 ALL），不因身份被改写
         mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?" + WINDOW)
                         .header("X-User-Id", "1")
                         .header("X-User-Roles", "SYS_ADMIN")
                         .header("X-User-Data-Scope", "ALL"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(40301));
+                .andExpect(status().isOk());
     }
 }

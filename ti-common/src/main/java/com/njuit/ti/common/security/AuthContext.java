@@ -103,6 +103,18 @@ public record AuthContext(long userId, Set<RoleCode> roles, DataScope dataScope)
     }
 
     /**
+     * 是否超级管理员（{@code SYS_ADMIN}，spec D-37 / plan 7.1、7.2）。
+     *
+     * <p><b>只回答"是谁"，不回答"能看什么"</b>：超管豁免只发生在功能权限这一层
+     * （见 {@link #requireAnyRole}）；数据范围与字段脱敏分别由令牌 {@code dataScope}
+     * 与 {@code FieldMaskAdvice} 决定，**都不经过本方法**。把三者混在一起判，等于
+     * 把"管理员"从一个角色变成一个不可审计的开关。
+     */
+    public boolean isSuperAdmin() {
+        return roles.contains(RoleCode.SYS_ADMIN);
+    }
+
+    /**
      * 角色闸门：当前上下文不含其中任一角色即 {@code 40301}（tasks 4.2~4.7 的「非 X 角色 → 40301」判据）。
      *
      * <p><b>为什么用角色而不是权限点</b>：权限点→角色的矩阵（spec 4.4 的 21×6）
@@ -116,6 +128,14 @@ public record AuthContext(long userId, Set<RoleCode> roles, DataScope dataScope)
      * 不允许出现「这个服务写对了、那个服务漏了」。写成类型上的方法，漏用会在评审 diff 里显形；
      * 若各服务各写一个 {@code if (!roles.contains(...)) throw ...}，漏用只是少几行、看不出来。
      *
+     * <p><b>超管短路（spec v2.5 / D-37，2026-12-02 人类裁决）</b>：{@code SYS_ADMIN} 在遍历
+     * {@code allowed} 之前直接放行。选在这里而不是逐处往白名单里加枚举，理由是**漏不了**——
+     * 全仓 20 处闸门散在 6 个服务，逐处补必然漏，且新写的接口默认不含 {@code SYS_ADMIN}，
+     * 缺陷会以「超管又没有权限了」的同一形态反复出现；短路是一处改动、全局生效、语义只有一条。
+     * 代价写在文档里：这使 spec 4.4 第 4 条「系统管理员不参与业务数据」的**实现约束**失效
+     * （职责分工的表述仍保留），审计独立性改由库层兜（{@code sys_op_log} 对 {@code ti_system}
+     * 无 UPDATE / DELETE）。**不要**在这个方法里再加数据范围判断——那会让超管同时绕过 BI-08。
+     *
      * @param allowed 允许通过的角色（至少一个）
      * @throws IllegalArgumentException 未给出任何允许角色（编程错误：闸门等于没设）
      * @throws BusinessException        {@code NO_PERMISSION}：当前角色不在允许集合内
@@ -123,6 +143,9 @@ public record AuthContext(long userId, Set<RoleCode> roles, DataScope dataScope)
     public void requireAnyRole(RoleCode... allowed) {
         if (allowed == null || allowed.length == 0) {
             throw new IllegalArgumentException("角色闸门必须至少给出一个允许角色");
+        }
+        if (isSuperAdmin()) {
+            return;
         }
         for (RoleCode role : allowed) {
             if (roles.contains(role)) {

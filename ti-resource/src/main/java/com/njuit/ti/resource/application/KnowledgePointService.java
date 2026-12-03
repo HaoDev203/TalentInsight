@@ -4,9 +4,9 @@ import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.resource.domain.KnowledgePoint;
 import com.njuit.ti.resource.domain.repository.KnowledgePointRepository;
-
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 知识技能点维护（tasks 3.6.4；SCN-06、REQ-23、AC-59）。
@@ -15,6 +15,7 @@ import java.util.Objects;
  * 未关联标签要给出可展示标记，不能让界面把「未维护」显示成空白。覆盖率分母的口径
  * 全在 `CoverageCalculator`，本服务只暴露领域事实（是否关联），不另写一套筛选规则。
  */
+@Service
 public final class KnowledgePointService {
 
     public static final String UNLINKED_MARKER = "未关联标签";

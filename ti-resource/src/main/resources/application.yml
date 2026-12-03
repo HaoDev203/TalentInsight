@@ -5,6 +5,9 @@ server:
 spring:
   application:
     name: ti-resource
+  # 数据源在 application-db.yml（tasks 5.1.4），与其余五服务共用同一份模板，只改账号与池名。
+  profiles:
+    include: db
   # 迁移执行者唯一：只有 ti-collection 跑 Flyway（plan 4.5 硬约束 4）。
   # 本服务此刻还没引 DB 依赖（flyway-core 不在 classpath），此开关是"将来引入数据源后
   # 仍不得执行迁移"的显式声明：七个服务同时启动会争 flyway_schema_history 的行锁，

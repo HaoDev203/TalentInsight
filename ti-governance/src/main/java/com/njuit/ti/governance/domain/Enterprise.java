@@ -21,7 +21,8 @@ import java.util.Objects;
  *   <li>名称归一后唯一——归一函数 {@link #normalizeName(String)} 把全半角与大小写抹平，
  *       唯一性本身靠仓储层查询 + 数据库唯一索引，领域层只保证「同一名称归一出同一个键」；</li>
  *   <li>信用代码可空，填写即必须 18 位（{@code ck_ent_06}）；</li>
- *   <li>所在省限定长三角四地（{@code ck_ent_01}），用 {@link Province} 枚举把约束前移到类型层。</li>
+ *   <li>所在省限定中国大陆 31 个省级行政区（{@code ck_ent_01}；v2.4 由长三角四地放宽，
+ *       见 spec D-36），用 {@link Province} 枚举把约束前移到类型层。</li>
  * </ol>
  *
  * <p>{@code ent_enterprise.is_internal}（校内企业标记）未建模：它由 DB-TBD-03 / DBCR-03

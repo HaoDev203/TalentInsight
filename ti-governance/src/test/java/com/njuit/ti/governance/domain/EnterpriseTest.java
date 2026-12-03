@@ -64,12 +64,26 @@ class EnterpriseTest {
     }
 
     @Test
-    @DisplayName("所在省恰 4 值，仅限长三角；非长三角被拒（ck_ent_01）")
-    void provinceIsLimitedToYangtzeDelta() {
+    @DisplayName("所在省恰 31 值，覆盖中国大陆全部省级行政区；非法值被拒（ck_ent_01，spec D-36）")
+    void provinceCoversAllMainlandProvinces() {
         assertThat(Arrays.stream(Province.values()).map(Province::code).toList())
-                .containsExactly("江苏", "浙江", "上海", "安徽");
-        assertThatThrownBy(() -> Province.of("北京"))
+                .hasSize(31)
+                .contains("北京", "天津", "上海", "江苏", "浙江", "安徽", "重庆", "广东", "新疆");
+        assertThat(Province.of("北京")).isEqualTo(Province.BEIJING);
+        assertThatThrownBy(() -> Province.of("纽约"))
                 .isInstanceOf(IllegalArgumentException.class);
+        // 带「省」字的全称也拒绝：库里存的是简称，混入全称会让 region 判省/判市失效
+        assertThatThrownBy(() -> Province.of("江苏省"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("直辖市恰 4 个；扩到 31 值后不得仍只认上海（否则下钻产生假告警）")
+    void municipalitiesAreFourNotOne() {
+        assertThat(Arrays.stream(Province.values()).filter(Province::isMunicipality)
+                .map(Province::code).toList())
+                .containsExactlyInAnyOrder("北京", "天津", "上海", "重庆");
+        assertThat(Province.JIANGSU.isMunicipality()).isFalse();
     }
 
     @Test

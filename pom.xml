@@ -55,12 +55,37 @@
     <!-- OpenAPI 文档（tasks 4.8.2）：springdoc 2.8.x 是首个支持 Spring Framework 6.2
          （Boot 3.4/3.5）的分支，2.7.x 及以下在 Boot 3.5 上启动即报 NoSuchMethodError。 -->
     <springdoc.version>2.8.13</springdoc.version>
+    <!-- 5.3 Excel 与文档产出（tasks 5.3.1~5.3.7）。刻意分成两套 POI，靠模块 classpath 隔离：
+         ti-collection 的 EasyExcel 3.3.3 只能配 POI 4.1.2（它按 4.x API 编译，换 5.x 会在
+         运行期 NoSuchMethodError）；ti-report 的 xdocreport 2.0.4 按 POI 5.2.0 编译，且
+         docx/pdf 转换需要 XWPFDocument 的 5.x 结构。两者不同进程、不同 classpath，互不可见。
+         ★ POI 三件套**不进根 pom 的 dependencyManagement**：该段的版本仲裁对全部模块生效，
+         会把 ti-collection 里 EasyExcel 传递的 poi-ooxml 4.1.2 一并抬成 5.2.0（Maven 的
+         dependencyManagement 会覆盖传递依赖版本），正好踩中 plan 4.x 选型表的警告。
+         故 ${poi.version} 只作为属性存在，实际 <version> 写在 ti-report/pom.xml。 -->
+    <easyexcel.version>3.3.3</easyexcel.version>
+    <poi.version>5.2.0</poi.version>
+    <xdocreport.version>2.0.4</xdocreport.version>
+    <!-- 5.6.7 RocketMQ：只在 ti-analysis 引入，网关/其它服务不继承客户端依赖树。 -->
+    <rocketmq.version>4.9.4</rocketmq.version>
+    <!-- 5.7 XXL-Job：只引入 core，由 analysis 提供执行器；admin 不在本项目部署范围。 -->
+    <xxl-job.version>2.4.1</xxl-job.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>org.apache.rocketmq</groupId>
+        <artifactId>rocketmq-client</artifactId>
+        <version>${rocketmq.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.xuxueli</groupId>
+        <artifactId>xxl-job-core</artifactId>
+        <version>${xxl-job.version}</version>
+      </dependency>
       <dependency>
         <groupId>org.springframework.cloud</groupId>
         <artifactId>spring-cloud-dependencies</artifactId>
@@ -197,6 +222,52 @@
         <artifactId>ti-system</artifactId>
         <version>${project.version}</version>
       </dependency>
+
+      <!-- 5.3 Excel 与文档产出。只锁版本仲裁，实际引入在 ti-collection / ti-report 各自 pom。
+           ★ POI 三件套刻意不在此声明（理由见 properties）：这里一旦写 <version>${poi.version}</version>，
+           ti-collection 里 EasyExcel 传递的 poi-ooxml 4.1.2 会被 Maven 抬到 5.2.0。
+           ehcache 必须钉在 3.9.9（EasyExcel 3.3.3 声明的版本）：Spring Boot 3.5.16 BOM
+           管理 ehcache 为 3.10.9，不钉住就会换版本，且 3.10.9 不在本地仓库、-o 构建直接失败。 -->
+      <dependency>
+        <groupId>com.alibaba</groupId>
+        <artifactId>easyexcel</artifactId>
+        <version>${easyexcel.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.ehcache</groupId>
+        <artifactId>ehcache</artifactId>
+        <version>3.9.9</version>
+      </dependency>
+      <dependency>
+        <groupId>fr.opensagres.xdocreport</groupId>
+        <artifactId>fr.opensagres.poi.xwpf.converter.pdf</artifactId>
+        <version>${xdocreport.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
+
+  <build>
+    <plugins>
+      <!-- 5.8 集成测试：命名为 *IT 的用例必须随 `mvn test` / `mvn package` 执行。
+           Spring Boot 父 POM 给 surefire 的默认 includes 只收 Test* / *Test / *Tests / *TestCase，
+           `*IT.java` 不在其中（那是 failsafe 的约定）。而显式写 <includes> 会**整体覆盖**默认四条，
+           所以这里必须把四条原样补回，否则现有几百个 *Test 会静默从构建里消失。
+           不用 failsafe：它绑定 integration-test / verify，`mvn package` 不执行；课程项目的验收命令是
+           全量 package，7 个 *IT 必须在这一步就跑（本机无 Docker，全部基于内存替身/反射，不连库）。 -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <includes>
+            <include>**/Test*.java</include>
+            <include>**/*Test.java</include>
+            <include>**/*Tests.java</include>
+            <include>**/*TestCase.java</include>
+            <include>**/*IT.java</include>
+          </includes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
 </project>

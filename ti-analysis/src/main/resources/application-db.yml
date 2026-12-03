@@ -1,0 +1,35 @@
+# =============================================================================
+# application-db.yml — ti-analysis 数据源（tasks 5.1.3）
+#
+# 账号 ti_analysis 的授权范围（V2__grants_and_views.sql）：
+#   · 自有表 mth_demand / post_skill_tag：SELECT, INSERT, UPDATE（**无 DELETE**）
+#   · 表 skill_tag / std_position：SELECT
+#   · 视图 v_post_for_analysis / v_title_for_analysis / v_post_pending_extract：SELECT
+#   · v_course_skill_coverage：SELECT（V3 段追加）
+# 没有 flyway 段——迁移执行者唯一（plan 4.5 硬约束 4），只有 ti-collection 跑。
+# =============================================================================
+spring:
+  datasource:
+    url: jdbc:mysql://${TI_DB_HOST:192.168.74.200}:${TI_DB_PORT:3306}/${TI_DB_NAME:talent_insight}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${TI_DB_USER:ti_analysis}
+    password: ${TI_DB_PASSWORD:TiDev#2026}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: ti-analysis-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+# 与其余六域逐项一致：两处不一致会让同一张表出现两种 id 语义或两套逻辑删除条件。
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true

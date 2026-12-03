@@ -47,6 +47,23 @@
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
     </dependency>
 
+    <!-- 持久层（tasks 5.1.2）：本服务拥有 ent_enterprise / std_position / job_title /
+         skill_tag / dq_rule / dq_issue 六张表的 DML，另有 job_post / post_skill_tag 只读。
+         不引 Flyway——迁移执行者唯一（plan 4.5 硬约束 4，只有 ti-collection 跑）。 -->
+    <dependency>
+      <groupId>com.baomidou</groupId>
+      <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.baomidou</groupId>
+      <artifactId>mybatis-plus-jsqlparser</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.mysql</groupId>
+      <artifactId>mysql-connector-j</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
     <!-- 测试依赖（tasks 2.2.1 / 2.2.3 / 2.2.5 / 2.2.11 要求在本模块跑 domain 单测）。
          版本由根 pom 的 Boot BOM 管理，与 ti-analysis 的写法一致。 -->
     <dependency>

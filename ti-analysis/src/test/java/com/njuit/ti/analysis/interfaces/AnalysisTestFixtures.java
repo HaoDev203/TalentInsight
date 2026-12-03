@@ -10,12 +10,14 @@ import com.njuit.ti.analysis.application.MetricQueryService;
 import com.njuit.ti.analysis.application.MonthlyDemandRebuildService;
 import com.njuit.ti.analysis.application.RegionDrilldownService;
 import com.njuit.ti.analysis.application.SkillAnalysisService;
+import com.njuit.ti.analysis.application.SkillExtractService;
 import com.njuit.ti.analysis.application.TrendSeriesService;
 import com.njuit.ti.analysis.domain.port.CooccurrenceReader;
 import com.njuit.ti.analysis.domain.port.CourseCoverageReader;
 import com.njuit.ti.analysis.domain.port.CurriculumGapCache;
 import com.njuit.ti.analysis.domain.port.DemandTagSource;
 import com.njuit.ti.analysis.domain.port.PendingExtractReader;
+import com.njuit.ti.analysis.domain.port.PostTagWriter;
 import com.njuit.ti.analysis.domain.port.SkillExtractStateWriter;
 import com.njuit.ti.analysis.domain.port.SkillTagReader;
 import com.njuit.ti.analysis.domain.repository.InMemoryMetricQueryRepository;
@@ -68,44 +70,13 @@ public class AnalysisTestFixtures {
         return new InMemoryMetricQueryRepository();
     }
 
-    @Bean
-    public MetricQueryService metricQueryService(MetricQueryRepository repository) {
-        return new MetricQueryService(repository);
-    }
-
-    @Bean
-    public MetricBatchService metricBatchService(MetricQueryRepository repository) {
-        return new MetricBatchService(repository);
-    }
-
     // --- 4.4.3/4.4.4 多维查询、区域下钻、趋势：三个服务共用同一个取数端口 ---
-
-    @Bean
-    public DimensionQueryService dimensionQueryService(MetricQueryRepository repository) {
-        return new DimensionQueryService(repository);
-    }
-
-    @Bean
-    public RegionDrilldownService regionDrilldownService(MetricQueryRepository repository) {
-        return new RegionDrilldownService(repository);
-    }
-
-    @Bean
-    public TrendSeriesService trendSeriesService(MetricQueryRepository repository) {
-        return new TrendSeriesService(repository);
-    }
 
     // --- 4.4.5/4.4.6 技能共现与补抽 ---
 
     @Bean
     public FakeCooccurrenceReader cooccurrenceReader() {
         return new FakeCooccurrenceReader();
-    }
-
-    @Bean
-    public SkillAnalysisService skillAnalysisService(MetricQueryRepository repository,
-                                                     CooccurrenceReader cooccurrence) {
-        return new SkillAnalysisService(repository, cooccurrence);
     }
 
     @Bean
@@ -123,11 +94,6 @@ public class AnalysisTestFixtures {
         return new FakeSkillExtractStateWriter();
     }
 
-    @Bean
-    public ExtractRetryService extractRetryService(Clock clock) {
-        return new ExtractRetryService(clock);
-    }
-
     /**
      * 装配顺序上的一处刻意写法：参数类型写**具体替身**而不是 {@link SkillExtractStateWriter}。
      *
@@ -142,11 +108,15 @@ public class AnalysisTestFixtures {
         return new ExtractWriteBackService(writer);
     }
 
+    /** 5.7 首抽服务在 test profile 也被组件扫描，夹具补齐它的两个依赖。 */
     @Bean
-    public ExtractRetryTriggerService extractRetryTriggerService(PendingExtractReader reader,
-                                                                 ExtractRetryService retryService,
-                                                                 ExtractWriteBackService writeBack) {
-        return new ExtractRetryTriggerService(reader, retryService, writeBack);
+    public PostTagWriter postTagWriter() {
+        return (postId, tags) -> { };
+    }
+
+    @Bean
+    public SkillExtractService skillExtractService(LlmClient llm, PostTagWriter writer) {
+        return new SkillExtractService(llm, writer);
     }
 
     // --- 4.4.9/4.4.10 月度需求重算 ---

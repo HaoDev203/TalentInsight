@@ -1,22 +1,21 @@
 package com.njuit.ti.governance.interfaces;
 
 import com.njuit.ti.common.infra.llm.LlmClient;
-import com.njuit.ti.governance.application.CleaningRuleService;
-import com.njuit.ti.governance.application.DqIssueService;
-import com.njuit.ti.governance.application.DqTraceService;
+import com.njuit.ti.governance.application.AiCollabJudgeService;
 import com.njuit.ti.governance.application.NormalizeService;
 import com.njuit.ti.governance.application.TagMappingService;
-import com.njuit.ti.governance.application.TagQueryService;
 import com.njuit.ti.governance.domain.MappingBaseline;
 import com.njuit.ti.governance.domain.NormalizeMatcher;
-import com.njuit.ti.governance.domain.repository.CleaningRuleRepository;
-import com.njuit.ti.governance.domain.repository.DqIssueRepository;import com.njuit.ti.governance.domain.repository.InMemoryCleaningRuleRepository;
+import com.njuit.ti.governance.domain.QualityScorer;
+import com.njuit.ti.governance.domain.repository.FakeAiJudgeSampleReader;
+import com.njuit.ti.governance.domain.repository.FakeEnterpriseJdReader;
+import com.njuit.ti.governance.domain.repository.InMemoryCleaningRuleRepository;
 import com.njuit.ti.governance.domain.repository.InMemoryDqIssueRepository;
+import com.njuit.ti.governance.domain.repository.InMemoryEnterpriseRepository;
 import com.njuit.ti.governance.domain.repository.InMemoryJobPostQuery;
 import com.njuit.ti.governance.domain.repository.InMemoryJobTitleRepository;
 import com.njuit.ti.governance.domain.repository.InMemorySkillTagRepository;
 import com.njuit.ti.governance.domain.repository.InMemoryStandardPositionRepository;
-import com.njuit.ti.governance.domain.repository.JobPostQuery;
 import com.njuit.ti.governance.domain.repository.JobTitleRepository;
 import com.njuit.ti.governance.domain.repository.SkillTagRepository;
 import com.njuit.ti.governance.domain.repository.StandardPositionRepository;
@@ -39,7 +38,9 @@ import java.util.List;
  * <p><b>时钟固定</b>：归一确认时间与映射确认时间都由服务端时钟给出（前端回传可被倒填），
  * 固定成 {@link #FIXED_NOW} 才能断言「写进去的就是服务端那一刻」，而不是「大概是今天」。
  *
- * <p>只装配端口替身与应用服务；Controller 由组件扫描创建，测试与生产跑同一份代码。
+ * <p><b>tasks 5.1.2 起只保留两类 bean</b>：端口替身，以及三个「带标量/集合参数」的服务
+ * （它们的生产装配在 {@code GovernanceConfig}，该类带 {@code @Profile("!test")} 故测试里不生效）。
+ * 其余七个加了 {@code @Service} 的服务由生产容器创建，测试里再 {@code @Bean} 一份会同名冲突。
  */
 @TestConfiguration
 public class GovernanceTestFixtures {
@@ -84,6 +85,26 @@ public class GovernanceTestFixtures {
     }
 
     @Bean
+    public InMemoryEnterpriseRepository enterpriseRepository() {
+        return new InMemoryEnterpriseRepository();
+    }
+
+    @Bean
+    public FakeEnterpriseJdReader enterpriseJdReader() {
+        return new FakeEnterpriseJdReader();
+    }
+
+    @Bean
+    public FakeAiJudgeSampleReader aiJudgeSampleReader() {
+        return new FakeAiJudgeSampleReader();
+    }
+
+    @Bean
+    public QualityScorer qualityScorer() {
+        return new QualityScorer();
+    }
+
+    @Bean
     public NormalizeMatcher normalizeMatcher() {
         return new NormalizeMatcher();
     }
@@ -96,26 +117,6 @@ public class GovernanceTestFixtures {
     }
 
     @Bean
-    public DqIssueService dqIssueService(DqIssueRepository issues) {
-        return new DqIssueService(issues);
-    }
-
-    @Bean
-    public CleaningRuleService cleaningRuleService(CleaningRuleRepository rules, DqIssueRepository issues) {
-        return new CleaningRuleService(rules, issues);
-    }
-
-    @Bean
-    public DqTraceService dqTraceService(DqIssueRepository issues, JobPostQuery posts) {
-        return new DqTraceService(issues, posts);
-    }
-
-    @Bean
-    public TagQueryService tagQueryService(SkillTagRepository tags) {
-        return new TagQueryService(tags);
-    }
-
-    @Bean
     public LlmClient llmClient() {
         // 本段不验证映射建议的生成（那是 3.4.5 的用例），给一个空结果即可；被调用即说明走错了路径
         return new FakeLlmClient().returning("{\"items\":[]}");
@@ -125,6 +126,13 @@ public class GovernanceTestFixtures {
     public TagMappingService tagMappingService(SkillTagRepository tags, LlmClient llm, Clock clock) {
         // 基线词表由数据给出（OI-13），本段不导入 → 空列表；精确名通道因此不生效，不影响映射确认
         return new TagMappingService(tags, llm, List.<MappingBaseline>of(), clock);
+    }
+
+    @Bean
+    public AiCollabJudgeService aiCollabJudgeService(InMemoryStandardPositionRepository positions,
+                                                     FakeAiJudgeSampleReader samples,
+                                                     LlmClient llm) {
+        return new AiCollabJudgeService(positions, samples, llm, 3);
     }
 
     /**

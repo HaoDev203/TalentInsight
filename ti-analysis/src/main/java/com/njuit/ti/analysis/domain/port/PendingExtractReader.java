@@ -2,29 +2,26 @@ package com.njuit.ti.analysis.domain.port;
 
 import com.njuit.ti.analysis.domain.extract.ExtractRetryCandidate;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
- * 待补抽行读取端口（tasks 4.4.6 的 `POST /extract/retry` 前置）。
+ * 待抽取行读取端口（tasks 5.7.3）。
  *
- * <p>取数落在视图 `v_post_pending_extract`（`ti_analysis` 已授 SELECT）。视图已按
- * 「未抽取 且 `extract_next_retry_at <= NOW(3)`」筛过，本端口不再二次过滤——
- * 过滤条件写两处（视图 + Java）时，改视图的人不知道 Java 里还有一份，两边一旦不同步，
- * 表现是「到期的帖子永远不被补抽」而没有任何报错。
+ * <p><b>首抽与补抽 deliberately 分成两个方法</b>：首抽谓词是
+ * {@code skill_extract_state='未抽取' AND extract_retry_count=0}，补抽谓词是
+ * {@code extract_retry_count BETWEEN 1 AND 4 AND extract_next_retry_at <= now}。
+ * 合成一个 {@code query(state, ...)} 会把 retry_count 边界藏进参数里，调用方一不小心
+ * 就让首抽捞走补施行，或让补抽重复处理从未失败过的帖子。
  *
- * <p>本端口<b>只读</b>：把状态写回去走 {@link SkillExtractStateWriter}
- * （经 `ti-collection` 的批量回写端点，analysis 对 `job_post` 无写权限）。
- *
- * <p>对应 tasks 3.4.4 的 `ExtractRetryCandidate` 注释里提到的 `PendingExtractReader.dueForRetry`；
- * 原计划 5.7.3 落地，因 4.4.6 的端点必须有数据来源，按「最小前置」提前到 Phase 4。
+ * <p>本端口只读 {@code v_post_pending_extract}；状态回写走
+ * {@link SkillExtractStateWriter}（analysis 对 job_post 无写权限）。
  */
 public interface PendingExtractReader {
 
-    /**
-     * 取到期可补抽的行。
-     *
-     * @param limit 单次上限，必须为正（由调用方夹到 1~500）
-     * @return 按 `extract_next_retry_at` 升序；无到期行为空列表
-     */
-    List<ExtractRetryCandidate> dueForRetry(int limit);
+    /** 首抽：只取从未抽取过的行，单次最多 limit 条。 */
+    List<ExtractRetryCandidate> nextBatch(int limit);
+
+    /** 补抽：只取已失败 1~4 次且到期的行；now 由调用方 Clock 提供，测试不 sleep。 */
+    List<ExtractRetryCandidate> dueForRetry(int limit, Instant now);
 }

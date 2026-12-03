@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
+import org.springframework.stereotype.Service;
 
 /**
  * 看板首屏批量取数（tasks 3.3.4；SCN-03、REQ-13、AC-16、plan 6.2 {@code metrics/batch}）。
@@ -43,6 +44,7 @@ import java.util.function.Supplier;
  *
  * <p>对应 tasks 3.3.4。
  */
+@Service
 public final class MetricBatchService {
 
     /** 首屏默认取全部 9 项（spec :346：MET-05 已于 v2.0 删除）。 */

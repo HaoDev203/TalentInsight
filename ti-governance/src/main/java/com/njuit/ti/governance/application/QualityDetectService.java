@@ -12,9 +12,9 @@ import com.njuit.ti.governance.domain.detect.MissingDetector;
 import com.njuit.ti.governance.domain.repository.CleaningRuleRepository;
 import com.njuit.ti.governance.domain.repository.DqIssueRepository;
 import com.njuit.ti.governance.domain.repository.JobPostQuery;
-
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.stereotype.Service;
 
 /**
  * 数据质量检测服务（tasks 3.2.4；SCN-02、REQ-06、AC-07/08/09）。
@@ -38,6 +38,7 @@ import java.util.List;
  *
  * <p>对应 tasks 3.2.4。
  */
+@Service
 public final class QualityDetectService {
 
     private final JobPostQuery posts;

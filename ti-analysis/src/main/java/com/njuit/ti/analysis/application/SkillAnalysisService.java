@@ -9,6 +9,7 @@ import com.njuit.ti.analysis.domain.repository.MetricQueryRepository;
 
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 技能分析服务（tasks 3.4.8；SCN-04、REQ-17、AC-22/AC-58、D-31、BI-11）。
@@ -17,6 +18,7 @@ import java.util.Objects;
  * 趋势 → 2.4.x 的 MET-02；关联 → 单技能 Top N。本类不写统计 SQL、不重算公式，
  * 免得看板与分析页对同一指标给出两个答案（BI-11）。
  */
+@Service
 public final class SkillAnalysisService {
 
     private final MetricQueryRepository repository;

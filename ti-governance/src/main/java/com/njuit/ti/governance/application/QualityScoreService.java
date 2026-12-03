@@ -5,8 +5,8 @@ import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.governance.domain.QualityScorer;
 import com.njuit.ti.governance.domain.repository.DqIssueRepository;
-
 import java.util.List;
+import org.springframework.stereotype.Service;
 
 /**
  * 数据质量评分服务（tasks 3.2.8；SCN-02、REQ-08、AC-11、BI-12）。
@@ -27,6 +27,7 @@ import java.util.List;
  *
  * <p>对应 tasks 3.2.8。
  */
+@Service
 public final class QualityScoreService {
 
     private final DqIssueRepository issues;

@@ -10,10 +10,6 @@ import com.njuit.ti.common.infra.llm.LlmRequest;
 import com.njuit.ti.governance.domain.StandardPosition;
 import com.njuit.ti.governance.domain.repository.AiJudgeSampleReader;
 import com.njuit.ti.governance.domain.repository.StandardPositionRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.core.io.ClassPathResource;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +18,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
 
 /**
  * AI 协同岗位判定（tasks 3.4.12；SCN-04、REQ-39、AC-47、D-35、T-03）。
@@ -85,7 +84,9 @@ public final class AiCollabJudgeService {
             return List.copyOf(outcomes);
         }
 
-        ExtractResult result = llm.call(new LlmRequest(TEMPLATE_ID, requestJson(sendable, sampleByPosition)));
+        // 正文传空串 = T-03 尚未接入提示词资源（plan 5.3.1 的已知偏差），客户端显式降级。
+        ExtractResult result = llm.call(new LlmRequest(TEMPLATE_ID, "",
+                requestJson(sendable, sampleByPosition)));
         if (result.isUnavailable()) {
             String reason = "模型不可用：" + result.reason();
             for (StandardPosition position : sendable) {

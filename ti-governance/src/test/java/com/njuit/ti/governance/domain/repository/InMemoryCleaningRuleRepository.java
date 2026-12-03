@@ -2,7 +2,6 @@ package com.njuit.ti.governance.domain.repository;
 
 import com.njuit.ti.common.enums.RuleType;
 import com.njuit.ti.governance.domain.CleaningRule;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;

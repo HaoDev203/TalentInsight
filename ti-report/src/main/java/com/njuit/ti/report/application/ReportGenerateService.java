@@ -8,9 +8,9 @@ import com.njuit.ti.report.domain.ReportMetric;
 import com.njuit.ti.report.domain.ReportSnapshot;
 import com.njuit.ti.report.domain.port.AnalysisDataReader;
 import com.njuit.ti.report.domain.repository.AnnualReportRepository;
-
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.stereotype.Service;
 
 /**
  * 年度报告生成编排（tasks 3.8.2；SCN-08、REQ-30、AC-37、D-17；plan 5.5）。
@@ -26,6 +26,7 @@ import java.util.UUID;
  * plan 5.5 的「异步 + RocketMQ」投递与三格式导出留 Phase 5（同 P-49 的边界）；本类同步完成
  * 快照固化并返回 taskId 供届时轮询，单测可全脱网验证核心行为。
  */
+@Service
 public final class ReportGenerateService {
 
     private final AnnualReportRepository repository;

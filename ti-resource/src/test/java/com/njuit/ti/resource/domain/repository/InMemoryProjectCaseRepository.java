@@ -4,7 +4,6 @@ import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.resource.domain.CaseKnowledgePoint;
 import com.njuit.ti.resource.domain.ProjectCase;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;

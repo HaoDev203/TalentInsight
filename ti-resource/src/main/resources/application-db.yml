@@ -1,0 +1,36 @@
+# =============================================================================
+# application-db.yml — 数据源配置（tasks 5.1.4）
+#
+# 模板取自 ti-system 的同名文件，只改三处：
+#   ① 账号 ti_resource（V3 段授权覆盖 course / knowledge_point / kp_skill_tag /
+#      project_case / case_kp / course_update_suggestion 六张表 + 两个视图）；
+#   ② 池名；
+#   ③ **没有 flyway 段**——迁移执行者唯一（plan 4.5 硬约束 4），本服务只读表结构。
+# =============================================================================
+
+spring:
+  datasource:
+    url: jdbc:mysql://${TI_DB_HOST:192.168.74.200}:${TI_DB_PORT:3306}/${TI_DB_NAME:talent_insight}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${TI_DB_USER:ti_resource}
+    password: ${TI_DB_PASSWORD:TiDev#2026}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: ti-resource-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+# 与 ti-collection / ti-system 逐项一致：两处不一致会让同一张表在两个服务里
+# 出现两种 id 语义或两套逻辑删除条件，这类偏差不会报错，只会让数据悄悄分叉。
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true

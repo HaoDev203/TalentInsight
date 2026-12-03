@@ -5,9 +5,10 @@ import com.njuit.ti.resource.domain.KnowledgePoint;
 import com.njuit.ti.resource.domain.ProjectCase;
 import com.njuit.ti.resource.domain.repository.KnowledgePointRepository;
 import com.njuit.ti.resource.domain.repository.ProjectCaseRepository;
-
 import java.util.List;
 import java.util.Objects;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
 /**
  * 知识技能点覆盖率查询（tasks 3.6.8；SCN-06、REQ-24、AC-61、D-32）。
@@ -16,12 +17,16 @@ import java.util.Objects;
  * {@link CoverageCalculator}。服务只负责把仓储里的已维护技能点与案例交给计算器，
  * 这样看板、报表与覆盖率接口不会有三个略有差别的 98.3%。
  */
+@Service
 public final class CoverageService {
 
     private final KnowledgePointRepository points;
     private final ProjectCaseRepository cases;
     private final CoverageCalculator calculator;
 
+    // 两个构造器：Spring 无法自行选择，故在「只有两个端口」的这个上显式标注——
+    // 计算器是无依赖的纯函数对象，由本构造器自己 new，不占一个容器 bean。
+    @Autowired
     public CoverageService(KnowledgePointRepository points, ProjectCaseRepository cases) {
         this(points, cases, new CoverageCalculator());
     }

@@ -1,5 +1,6 @@
 package com.njuit.ti.collection.config;
 
+import com.njuit.ti.common.storage.DownloadTokenService;
 import com.njuit.ti.common.storage.FileStorage;
 import com.njuit.ti.common.storage.LocalFileStorage;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,8 +44,9 @@ public class CollectionConfig {
      * 而导入任务可能几分钟后才被异步读取，中途丢文件的表现是「排队中的任务莫名校验失败」。
      */
     @Bean
-    public FileStorage fileStorage(@Value("${ti.storage.root:./data/uploads}") String root) {
-        return new LocalFileStorage(Path.of(root));
+    public FileStorage fileStorage(@Value("${ti.storage.root:./data/uploads}") String root,
+                                                DownloadTokenService tokens) {
+        return new LocalFileStorage(Path.of(root), tokens);
     }
 
     @Bean

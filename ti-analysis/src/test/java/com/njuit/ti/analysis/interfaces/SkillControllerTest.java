@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.4.5 / 4.4.6：技能共现与补抽（SCN-04、REQ-17/21、AC-22/AC-26/AC-58、D-31）。
@@ -48,6 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(AnalysisTestFixtures.class)
 @DisplayName("4.4.5/4.4.6 技能共现与补抽（REQ-17/21 · AC-58 · D-31）")
+@ActiveProfiles("test")
 class SkillControllerTest {
 
     private static final String ANALYST_ID = "7";

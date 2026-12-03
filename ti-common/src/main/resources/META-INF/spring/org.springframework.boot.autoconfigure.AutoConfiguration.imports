@@ -1,1 +1,3 @@
 com.njuit.ti.common.config.TiCommonAutoConfiguration
+com.njuit.ti.common.config.LlmAutoConfiguration
+com.njuit.ti.common.config.MqAutoConfiguration

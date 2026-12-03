@@ -142,7 +142,7 @@ public final class CurriculumGapAnalyzer {
         ExtractResult response;
         try {
             response = llm.call(new LlmRequest(CurriculumGapPrompt.TEMPLATE_ID,
-                    requestJson(filter, demand, supply)));
+                    CurriculumGapPrompt.TEXT, requestJson(filter, demand, supply)));
         } catch (RuntimeException e) {
             // 契约要求实现内降级，但「实现违约」也要兜住：一次异常不能把整个请求打成 500。
             return CurriculumGapResult.unavailable("分析不可用：" + e.getMessage(), basis);

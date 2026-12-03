@@ -1,12 +1,15 @@
 package com.njuit.ti.system.config;
 
+import com.njuit.ti.system.application.ReviewService;
 import com.njuit.ti.system.domain.FunctionPermissionMatrix;
 import com.njuit.ti.system.domain.SeparationOfDutyValidator;
+import com.njuit.ti.system.infra.DataScopeInterceptor;
+import com.njuit.ti.system.infra.ReviewRequiredInterceptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.context.annotation.Profile;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * 系统域生产装配（tasks 5.1.6、P-61 的收口）。
@@ -25,14 +28,28 @@ import org.springframework.context.annotation.Profile;
 public class SystemConfig {
 
     /**
-     * 口令哈希：BCrypt，强度取默认 10。
-     *
-     * <p>不降强度（测试里用 4 是为了跑得快）：强度 10 单次约 60~80ms，
-     * 登录是低频操作，省这几十毫秒没有意义，而强度每降一级，离线爆破成本就降一半。
+     * 数据范围拦截器（5.2.4）：注册为 MyBatis 插件 bean，由 MyBatis-Plus 自动装配进
+     * {@code MybatisPlusInterceptor} 链。{@code @Profile("!test")} 与整个配置类一致，
+     * 测试上下文不加载、不碰真库。
      */
     @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+    public DataScopeInterceptor dataScopeInterceptor() {
+        return new DataScopeInterceptor();
+    }
+
+    /**
+     * 复核闸门（5.2.6）：作为 MVC 拦截器注册，只对标注 {@code @RequireReview} 的方法生效。
+     * 与 {@link SecurityConfig} 的 {@code ServiceSecurityInterceptor} 并列，顺序上安全闸门先跑
+     * （先确认身份，再判复核状态）。
+     */
+    @Bean
+    public WebMvcConfigurer reviewInterceptorConfigurer(ReviewService reviewService) {
+        return new WebMvcConfigurer() {
+            @Override
+            public void addInterceptors(InterceptorRegistry registry) {
+                registry.addInterceptor(new ReviewRequiredInterceptor(reviewService));
+            }
+        };
     }
 
     /** 三员分立校验器（BI-07）：纯规则表，无状态。 */

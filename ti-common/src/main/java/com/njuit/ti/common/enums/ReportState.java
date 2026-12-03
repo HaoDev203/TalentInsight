@@ -63,4 +63,18 @@ public enum ReportState {
     public boolean canExport() {
         return this == GENERATED || this == INCOMPLETE;
     }
+
+    /** 按存储值反查（Phase 5 读库时用，与 {@link IssueStatus#of(String)} 同形）。 */
+    public static java.util.Optional<ReportState> of(String code) {
+        if (code == null) {
+            return java.util.Optional.empty();
+        }
+        String trimmed = code.trim();
+        for (ReportState value : values()) {
+            if (value.code.equals(trimmed)) {
+                return java.util.Optional.of(value);
+            }
+        }
+        return java.util.Optional.empty();
+    }
 }

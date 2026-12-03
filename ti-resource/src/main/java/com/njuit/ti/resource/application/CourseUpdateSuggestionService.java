@@ -5,9 +5,9 @@ import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.resource.domain.CourseUpdateSuggestion;
 import com.njuit.ti.resource.domain.repository.CourseUpdateSuggestionRepository;
-
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 课程更新建议的提交 / 审批 / 驳回编排（tasks 3.7.2；SCN-06、REQ-25/26、AC-31/AC-32）。
@@ -27,6 +27,7 @@ import java.util.Objects;
  * <p>错误码按 plan 6.2 :811：自批 40301（越权）、非法状态转移 40901（冲突）、缺依据 40001。
  * tasks 3.7.1 的「自批 40901」是单处笔误，见 P-51。
  */
+@Service
 public final class CourseUpdateSuggestionService {
 
     private final CourseUpdateSuggestionRepository repository;

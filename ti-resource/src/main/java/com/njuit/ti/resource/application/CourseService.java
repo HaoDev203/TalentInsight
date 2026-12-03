@@ -5,10 +5,10 @@ import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.resource.domain.Course;
 import com.njuit.ti.resource.domain.repository.CourseRepository;
-
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.springframework.stereotype.Service;
 
 /**
  * 课程维护（tasks 3.6.2；SCN-06、REQ-23、AC-29）。
@@ -19,6 +19,7 @@ import java.util.Optional;
  * 因此直接把状态改成 {@link CourseStatus#PLANNED} 是 40901；其余流转放行，
  * 不自行发明完整转移表。查询不过滤状态——停开课程的历史数据仍可查（AC-29）。
  */
+@Service
 public final class CourseService {
 
     private final CourseRepository repository;

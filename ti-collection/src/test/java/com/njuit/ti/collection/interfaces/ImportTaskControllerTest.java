@@ -189,14 +189,24 @@ class ImportTaskControllerTest {
     }
 
     @Test
-    @DisplayName("非数据分析员调导入接口 → 403 + 40301（矩阵：本功能只授数据分析员）")
+    @DisplayName("非数据分析员调导入接口 → 403 + 40301；超管放行（D-37）")
     void nonAnalystIsForbidden() throws Exception {
+        // 反例改用 SEC_ADMIN：D-37 之后 SYS_ADMIN 一律放行，继续拿它当反例验不到闸门
         mockMvc.perform(get("/api/v1/collection/import-tasks/1")
-                        .header("X-User-Id", "9")
-                        .header("X-User-Roles", "SYS_ADMIN")
+                        .header("X-User-Id", "2")
+                        .header("X-User-Roles", "SEC_ADMIN")
                         .header("X-User-Data-Scope", "ALL"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
+
+        // 超管放行：用一个真实存在的任务断言 200，而不是拿不存在的 id 断言「不是 403」——
+        // 后者在闸门放行后走的是「查不到」，分不清是权限过了还是别的错
+        String taskId = createTask();
+        mockMvc.perform(get("/api/v1/collection/import-tasks/" + taskId)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Roles", "SYS_ADMIN")
+                        .header("X-User-Data-Scope", "ALL"))
+                .andExpect(status().isOk());
     }
 
     private String createTask() throws Exception {

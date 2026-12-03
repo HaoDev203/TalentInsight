@@ -13,6 +13,7 @@ import com.njuit.ti.common.web.ErrorCode;
 
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 单指标查询服务（tasks 3.3.2；SCN-03、REQ-10、AC-13、plan 5.4）。
@@ -34,6 +35,7 @@ import java.util.Objects;
  *
  * <p>对应 tasks 3.3.2。
  */
+@Service
 public final class MetricQueryService {
 
     private final MetricQueryRepository repository;

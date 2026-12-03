@@ -40,9 +40,17 @@ class LlmContractTest {
     @Test
     @DisplayName("请求必须带模板号，版本写在模板号内（T-01@v1）")
     void requestRequiresTemplateId() {
-        assertThatThrownBy(() -> new LlmRequest("  ", "{}"))
+        assertThatThrownBy(() -> new LlmRequest("  ", "提示词正文", "{}"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("模板号");
-        assertThat(LlmRequest.of("T-01@v1", "{}").templateId()).isEqualTo("T-01@v1");
+        assertThat(LlmRequest.of("T-01@v1", "提示词正文", "{}").templateId()).isEqualTo("T-01@v1");
+    }
+
+    @Test
+    @DisplayName("提示词正文不能为 null：没有正文传空串，表示「未接入」而不是「随便发」")
+    void requestRejectsNullPrompt() {
+        assertThatThrownBy(() -> new LlmRequest("T-06@v1", null, "{}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("提示词正文");
     }
 }

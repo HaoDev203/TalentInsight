@@ -11,15 +11,15 @@ import com.njuit.ti.common.infra.llm.LlmRequest;
 import com.njuit.ti.governance.domain.Enterprise;
 import com.njuit.ti.governance.domain.repository.EnterpriseJdReader;
 import com.njuit.ti.governance.domain.repository.EnterpriseRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.core.io.ClassPathResource;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Service;
 
 /**
  * 企业赛道判定（tasks 3.4.16；SCN-03、REQ-41、AC-48、T-04、BI-12）。
@@ -34,6 +34,7 @@ import java.util.Objects;
  * <p>T-04 是单对象响应、没有 id 字段，所以**一家一调**，不把多家塞进一个批次：
  * 多家合批时结果无法可靠对号企业，贴错公司的赛道比少判一家更难发现。
  */
+@Service
 public final class EnterpriseTrackJudgeService {
 
     private static final Logger log = LoggerFactory.getLogger(EnterpriseTrackJudgeService.class);
@@ -74,7 +75,9 @@ public final class EnterpriseTrackJudgeService {
         if (jds.isEmpty()) {
             return undetermined(enterprise.id(), "无 JD 可取，赛道留空");
         }
-        ExtractResult result = llm.call(new LlmRequest(TEMPLATE_ID, requestJson(enterprise, jds)));
+        // 正文传空串 = T-04 尚未接入提示词资源（plan 5.3.1 的已知偏差），客户端显式降级。
+        ExtractResult result = llm.call(new LlmRequest(TEMPLATE_ID, "",
+                requestJson(enterprise, jds)));
         if (result.isUnavailable()) {
             return undetermined(enterprise.id(), "模型不可用：" + result.reason());
         }

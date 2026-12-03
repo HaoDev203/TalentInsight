@@ -6,10 +6,10 @@ import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.report.domain.AnnualReport;
 import com.njuit.ti.report.domain.port.ReportExporter;
 import com.njuit.ti.report.domain.repository.AnnualReportRepository;
-
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 年度报告查询与三格式导出（tasks 3.8.4；SCN-08、REQ-31/32、AC-38/39、BI-11）。
@@ -20,6 +20,7 @@ import java.util.Objects;
  *
  * <p>没有 edit / update 方法：归档记录不可编辑（AC-39），停改由聚合的归档冻结承载。
  */
+@Service
 public final class ReportQueryService {
 
     private final AnnualReportRepository repository;

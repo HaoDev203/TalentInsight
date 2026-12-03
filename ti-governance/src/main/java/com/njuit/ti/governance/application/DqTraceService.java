@@ -8,9 +8,9 @@ import com.njuit.ti.governance.domain.PostRecord;
 import com.njuit.ti.governance.domain.PostTrace;
 import com.njuit.ti.governance.domain.repository.DqIssueRepository;
 import com.njuit.ti.governance.domain.repository.JobPostQuery;
-
 import java.util.List;
 import java.util.Optional;
+import org.springframework.stereotype.Service;
 
 /**
  * 质量问题台账与逐条溯源服务（tasks 3.2.10；SCN-02、REQ-09、AC-12、BI-01）。
@@ -30,6 +30,7 @@ import java.util.Optional;
  *
  * <p>对应 tasks 3.2.10。
  */
+@Service
 public final class DqTraceService {
 
     private final DqIssueRepository issues;

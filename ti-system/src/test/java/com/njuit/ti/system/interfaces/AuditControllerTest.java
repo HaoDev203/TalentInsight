@@ -67,7 +67,7 @@ class AuditControllerTest {
     }
 
     @Test
-    @DisplayName("查询：仅审计员可读，其余五角色逐一 40301")
+    @DisplayName("查询：仅审计员与超管可读，其余四角色逐一 40301")
     void onlyAuditorCanRead() throws Exception {
         append("登录", LogResult.SUCCESS, "system", null);
 
@@ -79,8 +79,18 @@ class AuditControllerTest {
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].action").value("登录"));
 
+        // D-37（2026-12-02 人类裁决）：admin 是超管，功能权限全量，故读日志应为 200。
+        // 这条单独写出来，是为了让「超管放行」成为**被断言的行为**，而不是把 SYS_ADMIN
+        // 从 others 里悄悄删掉——删掉只证明少了个人，不证明它被放行了。
+        // 注意能读 ≠ 能改：sys_op_log 对 ti_system 只授 SELECT + INSERT。
+        mockMvc.perform(get("/api/v1/system/op-logs")
+                        .header("X-User-Id", "1")
+                        .header("X-User-Roles", "SYS_ADMIN")
+                        .header("X-User-Data-Scope", "ALL"))
+                .andExpect(status().isOk());
+
+        // 三员分立仍未失效：安全管理员与三个业务角色读审计日志一律 40301
         String[][] others = {
-                {"1", "SYS_ADMIN", "ALL"},
                 {"2", "SEC_ADMIN", "ALL"},
                 {"5", "MAJOR_LEADER", "SCHOOL_AND_REGION"},
                 {"9", "TEACHER", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"},

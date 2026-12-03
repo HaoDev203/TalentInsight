@@ -7,6 +7,8 @@ import com.njuit.ti.report.domain.port.AnalysisDataReader;
 import com.njuit.ti.report.domain.port.FakeAnalysisDataReader;
 import com.njuit.ti.report.domain.port.ReportExporter;
 import com.njuit.ti.report.domain.repository.InMemoryAnnualReportRepository;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,11 +17,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -48,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>另加两条超出字面判据但必须有的：`format` 缺失/未知一律 `40001`（猜一个默认格式会让用户
  * 点了 PDF 却拿到 docx）；矩阵四角色校验（该行是负责人 ○、数据分析员 ●，其余 —）。
  */
+@ActiveProfiles("test")
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"
 })

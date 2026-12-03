@@ -1,0 +1,35 @@
+# =============================================================================
+# application-db.yml — 数据源配置（tasks 5.1.2）
+#
+# 模板取自 ti-system 的同名文件，只改三处：
+#   ① 账号 ti_governance（V2 的 B-2 段授 6 张自有表的 DML + job_post / post_skill_tag 只读；
+#      V5 追加 imp_row_result 只读，用于质量评分的分母）；
+#   ② 池名；
+#   ③ **没有 flyway 段**——迁移执行者唯一（plan 4.5 硬约束 4），本服务只读表结构。
+# =============================================================================
+
+spring:
+  datasource:
+    url: jdbc:mysql://${TI_DB_HOST:192.168.74.200}:${TI_DB_PORT:3306}/${TI_DB_NAME:talent_insight}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${TI_DB_USER:ti_governance}
+    password: ${TI_DB_PASSWORD:TiDev#2026}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: ti-governance-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+# 与其余五服务逐项一致：不一致会让同一张表在两个服务里出现两种 id 语义或两套逻辑删除条件。
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true

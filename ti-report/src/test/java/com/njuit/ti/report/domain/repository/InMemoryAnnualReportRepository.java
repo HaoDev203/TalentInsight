@@ -3,7 +3,6 @@ package com.njuit.ti.report.domain.repository;
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.report.domain.AnnualReport;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;

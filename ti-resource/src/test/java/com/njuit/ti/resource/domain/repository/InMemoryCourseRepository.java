@@ -3,7 +3,6 @@ package com.njuit.ti.resource.domain.repository;
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.resource.domain.Course;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;

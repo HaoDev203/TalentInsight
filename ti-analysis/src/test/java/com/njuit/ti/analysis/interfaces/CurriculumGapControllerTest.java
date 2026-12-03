@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * tasks 4.4.11 / 4.4.12：课程缺口分析（SCN-07、REQ-27、AC-33/34/35、plan 6.2）。
@@ -41,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(AnalysisTestFixtures.class)
 @DisplayName("4.4.11/4.4.12 课程缺口分析（REQ-27 · AC-33/34/35）")
+@ActiveProfiles("test")
 class CurriculumGapControllerTest {
 
     private static final String ANALYST_ID = "7";
@@ -167,11 +169,12 @@ class CurriculumGapControllerTest {
     }
 
     @Test
-    @DisplayName("权限：系统管理员与审计员不可读（矩阵该行无他们）")
+    @DisplayName("权限：安全管理员与审计员不可读，超管放行（D-37）")
     void rejectsNonBusinessRoles() throws Exception {
+        // 反例用 SEC_ADMIN：D-37 之后 SYS_ADMIN 放行，继续拿它当反例只会验到「超管能用」
         mockMvc.perform(get("/api/v1/analysis/curriculum-gap?" + WINDOW)
-                        .header("X-User-Id", "1")
-                        .header("X-User-Roles", "SYS_ADMIN")
+                        .header("X-User-Id", "2")
+                        .header("X-User-Roles", "SEC_ADMIN")
                         .header("X-User-Data-Scope", "ALL"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
@@ -182,6 +185,12 @@ class CurriculumGapControllerTest {
                         .header("X-User-Data-Scope", "LOG_READONLY"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
+
+        mockMvc.perform(get("/api/v1/analysis/curriculum-gap?" + WINDOW)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Roles", "SYS_ADMIN")
+                        .header("X-User-Data-Scope", "ALL"))
+                .andExpect(status().isOk());
     }
 
     /** 需求侧：10 个热度标签 + 5 个紧缺标签（阈值 3 以上，够归纳）。 */

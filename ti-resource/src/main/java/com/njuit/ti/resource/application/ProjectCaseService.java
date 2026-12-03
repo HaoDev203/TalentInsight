@@ -7,10 +7,10 @@ import com.njuit.ti.resource.domain.KnowledgePoint;
 import com.njuit.ti.resource.domain.ProjectCase;
 import com.njuit.ti.resource.domain.repository.KnowledgePointRepository;
 import com.njuit.ti.resource.domain.repository.ProjectCaseRepository;
-
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 项目案例维护与下载（tasks 3.6.6；SCN-06、REQ-24、AC-30/AC-60、DC-09、D-32）。
@@ -22,6 +22,7 @@ import java.util.Objects;
  * 无文件的案例显式 40901，不给空令牌。覆盖率分子口径由 `CoverageCalculator` 的
  * `ProjectCase.countable()` 承担，本服务不另写「有没有文件」的判断。
  */
+@Service
 public final class ProjectCaseService {
 
     private static final Duration DOWNLOAD_TTL = Duration.ofMinutes(5);

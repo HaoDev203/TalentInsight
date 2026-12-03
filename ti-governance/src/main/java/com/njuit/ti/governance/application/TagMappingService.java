@@ -12,10 +12,6 @@ import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.governance.domain.MappingBaseline;
 import com.njuit.ti.governance.domain.SkillTag;
 import com.njuit.ti.governance.domain.repository.SkillTagRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.core.io.ClassPathResource;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -27,6 +23,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
 
 /**
  * 外部技能词 → 课程技能标签的映射建议与人工确认（tasks 3.4.5/3.4.6；T-02、DC-06、BI-10）。
@@ -97,7 +96,11 @@ public final class TagMappingService {
             return new SuggestionBatch(List.copyOf(suggestions), null);
         }
 
-        ExtractResult result = llm.call(new LlmRequest(TEMPLATE_ID, requestJson(courses, pending)));
+        // 正文传空串 = 本模板尚未把 prompts/T-02.md 接入请求（plan 5.3.1 的已知偏差）。
+        // 客户端会因此显式降级，而不是只发一个 templateId 让模型瞎猜——猜出来的建议
+        // 与「抽取值」看起来一样，事后无法区分，比没有建议更危险。
+        ExtractResult result = llm.call(new LlmRequest(TEMPLATE_ID, "",
+                requestJson(courses, pending)));
         if (result.isUnavailable()) {
             return new SuggestionBatch(List.copyOf(suggestions), "模型不可用：" + result.reason());
         }

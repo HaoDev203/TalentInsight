@@ -61,7 +61,8 @@ public final class SkillExtractService {
             return List.of();
         }
 
-        ExtractResult result = llm.call(new LlmRequest(ExtractPrompt.TEMPLATE_ID, requestJson(sources)));
+        ExtractResult result = llm.call(new LlmRequest(ExtractPrompt.TEMPLATE_ID,
+                ExtractPrompt.TEXT, requestJson(sources)));
         if (result.isUnavailable()) {
             return allNotExtracted(sources, "模型不可用：" + result.reason());
         }

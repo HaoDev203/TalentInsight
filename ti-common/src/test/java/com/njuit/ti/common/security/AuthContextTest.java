@@ -129,6 +129,46 @@ class AuthContextTest {
     }
 
     @Test
+    @DisplayName("超管短路：SYS_ADMIN 通过任意角色闸门（spec v2.5 / D-37）")
+    void superAdminBypassesAnyRoleGate() {
+        AuthContext admin = AuthContext.fromClaims(
+                accessClaims(1001L, List.of("SYS_ADMIN"), DataScope.ALL.code()));
+
+        assertThat(admin.isSuperAdmin()).isTrue();
+        // 三个「只给单人/单域」的闸门都放行，且不抛异常
+        admin.requireAnyRole(RoleCode.DATA_ANALYST);
+        admin.requireAnyRole(RoleCode.AUDITOR);
+        admin.requireAnyRole(RoleCode.TEACHER, RoleCode.MAJOR_LEADER);
+    }
+
+    @Test
+    @DisplayName("超管不豁免数据范围：仍取令牌里的 dataScope，不因身份改成「全部」")
+    void superAdminDoesNotOverrideDataScope() {
+        // 若实现把超管短路写进了范围解析，这里会变成 ALL——那就是顺手绕过 BI-08
+        AuthContext admin = AuthContext.fromHeaders("1001", "SYS_ADMIN",
+                DataScope.LOG_READONLY.name());
+
+        assertThat(admin.isSuperAdmin()).isTrue();
+        assertThat(admin.dataScope()).isEqualTo(DataScope.LOG_READONLY);
+    }
+
+    @Test
+    @DisplayName("非超管仍被闸门拒绝：40301，文案列出白名单（D-37 未扩大其他角色）")
+    void nonSuperAdminStillRejected() {
+        AuthContext teacher = AuthContext.fromClaims(
+                accessClaims(1007L, List.of("TEACHER"),
+                        DataScope.CAMPUS_DETAIL_OUTSIDE_AGGREGATE.code()));
+
+        assertThat(teacher.isSuperAdmin()).isFalse();
+        assertThatExceptionOfType(BusinessException.class)
+                .isThrownBy(() -> teacher.requireAnyRole(RoleCode.DATA_ANALYST, RoleCode.AUDITOR))
+                .satisfies(ex -> {
+                    assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.NO_PERMISSION);
+                    assertThat(ex.getMessage()).contains("DATA_ANALYST", "AUDITOR");
+                });
+    }
+
+    @Test
     @DisplayName("身份头解析：逗号分隔的角色串与令牌 claim 同义（4.1.1 / 4.1.3）")
     void parsesFromHeaders() {
         AuthContext context = AuthContext.fromHeaders("1007", "TEACHER, MAJOR_LEADER",

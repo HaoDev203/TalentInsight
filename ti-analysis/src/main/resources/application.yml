@@ -5,11 +5,25 @@ server:
 spring:
   application:
     name: ti-analysis
+  # 数据源见 application-db.yml（tasks 5.1.3）：本服务拥有 mth_demand / post_skill_tag 的 DML，
+  # 其余对象经 V2/V3 视图只读。Nacos 注册与配置见 bootstrap.yml。
+  profiles:
+    include: db
   # 迁移执行者唯一：只有 ti-collection 跑 Flyway（plan 4.5 硬约束 4）。
-  # 本服务此刻还没引 DB 依赖（flyway-core 不在 classpath），此开关是"将来引入数据源后
-  # 仍不得执行迁移"的显式声明：七个服务同时启动会争 flyway_schema_history 的行锁，
-  # 表现为启动随机超时、偶发 FlywayException，且难以复现。
+  # 本服务不引 flyway-core；此开关是"将来引入数据源后仍不得执行迁移"的显式声明：
+  # 七个服务同时启动会争 flyway_schema_history 的行锁，表现为启动随机超时、偶发 FlywayException。
   flyway:
     enabled: false
 
 # Nacos 注册与配置见 1.4.2（bootstrap.yml）；当前不放，避免 bootstrap 上下文未启用时被静默忽略
+
+# AI 任务注册表（tasks 5.5.5 / plan 5.3.1、D-38）。
+# 只有真正会调模型的服务才开：任务池常驻线程与队列，网关和纯查询服务没理由背这份开销。
+# 线程数与队列刻意小：模型是外网慢调用，并发堆高了只会一起撞对端限流；
+# 队列满了明确回「排队已满」（409），不做无界排队——无界排队在界面上就是「点了没反应」。
+ti:
+  ai-task:
+    enabled: true
+    pool-size: 2
+    queue-capacity: 20
+    retention-minutes: 10

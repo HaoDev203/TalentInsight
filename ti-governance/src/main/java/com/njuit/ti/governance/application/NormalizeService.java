@@ -8,7 +8,6 @@ import com.njuit.ti.governance.domain.NormalizeMatcher;
 import com.njuit.ti.governance.domain.repository.JobTitleRepository;
 import com.njuit.ti.governance.domain.repository.PageSlice;
 import com.njuit.ti.governance.domain.repository.StandardPositionRepository;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;

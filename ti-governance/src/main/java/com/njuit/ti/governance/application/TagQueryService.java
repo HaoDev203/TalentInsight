@@ -5,10 +5,10 @@ import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.governance.domain.SkillTag;
 import com.njuit.ti.governance.domain.repository.PageSlice;
 import com.njuit.ti.governance.domain.repository.SkillTagRepository;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Service;
 
 /**
  * 未映射外部标签的列表查询（tasks 4.3.6；SCN-04、REQ-15、AC-20/AC-55、plan 6.2）。
@@ -25,6 +25,7 @@ import java.util.Map;
  * 排序，同一条标签可能在第 1 页和第 2 页各出现一次（页内重排破坏了游标的稳定性）。
  * 跨页按频次排必须把 `ORDER BY` 下推到 SQL，属 Phase 5 适配器。
  */
+@Service
 public final class TagQueryService {
 
     private final SkillTagRepository tags;

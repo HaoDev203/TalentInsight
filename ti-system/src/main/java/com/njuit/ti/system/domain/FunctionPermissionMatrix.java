@@ -23,6 +23,12 @@ import java.util.Set;
  *
  * <p>三员分立的持有/执行冲突不在这里：那是 {@link SeparationOfDutyValidator} 的职责（5 个核心
  * 权限点）。本类管的是全部 21 个功能点的细粒度级别，两者互不重复。
+ *
+ * <p><b>为什么 D-37 之后 SYS_ADMIN 列仍然是 DENY 为主</b>（2026-12-02，别"顺手修正"）：
+ * 超管的放行发生在 {@code AuthContext.requireAnyRole}，管的是**接口能不能进**；本类管的是
+ * **授权动作合不合法**——谁能申请某个权限点、谁能批。两者的语义不同，硬把它们对齐会把
+ * 「超管能看业务数据」升级成「超管能自己批自己的授权」，那正是 plan 7.2 说超管不该有的
+ * 新提权路径。所以本类保持 spec 4.4 原样，{@code GRANT_APPROVE} 对 SYS_ADMIN 仍是 PENDING。
  */
 public final class FunctionPermissionMatrix {
 

@@ -7,8 +7,8 @@ import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.governance.domain.DqIssue;
 import com.njuit.ti.governance.domain.repository.DqIssueRepository;
 import com.njuit.ti.governance.domain.repository.PageSlice;
-
 import java.util.List;
+import org.springframework.stereotype.Service;
 
 /**
  * 台账列表与处理（tasks 4.3.3；SCN-02、REQ-06/09、AC-12、plan 6.2）。
@@ -29,6 +29,7 @@ import java.util.List;
  * <p>「质量问题」的写动作在 spec 4.4 矩阵里没有单独一行，按「质量检测 / 清洗 / 评分」
  * 归数据分析员（仅该角色为 ●）；查看按「处理台账查看」那一行的 ○ 四角色。
  */
+@Service
 public final class DqIssueService {
 
     /** 单次认领/结案的结论上限，与 `dq_issue.handle_result` 的列宽（VARCHAR(500)）对齐。 */

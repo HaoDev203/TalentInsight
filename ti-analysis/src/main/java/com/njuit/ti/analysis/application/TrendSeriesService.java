@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * 趋势折线序列（tasks 3.3.12；SCN-03、REQ-13、AC-16/17/56）。
@@ -33,6 +34,7 @@ import java.util.Objects;
  *
  * <p>对应 tasks 3.3.12。
  */
+@Service
 public final class TrendSeriesService {
 
     /** AC-17 的提示文案（界面直接展示，不另做映射）。 */
