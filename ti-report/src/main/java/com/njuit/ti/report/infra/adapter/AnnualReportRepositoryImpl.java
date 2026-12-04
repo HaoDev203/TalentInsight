@@ -57,7 +57,11 @@ public class AnnualReportRepositoryImpl implements AnnualReportRepository {
         AnnualReportPO po = toPo(report);
         if (report.id() == null) {
             mapper.insert(po);
-            return report;
+            // 自增主键要带回领域对象：ReportGenerateService 在同一次生成里会 save 两次
+            // （先落「生成中」，再改状态落终态）。若这里返回的仍是 id=null 的原对象，
+            // 第二次 save 会再走 INSERT，撞 uk_report_year → 「Duplicate entry」500，
+            // 而第一次插入的行留在「生成中」，报告再也走不到终态。
+            return toDomain(po);
         }
         mapper.updateById(po);
         return report;

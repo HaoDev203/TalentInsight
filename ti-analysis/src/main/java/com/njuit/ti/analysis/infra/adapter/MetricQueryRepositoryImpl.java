@@ -13,13 +13,16 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * 指标取数的真库实现（tasks 5.1.3）。
  *
- * <p><b>只实现 4 个有授权数据源的口径</b>，其余显式抛 {@link UnsupportedOperationException}，
+ * <p><b>只实现有授权数据源的口径</b>，其余显式抛 {@link UnsupportedOperationException}，
  * 由 {@code MetricBatchService#batch} 逐项降级为 {@code MetricValue.uncomputable(reason)}。
  * 这不是「留空待补」：城市 / 赛道 / 薪资 / 学历 / 经验 / 导入质量所需的列在
  * {@code ent_enterprise} / {@code job_post} 上，而 V2 只给 ti_analysis 授了三个分析视图
@@ -30,7 +33,11 @@ import java.util.Map;
 @Repository
 public class MetricQueryRepositoryImpl implements MetricQueryRepository {
 
+    /** 明细行里「核心技能」展示几个。多于 3 个会把表格撑成多行，D-23 只要四列。 */
+    private static final int CORE_SKILLS_LIMIT = 3;
+
     private final AnalysisQueryMapper mapper;
+    private final PositionDetailRanker ranker = new PositionDetailRanker();
 
     public MetricQueryRepositoryImpl(AnalysisQueryMapper mapper) {
         this.mapper = mapper;
@@ -45,10 +52,17 @@ public class MetricQueryRepositoryImpl implements MetricQueryRepository {
         long span = ChronoUnit.MONTHS.between(f, t) + 1;
         YearMonth prevTo = f.minusMonths(1);
         YearMonth prevFrom = prevTo.minusMonths(span - 1);
+        // 三个数必须用同一组筛选条件，否则「本期 252 / 同期 30」比的是两个人群，
+        // 同比就会凭空冒出一个假涨幅（BI-11 的同一个坑）。
+        Long enterpriseId = filter.enterpriseId();
+        Long positionId = filter.stdPositionId();
+        Long skillTagId = filter.skillTagId();
         return new MetricCalculator.PositionCounts(
-                mapper.countPosts(from, to),
-                mapper.countPosts(text(f.minusMonths(12)), text(t.minusMonths(12))),
-                mapper.countPosts(text(prevFrom), text(prevTo)));
+                mapper.countPostsFiltered(from, to, enterpriseId, positionId, skillTagId),
+                mapper.countPostsFiltered(text(f.minusMonths(12)), text(t.minusMonths(12)),
+                        enterpriseId, positionId, skillTagId),
+                mapper.countPostsFiltered(text(prevFrom), text(prevTo),
+                        enterpriseId, positionId, skillTagId));
     }
 
     @Override
@@ -127,7 +141,63 @@ public class MetricQueryRepositoryImpl implements MetricQueryRepository {
 
     @Override
     public List<PositionDetailRanker.PositionDetail> loadPositionDetails(MetricFilter filter, int topN) {
-        throw unsupported("岗位明细排行", "需 v_title_for_analysis 与 v_post_for_analysis join 并计算同比，本期未接入");
+        String from = monthText(filter.from());
+        String to = monthText(filter.to());
+        YearMonth f = yearMonth(filter.from());
+        YearMonth t = yearMonth(filter.to());
+        Long enterpriseId = filter.enterpriseId();
+        Long positionId = filter.stdPositionId();
+        Long skillTagId = filter.skillTagId();
+
+        List<Map<String, Object>> currentRows = mapper.positionDemand(
+                from, to, enterpriseId, positionId, skillTagId, topN);
+        if (currentRows.isEmpty()) {
+            // 没有已归一的岗位 = 排行确实是空的（不是没算），返回空列表由前端渲染「无数据」。
+            // 未归一的帖子数由总量那格体现，差额见 tasks P-84 ④。
+            return List.of();
+        }
+
+        // 同期不按同一个 topN 取：今年挤进前 5、去年排第 8 的岗位，若同期也 limit topN
+        // 就查不到，会被误判成「基数为 0」，同比从「涨了」变成「不可计算」。
+        Map<String, Long> samePeriodLastYear = demandByName(mapper.positionDemand(
+                text(f.minusMonths(12)), text(t.minusMonths(12)),
+                enterpriseId, positionId, skillTagId, Integer.MAX_VALUE));
+        Map<String, List<String>> coreSkills = skillsByPosition(mapper.positionSkills(
+                from, to, enterpriseId, positionId, skillTagId));
+
+        List<PositionDetailRanker.PositionRankInput> inputs = new ArrayList<>(currentRows.size());
+        for (Map<String, Object> row : currentRows) {
+            String name = String.valueOf(SqlValues.raw(row, "position_name"));
+            inputs.add(new PositionDetailRanker.PositionRankInput(
+                    name,
+                    SqlValues.num(row, "demand_count"),
+                    samePeriodLastYear.getOrDefault(name, 0L),
+                    coreSkills.getOrDefault(name, List.of())));
+        }
+        List<PositionDetailRanker.PositionDetail> ranked = ranker.rank(inputs);
+        return ranked.size() > topN ? List.copyOf(ranked.subList(0, topN)) : ranked;
+    }
+
+    private static Map<String, Long> demandByName(List<Map<String, Object>> rows) {
+        Map<String, Long> byName = new HashMap<>();
+        for (Map<String, Object> row : rows) {
+            byName.put(String.valueOf(SqlValues.raw(row, "position_name")),
+                    SqlValues.num(row, "demand_count"));
+        }
+        return byName;
+    }
+
+    /** 每岗位取前 {@value #CORE_SKILLS_LIMIT} 个技能；SQL 已按出现帖子数降序排好。 */
+    private static Map<String, List<String>> skillsByPosition(List<Map<String, Object>> rows) {
+        Map<String, List<String>> byName = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            String position = String.valueOf(SqlValues.raw(row, "position_name"));
+            List<String> skills = byName.computeIfAbsent(position, key -> new ArrayList<>());
+            if (skills.size() < CORE_SKILLS_LIMIT) {
+                skills.add(String.valueOf(SqlValues.raw(row, "skill_name")));
+            }
+        }
+        return byName;
     }
 
     @Override

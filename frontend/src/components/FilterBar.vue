@@ -24,7 +24,8 @@ import { useRoute, useRouter } from 'vue-router'
 interface FilterState {
   startDate: string | null
   endDate: string | null
-  regionCode: string | null
+  /** 区域维度本期不做（tasks 5.1.3 P-84）：字段保留只为兼容既有调用方，恒为 null。 */
+  regionCode?: string | null
   topN: number
   enterpriseId?: string | null
   positionId?: string | null
@@ -38,7 +39,6 @@ interface Option {
 
 const props = defineProps<{
   modelValue: FilterState
-  regionOptions?: Option[]
   enterpriseOptions?: Option[]
   positionOptions?: Option[]
   tagOptions?: Option[]
@@ -52,8 +52,8 @@ const emit = defineEmits<{
 const route = useRoute()
 const router = useRouter()
 
-/** URL 上的六个键；与页面其它 query 参数互不覆盖。 */
-const FILTER_KEYS = ['region', 'enterprise', 'position', 'tag', 'from', 'to'] as const
+/** URL 上的五个键；与页面其它 query 参数互不覆盖。`region` 已随区域维度下线（P-84）。 */
+const FILTER_KEYS = ['enterprise', 'position', 'tag', 'from', 'to'] as const
 
 function queryValue(value: unknown): string | null {
   if (typeof value === 'string') {
@@ -65,7 +65,7 @@ function queryValue(value: unknown): string | null {
   return null
 }
 
-/** URL 里出现任一筛选键就认为这次是从分享地址进来的，六个键一律以 URL 为准。 */
+/** URL 里出现任一筛选键就认为这次是从分享地址进来的，五个键一律以 URL 为准。 */
 function readInitial(): FilterState {
   const q = route.query
   if (!FILTER_KEYS.some((key) => key in q)) {
@@ -75,7 +75,7 @@ function readInitial(): FilterState {
     ...props.modelValue,
     startDate: queryValue(q.from),
     endDate: queryValue(q.to),
-    regionCode: queryValue(q.region),
+    regionCode: null,
     enterpriseId: queryValue(q.enterprise),
     positionId: queryValue(q.position),
     tagId: queryValue(q.tag),
@@ -91,7 +91,6 @@ const draft = reactive<FilterState>(readInitial())
  */
 const initialModel = { ...props.modelValue }
 
-const regionOptions = computed(() => props.regionOptions ?? [])
 const enterpriseOptions = computed(() => props.enterpriseOptions ?? [])
 const positionOptions = computed(() => props.positionOptions ?? [])
 const tagOptions = computed(() => props.tagOptions ?? [])
@@ -119,7 +118,6 @@ function writeUrl(): void {
       query[key] = value
     }
   }
-  put('region', draft.regionCode)
   put('enterprise', draft.enterpriseId)
   put('position', draft.positionId)
   put('tag', draft.tagId)
@@ -156,7 +154,6 @@ function reset(): void {
   })
   onFieldChange()
 }
-
 // 父组件（跨页 store）改了筛选态时同步回本地草稿，不反向 emit，避免循环
 watch(
   () => props.modelValue,
@@ -175,16 +172,6 @@ watch(
 <template>
   <div class="filter-bar">
     <div class="grid">
-      <label class="field">
-        <span class="field-label">区域</span>
-        <select v-model="draft.regionCode" @change="onFieldChange">
-          <option :value="null">不限</option>
-          <option v-for="opt in regionOptions" :key="opt.value" :value="opt.value">
-            {{ opt.label }}
-          </option>
-        </select>
-      </label>
-
       <label class="field">
         <span class="field-label">企业</span>
         <select v-model="draft.enterpriseId" @change="onFieldChange">

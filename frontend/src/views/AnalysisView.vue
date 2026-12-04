@@ -3,31 +3,28 @@ import { computed, onBeforeUnmount, onMounted, reactive, watch } from 'vue'
 import FilterBar from '@/components/FilterBar.vue'
 import DataTable from '@/components/DataTable.vue'
 import MetricCard from '@/components/MetricCard.vue'
-import RegionDrilldown from '@/components/RegionDrilldown.vue'
-import {
-  DISTRIBUTIONS_UNAVAILABLE,
-  getDistributions,
-  getRegionDrilldown,
-  getSummary,
-} from '@/api/query'
-import type { RegionDrilldownParams, SummaryParams } from '@/api/query'
+import { getSummary } from '@/api/query'
+import type { SummaryParams } from '@/api/query'
 import { useAsync } from '@/composables/useAsync'
 import { DEFAULT_RANGE_LABEL, useFilterStore } from '@/stores/filter'
-import type { DimensionSummaryVO, RegionDrilldownVO } from '@/types/api.generated'
+import type { DimensionSummaryVO } from '@/types/api.generated'
 
 /**
- * 6.4.2 查询分析：五维组合 + 汇总表 + 分布图 + 省→市下钻。
+ * 6.4.2 查询分析：五维组合 + 岗位需求总数 + 岗位需求排行。
  *
- * <p><b>汇总与分布同源一次请求（BI-11）。</b>页面只对 `getSummary` 发一次请求，
- * 汇总表与分布区共用同一份响应，不各调一次接口；分布类取数端点后端根本没提供
- * （P-35），因此分布区只登记原因，不生成空数组，也不画一条全零分布图。
+ * <p><b>只保留两块（tasks 5.1.3 P-84，2026-12-04 用户裁决）。</b>分布图与省→市下钻
+ * 本期不做、入口与卡片已移除：分布类端点后端从未提供（P-35），下钻依赖
+ * `countByCity` 而分析视图未暴露城市列（`job_post.work_city` 不在授权对象内）。
+ * 区域维度同样不做——筛选栏的区域下拉已一并去掉，留一个筛了不生效的下拉，
+ * 比报错更难发现。后端两个方法仍抛 `UnsupportedOperationException`，作为缺口记录。
  *
  * <p><b>时间窗必选，默认已给、空态显式。</b>默认区间来自 `stores/filter.ts` 的
  * 「近 12 个自然月」（对齐 AC-13），首屏直接出数；起止被清空才停在提示态、不发请求。
  * 组合条件下无结果时显示「无符合条件数据」并回显区间，而不是把空列表渲染成一张全零表。
  *
- * <p><b>下钻不丢筛选。</b>`RegionDrilldown` 回抛的 `filters` 原样随 `getRegionDrilldown`
- * 下发；合计不等与后端 `warnings` 都在页面上显式可见。
+ * <p><b>排行与总数会对不上，这是对的。</b>未归一（`std_position_id IS NULL`）的帖子
+ * 计入总数、进不了排行（BI-04），所以「排行合计 &lt; 总数」。差额必须在页面上说明，
+ * 否则看起来像算错——这一行不是装饰，是口径的一部分。
  */
 interface FilterDraft {
   startDate: string | null
@@ -43,6 +40,7 @@ const filter = useFilterStore()
 const draft = reactive<FilterDraft>({
   startDate: filter.state.startDate,
   endDate: filter.state.endDate,
+  // 区域维度本期不做（P-84）：字段保留只为兼容 FilterBar 的入参形状，恒为 null
   regionCode: filter.state.regionCode,
   topN: filter.state.topN,
   enterpriseId: null,
@@ -59,24 +57,10 @@ function month(value: string | null): string | undefined {
   return value ? value.slice(0, 7) : undefined
 }
 
-/** 分布取数显式不可用：调用即抛原因，不返回空数组冒充「这段时间没有分布」。 */
-const distributionsReason = (() => {
-  try {
-    getDistributions()
-    return DISTRIBUTIONS_UNAVAILABLE
-  } catch (err) {
-    return err instanceof Error ? err.message : DISTRIBUTIONS_UNAVAILABLE
-  }
-})()
-
 const summary = useAsync<DimensionSummaryVO, SummaryParams>((signal, params) =>
   getSummary(params ?? {}, signal),
 )
-const drill = useAsync<RegionDrilldownVO, RegionDrilldownParams>((signal, params) =>
-  getRegionDrilldown(params ?? {}, signal),
-)
 const summaryState = summary.state
-const drillState = drill.state
 
 function load(): void {
   if (!hasTimeRange.value) {
@@ -86,7 +70,6 @@ function load(): void {
   void summary.run({
     from: month(draft.startDate),
     to: month(draft.endDate),
-    region: draft.regionCode ?? undefined,
     enterpriseId: draft.enterpriseId ?? undefined,
     positionId: draft.positionId ?? undefined,
     tagId: draft.tagId ?? undefined,
@@ -126,7 +109,6 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   summary.cancel()
-  drill.cancel()
 })
 
 const columns = [
@@ -137,7 +119,7 @@ const columns = [
   { key: 'coreSkills', label: '核心技能' },
 ]
 
-/** 同比不可计算时显示原因文案，不落 0。表头不含分级字段（D-23 已移出）。 */
+/** 同比不可计算时只在「同比」列标「不可计算」，具体原因归「同比原因」列，不重复两遍。 */
 const rows = computed<Record<string, unknown>[]>(() =>
   (summary.state.value.data?.ranking ?? []).map((r) => {
     const rawYoy: unknown = r.yoy
@@ -147,7 +129,7 @@ const rows = computed<Record<string, unknown>[]>(() =>
       yoy:
         typeof rawYoy === 'number' && Number.isFinite(rawYoy)
           ? rawYoy
-          : r.yoyReason || '不可计算',
+          : '不可计算',
       yoyReason: r.yoyReason,
       coreSkills: r.coreSkills,
     }
@@ -161,32 +143,27 @@ const isEmpty = computed(() => {
   return !s.loading && !s.error && s.data !== null && rows.value.length === 0
 })
 
-const currentFilters = computed<Record<string, string | null>>(() => ({
-  from: month(draft.startDate) ?? null,
-  to: month(draft.endDate) ?? null,
-  region: draft.regionCode,
-  enterpriseId: draft.enterpriseId,
-  positionId: draft.positionId,
-  tagId: draft.tagId,
-}))
+/** 排行合计：需求数在 JSON 里是字符串（Long → String，避免前端精度丢失）。 */
+const rankedTotal = computed(() =>
+  rows.value.reduce((sum, row) => sum + Number(row.demandCount ?? 0), 0),
+)
 
-const filterText = computed(() => {
-  const parts = Object.entries(currentFilters.value).filter(([, v]) => v !== null && v !== '')
-  return parts.length ? parts.map(([k, v]) => `${k}=${v}`).join('、') : '未设置筛选条件'
+/**
+ * 未计入排行的差额。总数含「未归一」与「所属标准岗位已停用」两类帖子，排行只含
+ * 可归一的在用岗位，两者不相等是设计的结果（BI-04）；差额为 0 时不渲染，避免
+ * 正确情形下也多一行噪音。
+ */
+const unrankedNote = computed(() => {
+  const total = positionCount.value?.value
+  if (typeof total !== 'number') {
+    return ''
+  }
+  const gap = Math.round(total) - rankedTotal.value
+  if (gap <= 0) {
+    return ''
+  }
+  return `另有 ${gap} 条岗位未计入排行（未归一到标准岗位，或所属标准岗位已停用，仍计入总数）；排行合计 ${rankedTotal.value}。`
 })
-
-const drillWarnings = computed(() => drill.state.value.data?.warnings ?? [])
-
-function onDrill(payload: { region: string; filters: Record<string, string | null> }): void {
-  const f = payload.filters
-  void drill.run({
-    region: payload.region || draft.regionCode || undefined,
-    from: f.from ?? month(draft.startDate),
-    to: f.to ?? month(draft.endDate),
-    positionId: f.positionId ?? undefined,
-    tagId: f.tagId ?? undefined,
-  })
-}
 </script>
 
 <template>
@@ -194,7 +171,7 @@ function onDrill(payload: { region: string; filters: Record<string, string | nul
     <header class="head">
       <h2 class="title">查询分析</h2>
       <p class="subtitle">
-        五维组合查询；默认按{{ DEFAULT_RANGE_LABEL }}（{{ windowText }}）取数，汇总表与分布区共用一次取数，省→市下钻携带当前筛选条件。
+        按{{ DEFAULT_RANGE_LABEL }}（{{ windowText }}）取数；可按企业、岗位、技能筛选，查看该条件下的岗位需求总数与需求排行。
       </p>
     </header>
 
@@ -211,7 +188,7 @@ function onDrill(payload: { region: string; filters: Record<string, string | nul
         加载失败：{{ summaryState.error }}
       </p>
       <p v-else-if="isEmpty" class="state" role="status">
-        当前区间（{{ windowText }}）无符合条件数据，可调整时间范围后重新查询。
+        当前区间（{{ windowText }}）无符合条件数据，可调整筛选条件后重新查询。
       </p>
 
       <template v-else>
@@ -219,30 +196,8 @@ function onDrill(payload: { region: string; filters: Record<string, string | nul
           <MetricCard v-if="positionCount" title="岗位需求总数" :metric="positionCount" />
           <DataTable :columns="columns" :rows="rows" empty-text="无符合条件数据" />
         </div>
+        <p v-if="unrankedNote" class="note">{{ unrankedNote }}</p>
       </template>
-
-      <section class="block">
-        <h3 class="block-title">分布图</h3>
-        <div class="unavailable" role="status">
-          <p class="unavailable-title">{{ distributionsReason }}</p>
-          <p class="unavailable-note">
-            后端未提供分布类取数端点；此处不生成空数组，也不画全零分布图冒充「没有分布数据」。
-          </p>
-        </div>
-      </section>
-
-      <RegionDrilldown
-        :drilldown="drillState.data"
-        :filters="currentFilters"
-        :province="draft.regionCode"
-        :loading="drillState.loading"
-        :error="drillState.error"
-        @drilldown="onDrill"
-      />
-      <p class="drill-note">下钻携带筛选条件：{{ filterText }}</p>
-      <div v-if="drillWarnings.length" class="warnings" role="status">
-        <p v-for="(w, i) in drillWarnings" :key="i">后端告警：{{ w }}</p>
-      </div>
     </template>
   </section>
 </template>
@@ -309,60 +264,10 @@ function onDrill(payload: { region: string; filters: Record<string, string | nul
   align-items: start;
 }
 
-.block {
-  margin-top: var(--ti-space-4);
-  padding: var(--ti-space-4);
-  background: var(--ti-color-bg-elevated);
-  border: 1px solid var(--ti-color-border);
-  border-radius: var(--ti-radius-md);
-}
-
-.block-title {
-  margin: 0 0 var(--ti-space-3);
-  font-size: var(--ti-font-md);
-  font-weight: 600;
-  color: var(--ti-color-text);
-}
-
-.unavailable {
-  padding: var(--ti-space-3);
-  border-radius: var(--ti-radius-sm);
-  background: var(--ti-color-warning-bg);
-  color: var(--ti-color-warning-text);
-}
-
-.unavailable-title {
-  margin: 0;
-  font-size: var(--ti-font-md);
-  font-weight: 600;
-}
-
-.unavailable-note {
-  margin: var(--ti-space-1) 0 0;
-  font-size: var(--ti-font-sm);
-}
-
-.analysis > :deep(.drill) {
-  margin-top: var(--ti-space-4);
-}
-
-.drill-note {
+.note {
   margin: var(--ti-space-3) 0 0;
   font-size: var(--ti-font-sm);
   color: var(--ti-color-text-secondary);
-}
-
-.warnings {
-  margin-top: var(--ti-space-3);
-  padding: var(--ti-space-2) var(--ti-space-3);
-  border-radius: var(--ti-radius-sm);
-  background: var(--ti-color-warning-bg);
-  color: var(--ti-color-warning-text);
-  font-size: var(--ti-font-sm);
-}
-
-.warnings p {
-  margin: 0;
 }
 
 @media (max-width: 900px) {

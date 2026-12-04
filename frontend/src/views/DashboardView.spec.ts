@@ -609,18 +609,19 @@ describe('6.4 查询与下钻', () => {
     wrapper.unmount()
   })
 
-  it('首屏 summary 恰一次；分布端点显式说明，不伪造空数组或全零分布', async () => {
+  it('首屏 summary 恰一次；分布与下钻已下线，不再调用被移除的端点（P-84）', async () => {
     const pinia = createPinia()
     withTimeRange(pinia)
     const wrapper = mountAnalysis(pinia)
     await flushPromises()
 
     expect(getSummary).toHaveBeenCalledTimes(1)
-    expect(getDistributions).toHaveBeenCalled()
+    // 两个模块已删除：既不预演分布失败，也不发起省→市下钻
+    expect(getDistributions).not.toHaveBeenCalled()
+    expect(queryDrilldown).not.toHaveBeenCalled()
     const text = wrapper.text()
-    expect(text).toContain(DISTRIBUTIONS_UNAVAILABLE)
-    expect(text).toContain('不生成空数组')
-    expect(text).not.toContain('图表数据')
+    expect(text).not.toContain('分布图')
+    expect(text).not.toContain('下钻')
     expect(text).not.toContain('紧缺指数')
     expect(text).not.toContain('紧缺状态')
     wrapper.unmount()
@@ -637,21 +638,36 @@ describe('6.4 查询与下钻', () => {
     wrapper.unmount()
   })
 
-  it('下钻携带筛选条件，warnings 与合计不一致告警可见', async () => {
+  it('未计入排行的岗位仍进总数，差额在页面上说明（BI-04）', async () => {
+    // 总数 10、排行合计 8：差额 2 条是未归一/所属岗位停用的帖子，必须显式说明
+    vi.mocked(getSummary).mockResolvedValue({
+      positionCount: metric({ value: 10 }),
+      ranking: [
+        {
+          positionName: '运维工程师',
+          demandCount: '6',
+          yoy: null as unknown as number,
+          yoyReason: '基数为0',
+          coreSkills: ['SQL'],
+        },
+        {
+          positionName: '数据分析师',
+          demandCount: '2',
+          yoy: null as unknown as number,
+          yoyReason: '基数为0',
+          coreSkills: [],
+        },
+      ],
+      activeDimensions: ['时间'],
+    })
     const pinia = createPinia()
     withTimeRange(pinia)
     const wrapper = mountAnalysis(pinia)
     await flushPromises()
-    await wrapper.find('button.btn').trigger('click')
-    await flushPromises()
 
-    expect(queryDrilldown).toHaveBeenCalledTimes(1)
-    const [params] = vi.mocked(queryDrilldown).mock.calls[0]
-    expect(params).toMatchObject({ from: '2026-01', to: '2026-03' })
     const text = wrapper.text()
-    expect(text).toContain('下钻携带筛选条件')
-    expect(text).toContain('后端告警：部分市级样本未判定')
-    expect(text).toContain('不一致')
+    expect(text).toContain('另有 2 条岗位未计入排行')
+    expect(text).toContain('排行合计 8')
     wrapper.unmount()
   })
 })
