@@ -7,21 +7,24 @@ import type {
   UserRequest,
   UserVO,
 } from '@/types/api.generated'
-import service, { type PageParams, unavailable } from './request'
+import service, { type PageParams } from './request'
 
 /**
  * 系统域客户端：`UserController`、`RoleController`、`ParamController`、
  * `AuditController` 的真实端点。
  *
- * <p><b>三处刻意不做</b>：
+ * <p><b>两处刻意不做</b>：
  * <ul>
- *   <li>`/system/perm-requests`（权限申请）与授权审批没有 Controller（tasks 4.7
- *       只落了用户/角色/参数/日志四个 Controller），显式登记为不可用；</li>
  *   <li>`PUT /system/params` 不做：`ParamController` 本期只读（P-66），
  *       参数变更的留痕归后续阶段，这里不提前造一个写接口；</li>
  *   <li>改密没有端点，登记在 `auth.ts` 的 `changePassword`。</li>
  * </ul>
- * 不提供函数就不会有人误以为它们可用；显式不可用的两个函数则让调用方拿到原因而不是空数组。
+ * 不提供函数就不会有人误以为它们可用。
+ *
+ * <p><b>权限申请与授权审批已整块裁撤（spec v2.7）</b>：`/system/perm-requests`
+ * 从未有 Controller，前端也不再保留「显式不可用」的占位函数——占位函数的意义是
+ * 让调用方拿到原因，而此刻已没有调用方（页面一并删除）。留一个没人调的
+ * `listApprovals()` 只会让下一个人以为「接口快好了」。
  */
 
 export interface OpLogQueryParams {
@@ -90,20 +93,4 @@ export function exportOpLogs(
     responseType: 'blob',
     signal,
   })
-}
-
-/** 后端未提供权限申请 Controller（`/system/perm-requests` 无端点）。 */
-export const PERMS_UNAVAILABLE = '后端未提供权限申请 Controller（/system/perm-requests 无端点）'
-
-/** 后端未提供授权审批 Controller（审批页无可用端点）。 */
-export const APPROVALS_UNAVAILABLE = '后端未提供授权审批 Controller（审批页无可用端点）'
-
-/** 权限申请列表：显式不可用，不返回空数组冒充「没有申请」。 */
-export function listPermRequests(): never {
-  return unavailable(PERMS_UNAVAILABLE)
-}
-
-/** 授权审批列表：显式不可用，不返回空数组冒充「没有待办」。 */
-export function listApprovals(): never {
-  return unavailable(APPROVALS_UNAVAILABLE)
 }

@@ -27,10 +27,15 @@ const user = useUserStore()
 const form = reactive({ username: '', password: '' })
 const submitting = ref(false)
 
-/** 角色 → 首屏。未登记角色一律回看板，不猜、不挑一个权限更大的页面。 */
+/**
+ * 角色 → 首屏。未登记角色一律回看板，不猜、不挑一个权限更大的页面。
+ *
+ * <p><b>SEC_ADMIN 不再单列</b>：它原先唯一的入口 `/system/approvals` 已随授权审批
+ * 整块裁撤（后端无 Controller、前端无页面，spec v2.7）。此时若仍指向该路径，
+ * 安全管理员一登录就落到 404→看板，白屏一闪；直接走兜底更诚实。
+ */
 const FIRST_SCREEN: Record<string, string> = {
   SYS_ADMIN: '/system/users',
-  SEC_ADMIN: '/system/approvals',
   AUDITOR: '/system/audit-logs',
   MAJOR_LEADER: '/resource/curriculum-gap',
   TEACHER: '/dashboard',

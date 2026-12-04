@@ -198,38 +198,12 @@ const routes: RouteRecordRaw[] = [
         } satisfies RouteMeta,
       },
       {
-        path: 'reports',
-        name: 'reports',
-        component: () => import('@/views/ReportView.vue'),
-        meta: {
-          title: '年度报告',
-          group: '分析',
-          inMenu: true,
-          icon: 'Document',
-          order: 50,
-          roles: ['MAJOR_LEADER', 'DATA_ANALYST', 'SYS_ADMIN'],
-        } satisfies RouteMeta,
-      },
-      {
         path: 'system/users',
         name: 'system-users',
         component: () => import('@/views/UserRoleView.vue'),
         meta: { title: '账号与角色', group: '系统', inMenu: true,
           icon: 'User',
           order: 10, roles: ['SYS_ADMIN'] } satisfies RouteMeta,
-      },
-      {
-        path: 'system/approvals',
-        name: 'system-approvals',
-        component: () => import('@/views/ApprovalView.vue'),
-        meta: {
-          title: '授权审批',
-          group: '系统',
-          inMenu: true,
-          icon: 'Stamp',
-          order: 20,
-          roles: ['SEC_ADMIN', 'SYS_ADMIN'],
-        } satisfies RouteMeta,
       },
       {
         path: 'system/params',
