@@ -43,6 +43,20 @@ spring:
           predicates:
             - Path=/api/v1/system/**
 
+        # ---- 文件下载（v4.71 / P-88 补）----
+        # 这条路由此前**根本不存在**：`DownloadTicketVO.location` 一直返回
+        # `/api/v1/files/{token}`，但网关只有 6 条业务前缀路由，前端拿着这个地址去取文件
+        # 必然 404。长期没人发现，是因为案例库里没有一份真实文件（`project_case` 全空、
+        # 导入也没有解析产物）；上传通道补上后第一次真实下载就暴露了。
+        # 转发给 ti-resource：只有它注册了 FileStorage Bean（ResourceConfig），
+        # 令牌也由它签发（DownloadTokenService 与存储实现同在一个服务内）。
+        # 网关鉴权仍生效：本路径**不在** PublicPaths 白名单里，请求必须带 JWT；
+        # 短时令牌是第二道校验（`DownloadTokenService.verify`），两道都过才出字节。
+        - id: files
+          uri: lb://ti-resource
+          predicates:
+            - Path=/api/v1/files/**
+
         # 共 7 条？不——只有 6 条业务路由，因为项目只有 6 个业务服务
         # （ti-collection/governance/analysis/resource/report/system，端口 8101~8106）。
         # tasks 1.4.1 判据写的「7 条 lb:// 路由」把 7 个启动类当成了 7 个业务服务，

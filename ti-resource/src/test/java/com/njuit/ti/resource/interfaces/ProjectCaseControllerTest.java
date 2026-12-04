@@ -9,6 +9,7 @@ import com.njuit.ti.resource.domain.repository.InMemoryCourseRepository;
 import com.njuit.ti.resource.domain.repository.InMemoryKnowledgePointRepository;
 import com.njuit.ti.resource.domain.repository.InMemoryProjectCaseRepository;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,13 +19,16 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -75,6 +79,9 @@ class ProjectCaseControllerTest {
     @Autowired
     private InMemoryProjectCaseRepository caseRepository;
 
+    @Autowired
+    private com.njuit.ti.resource.infra.storage.FakeFileStorage fileStorage;
+
     @BeforeEach
     void reset() {
         courseRepository.clear();
@@ -114,6 +121,72 @@ class ProjectCaseControllerTest {
                 .andExpect(jsonPath("$.data[0].knowledgePointIds[0]").value((int) pointId))
                 // 4.5.4 判据：响应不含磁盘绝对路径
                 .andExpect(jsonPath("$.data[0].storagePath").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("上传：字节落盘后案例可检索、可下载，路径不外泄（v4.71 / P-88）")
+    void uploadStoresFileAndCreatesCase() throws Exception {
+        long courseId = course("Java 程序设计");
+        long pointId = point(courseId, "KP-SE-01");
+
+        mockMvc.perform(multipart("/api/v1/resource/project-cases/upload")
+                        .file(new MockMultipartFile("file", "order.pdf", "application/pdf",
+                                "订单系统实验指导".getBytes(StandardCharsets.UTF_8)))
+                        .param("name", "电商订单系统")
+                        .param("resourceType", "案例文档")
+                        .param("industryScene", "电商")
+                        .param("kpIds", String.valueOf(pointId))
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.caseId").value("1"));
+
+        // 存储确实被调用：相对路径由 FileStorage 决定，本层不拼也不透出
+        assertThat(fileStorage.storedFiles()).containsExactly("order.pdf");
+
+        mockMvc.perform(get("/api/v1/resource/project-cases")
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("电商订单系统"))
+                .andExpect(jsonPath("$.data[0].downloadable").value(true))
+                .andExpect(jsonPath("$.data[0].storagePath").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("上传：未关联知识点 40001（换 Content-Type 也不能绕过 DC-09）")
+    void uploadRejectsCaseWithoutKnowledgePoint() throws Exception {
+        mockMvc.perform(multipart("/api/v1/resource/project-cases/upload")
+                        .file(new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[]{1, 2, 3}))
+                        .param("name", "空关联案例")
+                        .param("resourceType", "案例文档")
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(containsString("关联至少 1 个知识技能点")));
+    }
+
+    @Test
+    @DisplayName("上传：教师无写权限 40301（写操作只归专业负责人）")
+    void uploadRequiresWriterRole() throws Exception {
+        long courseId = course("Java 程序设计");
+        long pointId = point(courseId, "KP-SE-01");
+
+        mockMvc.perform(multipart("/api/v1/resource/project-cases/upload")
+                        .file(new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[]{1}))
+                        .param("name", "教师上传")
+                        .param("resourceType", "案例文档")
+                        .param("kpIds", String.valueOf(pointId))
+                        .header("X-User-Id", TEACHER_ID)
+                        .header("X-User-Roles", TEACHER_ROLES)
+                        .header("X-User-Data-Scope", TEACHER_SCOPE))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
     }
 
     @Test

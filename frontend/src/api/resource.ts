@@ -12,6 +12,7 @@ import type {
   SuggestionVO,
 } from '@/types/api.generated'
 import service, { type PageParams } from './request'
+import type { AxiosProgressEvent } from 'axios'
 
 /**
  * 课程与资源客户端：`CourseController`、`KnowledgePointController`、
@@ -94,12 +95,46 @@ export function createProjectCase(request: ProjectCaseRequest): Promise<{ caseId
   return service.post<unknown, { caseId: string }>('/resource/project-cases', request)
 }
 
+/**
+ * 上传新案例：`POST /resource/project-cases/upload`（multipart）→ `{ caseId }`。
+ *
+ * <p>与 {@link createProjectCase} 的分工：那个只登记「文件已在存储里」的元信息，
+ * 这个**自己带文件**。界面上传走这条——调用方不需要知道存储结构，也拿不到磁盘路径
+ * （路径由服务端 `FileStorage.store` 生成并直接落库）。
+ *
+ * <p>用 `FormData` 而不是 JSON：字节无法安全地塞进 JSON（base64 会把 20MB 撑成 27MB，
+ * 还要额外处理编码），multipart 是浏览器原生能力。
+ */
+export function uploadProjectCase(
+  form: FormData,
+  onUploadProgress?: (event: AxiosProgressEvent) => void,
+): Promise<{ caseId: string }> {
+  return service.post<unknown, { caseId: string }>('/resource/project-cases/upload', form, {
+    onUploadProgress,
+  })
+}
+
 /** 下载令牌：`GET /resource/project-cases/{id}/download` → `DownloadTicketVO`（非 blob）。 */
 export function issueDownloadTicket(id: string, signal?: AbortSignal): Promise<DownloadTicketVO> {
   return service.get<unknown, DownloadTicketVO>(
     `/resource/project-cases/${encodeURIComponent(id)}/download`,
     { signal },
   )
+}
+
+/**
+ * 凭短时令牌取文件字节：`GET {location}` → Blob。
+ *
+ * <p><b>为什么用 axios 而不是 `<a href>`</b>：网关的 `PublicPaths` 白名单只有登录与健康检查，
+ * `/api/v1/files/**` 不在其中，浏览器直接打开链接不会带 `Authorization`，会被网关 401。
+ * 走请求实例则自动带上 JWT，再到服务端校验短时令牌——两道都过才出字节，安全模型不变。
+ *
+ * <p>`baseURL` 置空是必须的：`location` 已经是 `/api/v1/files/{token}` 的完整路径，
+ * 再用默认 baseURL（`/api/v1`）会拼成 `/api/v1/api/v1/files/...`。
+ * 响应拦截器对「非信封响应」原样返回，Blob 不会被当成业务报文解析。
+ */
+export function fetchFileByTicket(location: string, signal?: AbortSignal): Promise<Blob> {
+  return service.get<unknown, Blob>(location, { baseURL: '', responseType: 'blob', signal })
 }
 
 /** 知识技能点覆盖率：`GET /resource/coverage`（分子分母与不可计算原因一并返回）。 */

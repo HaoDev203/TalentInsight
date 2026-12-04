@@ -11,11 +11,18 @@ public final class FakeFileStorage implements FileStorage {
 
     private final List<String> paths = new ArrayList<>();
     private final List<Duration> ttls = new ArrayList<>();
+    private final List<String> stored = new ArrayList<>();
 
-    /** 本模块的用例只测下载侧；上传侧由采集域 4.2.1 使用，这里给一个显式失败。 */
+    /**
+     * 记录上传的文件名并返回一个确定的相对路径。
+     *
+     * <p><b>替身不模拟白名单与大小上限</b>：那是 {@code LocalFileStorage} 的职责，替身再判一遍
+     * 只会让「白名单生效」变成自测自重言。本方法只保证「调到了、路径进入了聚合」。
+     */
     @Override
     public String store(String fileName, byte[] content) {
-        throw new UnsupportedOperationException("ti-resource 的用例不覆盖上传路径（tasks 4.5.x 仅下载）");
+        stored.add(fileName);
+        return "test-uploads/" + fileName;
     }
 
     @Override
@@ -32,5 +39,10 @@ public final class FakeFileStorage implements FileStorage {
 
     public List<Duration> ttls() {
         return List.copyOf(ttls);
+    }
+
+    /** 被上传过的原始文件名，按调用顺序。 */
+    public List<String> storedFiles() {
+        return List.copyOf(stored);
     }
 }
