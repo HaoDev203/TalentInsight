@@ -122,7 +122,7 @@
 | --- | --- |
 | 项目根目录 | **已确认** — `plan.md` v0.14 已新增 **2.6 工程目录结构**，项目根 = 仓库根 `TalentInsight/`，本节上述路径全部有上游依据（原 `[待确认]` 于 2026-11-26 关闭） |
 | 本文件当前采用的约定 | 项目根 = 仓库根 `TalentInsight/`；其后所有相对路径均以此为基准，结构细目以 plan 2.6（后端/仓库）与 6.3（前端 `src`）为准 |
-| 根下目录 | `pom.xml`、`ti-common/`、`ti-gateway/`、`ti-collection/`、`ti-governance/`、`ti-analysis/`、`ti-resource/`、`ti-report/`、`ti-system/`、`ti-arch-test/`、`frontend/`、`deploy/{dev,prod}/`、`SDD/` |
+| 根下目录 | `pom.xml`、`ti-common/`、`ti-gateway/`、`ti-collection/`、`ti-governance/`、`ti-analysis/`、`ti-resource/`、~~`ti-report/`~~（v2.8 裁撤，目录已删）、`ti-system/`、`ti-arch-test/`、`frontend/`、`deploy/{dev,prod}/`、`SDD/` |
 | 待裁决 | 无。R-05 已回写（plan 2.6 全仓结构 + 6.3 前端子树），本节结论转为**技术事实**，不再是本文件的单方约定 |
 
 ### 0.4 前后端边界确认
@@ -154,6 +154,26 @@
 
 ---
 
+### 0.8 v2.8 裁撤登记（作废任务清单）
+
+`spec.md` v2.8 裁撤 SCN-08（年度报告）并撤掉授权审批入口后，下列任务**其产出物已从代码库删除**，`[x]` 只代表「当时按判据做过」，**不再代表当前可执行**。不删行、不改状态符号：这些行是历史证据，删了就无法解释「为什么 AC-37 的用例曾经是绿的」。
+
+| 任务 | 原产出 | 现状 |
+| --- | --- | --- |
+| 1.1.8 | `ti-report` 模块骨架 | 模块目录已删除（备份在 `.workbuddy/backup/2026-12-04/`） |
+| 1.3.12 | `V4__report_schema.sql` / `annual_report` | 表已由 `V8__drop_report_schema.sql` drop；`V4` 保留不改（迁移只前进） |
+| 2.3.11 / 2.3.12 | `AnnualReport` / `ReportSnapshot` 领域模型 | 随模块删除 |
+| 3.8.1 ~ 3.8.4 | 生成与查询服务 | 随模块删除 |
+| 3.10.5 | 报告域三个 DTO | 随模块删除 |
+| 4.6.1 / 4.6.2 | `/api/v1/report/**` 三端点 | 端点与网关路由均已删除 |
+| 5.3.x 中 docx/pdf/xlsx 导出 | 三格式导出器 | 随模块删除（POI 5.2.0 / xdocreport 依赖一并退场） |
+| 6.x 报告页 | `ReportView.vue` / `useReportStore` | 页面与路由删除 |
+| 4.7.x 授权审批 | `ApprovalView.vue` | 页面与菜单删除；**REQ-34 仍为未实现需求**（见 P-70） |
+
+**同时新增缺口 P-70**：REQ-34「二级审批 + 三员分立落点」在后端与前端均无实现，v2.8 后连占位页也不存在。BI-07 三员分立的可演示证据只剩「角色九宫格 + `SeparationOfDutyValidator` 的单元测试」，界面层面无痕。若验收要求界面佐证，需补一个只读的「角色权限矩阵」页（纯静态，不依赖后端），本条不自行发明实现。
+
+---
+
 ### 0.7 阶段映射（本文件 7 Phase ↔ prompt 推荐 7 阶段）
 
 | 本文件 | prompt 推荐阶段 | 说明 |
@@ -179,7 +199,7 @@
 | `ti-governance` | 归一、质量检测、清洗、标签映射、台账 | 8102 | `com.njuit.ti.governance` |
 | `ti-analysis` | 指标、趋势、抽取、紧缺 | 8103 | `com.njuit.ti.analysis` |
 | `ti-resource` | 课程、知识技能点、项目案例、课程更新建议 | 8104 | `com.njuit.ti.resource` |
-| `ti-report` | 报告生成、三格式导出、归档 | 8105 | `com.njuit.ti.report` |
+| ~~`ti-report`~~ | **v2.8 裁撤**：报告生成、三格式导出、归档（8105 空出不复用） | — | — |
 | `ti-system` | 账号、角色、权限、复核、审计、参数 | 8106 | `com.njuit.ti.system` |
 
 端口全部可被环境变量覆盖；8081 刻意留空。
@@ -1379,3 +1399,4 @@ Phase 7  7.1 部署产物 ──► 7.2 验收与交付
 | **v4.69** | **2026-12-03** | **建号链路的 DELETE 边界（承 spec v2.7 / plan v0.37 的 D-41；新增 1 条任务 4.7.4，368 → 369；`[x]` 364 → 365；REQ / AC / MET / DDL / 接口计数均不变）**。**触发**：界面上「创建账号」返回「系统错误」，traceId `30b7e84e…` 查到 `DELETE command denied to user 'ti_system' for table 'sys_user_role'`；同一次失败还留下 `id=22 / zhangsan` 的零角色账号。**① 根因两处并列**：**(a)** 建号误走「全量替换」——从空集授权时那行 DELETE 一行也删不到，却让整个动作依赖一项它用不到的权限，这正是「代码与 V2「运行账号零 DELETE」规则相撞」的来源；**(b)** `UserService.create` 与 `UserRoleService.assignRoles` 各自独立提交，账号先落库、角色后失败，于是留下违反 REQ-33 的半个账号。**② 落码**：端口新增 `saveWithRoles`（只 INSERT、幂等，账号与角色同一事务）与 `replaceRoles` 分工；`UserService.createWithRoles` 用 `@Transactional` 把建号与首次授权收进一个事务；新增 `V7__grant_delete_sys_user_role.sql` 仅对 `sys_user_role` 补 DELETE；`DbPrivilegeTest` 第五类断言由「全库零 DELETE」改为白名单（该表之外零 DELETE + 该表 DELETE 可用）；清理 `id=22`。**③ 顺带订正**：4.8.2 依赖列的 `4.7.4` 是空号引用（OpenAPI 配置不依赖账号接口），改为 `4.7.2`，`4.7.4` 由本任务占用。**未改动**：REQ、AC 期望值、MET、表结构（V7 只授 DML 权限，不建表不改列）、接口清单、服务划分。**实测（2026-12-03）**：`ti-system` 113 例、`DbPrivilegeTest` 15 例（0 skipped）、架构测试 38 例全绿；虚机上 `REVOKE DELETE` 后建号仍 200、改角色 50000，恢复后改角色 200 且角色全量替换为一行——三条对照把「建号不依赖 DELETE / 改角色必须有」钉住。 |
 | **v4.70** | **2026-12-04** | **登录失败文案按实际原因分三档（P-86；显式推翻 4.1 的「同文案防枚举」；REQ / AC / MET / DDL / 接口计数、任务数 368、勾选 365 均不变）**。**触发**：用户停用 `zhangsan` 后用正确密码登录，页面提示「用户名或密码错误」，追问「我禁用了为什么报密码错误」——库里 `status` 确为「停用」，P-85 的停用能力因此在界面上看起来没生效。**① 改法**：`AuthService#login` 由「认证 + 判状态 + 统一文案」改为按实际原因分流，错误码仍统一 40001：账号不存在 →「账号不存在」；密码错 →「密码错误」；已停用 →「账号已停用，请联系管理员」；用户名/密码为空 →「账号和密码不能为空」（`AuthController` 空报文体同文案）。**判定顺序「查账号 → 验密码 → 判状态」**：停用账号输错密码先报密码错，不让「知道账号存在」免费得到。**② 与 4.1 的冲突**：4.1 原判据是「账号不存在与密码错返回同一文案同一 code」，并为此保留 `DUMMY_HASH` 抹平「查无此人」的时序差；`AC-40` 原文只写权限与数据范围，**防枚举是 4.1 的实现判断，不是 spec 要求**。本裁决按「可诊断性优先」推翻它，理由写进 P-86：校内工号/学号不开放注册，枚举收益低，而停用后看不懂提示的成本更高。**③ 代价**：拆分后即可判断某学号是否存在；`DUMMY_HASH` 的时序掩护失效并**已删除**（留着会误导后来者以为仍在防枚举）。恢复防枚举须整体回退本条，不是加开关。**④ 测试**：`AuthControllerTest` 两条「不可区分」用例改为「同 code、不同文案」，新增「停用账号文案」「停用+密码错先报密码错」「空报文体」三条；`ti-system` **137 例**、`ti-common` **121 例**（2 skipped）全绿，0 失败。**⑤ 实测（虚机经网关 8080，新 jar md5 `ca18f5d4…`）**：`zhangsan/Zhangsan@2026` → 40001「账号已停用，请联系管理员」；`teacher/wrong` →「密码错误」；`nobody999/x` →「账号不存在」；`zhangsan/wrong` →「密码错误」；`leader/leader123` 仍 200 正常签发令牌（未把正常链路改坏）。**⑥ 前端未改**：`request.ts` 直接展示后端 `message`，无本地文案映射；headless Edge 实点登录页，toast 已显示新文案（截图核对）。**未提交**。 |
 | **v4.71** | **2026-12-04** | **补完「课程建议」与「项目案例」两处前端缺口（P-87 / P-88；REQ / AC / MET / DDL 计数、任务数 368、勾选 365 均不变；接口清单 +1 个端点）**。**触发**：用户盘点「哪些功能不可用」，把根因分成「缺模型配置 / 数据为空 / 后端没实现」三类；随后裁决「月度需求暂时搁置、导入先不做，先把课程建议和项目案例完成」。**① 两处缺口的性质完全不同**：`SuggestionView` 功能齐全（提交 / 审批 / 时间线都在，后端实测 200 且状态机正确），**唯一问题是课程要手输 id**——这是可用性问题不是功能缺失；`ProjectCaseView` 则是**真的缺一层**：`POST /project-cases` 只收 JSON 元数据、要求调用方自带 `storagePath`，而全系统只有下载端点、**没有任何上传端点**，前端即使做表单也无处安放文件。**② P-87 改法**：课程输入改 `select`（选项取 `GET /resource/courses`，当前 7 门），列表把 `courseId` 回显成课程名；`basis` 必填双保险、角色闸门、自批拦截**一律不动**。**③ P-88 改法**：新增 `POST /project-cases/upload`（multipart：file + name + resourceType + industryScene + kpIds），Controller 内 `FileStorage.store()` 落盘拿相对路径，再走既有 `ProjectCaseService.create`；**不在原端点改 `consumes`**，因为那是 plan 6.2 的既有 JSON 契约、4.5.3 的测试与调用方都按 JSON 编写。落盘复用 `LocalFileStorage`，**继承白名单**（xlsx/xls/csv/docx/pdf/zip/png/jpg/jpeg/txt）与 **20MB 上限**；权限与 DC-09（至少 1 个知识点）不变。**④ 范围内明确不做**：`mth_demand` 搁置（后期大概率删模块）、导入解析器不做（用户判断逻辑需先优化），两项维持空数据 + 已知边界。**⑤ 已知边界**：文件落容器本地盘，`ti-resource` 重建即丢（`project_case` 行仍在 → 下载 404），长期需挂卷或换对象存储（端口不变）。**⑥ 实测（本轮动手前）**：`teacher/teacher123` 提交建议 **200**（含前端传空串的 `relatedSkillTagId`/`relatedMetricCode`，Jackson 已容错）；`leader/leader123` 审批通过 **200**、已通过再改判 **40901**「建议审批状态不允许 已通过 → 已驳回」；`POST /project-cases` JSON 建案例 **200**、零知识点 **40001**「必须关联至少 1 个知识技能点（DC-09）」——把「后端全好、只缺前端」这个结论钉死。**⑦ 上线动手后暴露两处既有缺陷，一并修掉（P-89）**：**(a) 网关缺 `/api/v1/files/**` 路由**——`DownloadTicketVO.location` 一直是这个地址，但路由表只有 6 条业务前缀，真实下载**必然 404**；此前无人发现是因为库里没有任何真实文件。补第 7 条路由指向 `lb://ti-resource`，**不加进 `PublicPaths`**（白名单「恰好两条」是 4.1.3 判据）；前端下载同时改为「令牌 + 请求实例取 blob」，因为 `<a href>` 不带 JWT 会被网关 401。**(b) `FieldMaskAdvice` 自建 `ObjectMapper` 缺 JavaTimeModule**——`convertValue` 遇 `LocalDateTime` 抛 IAE 被兜成 50000；症状是**同接口 leader 200 / teacher 500**（只有教师的数据范围会走裁剪），课程建议列表因此「审批一条就整页崩」。改为注入容器 `ObjectMapper`。**⑧ 测试**：`ti-common` **122 例**（新增「含 LocalDateTime 不抛异常」1 条）、`ti-resource` **109 例**（新增上传成功/DC-09/教师无权 3 条）、前端 `vitest` **8 文件 68 例全绿**（新增 `SuggestionView.spec.ts` 5 条、`ProjectCaseView.spec.ts` 5 条）、`vite build` 通过。**⑨ 真机实测（虚机经网关 8080）**：`leader` 上传 `spring-boot-case.txt` → **200 caseId=2**，列表显示 `60 bytes / downloadable=true`；带 JWT 取文件 **200 / 60 字节 / 内容逐字正确**，不带 JWT **401**；`teacher` 查建议列表由 **500 → 200**，`approvedAt` 正常；headless Edge 实拍两页（课程下拉、缓存案例列表、上传表单含知识点勾选）。**⑩ 未做**：`mth_demand` 与导入解析器按用户裁决不做；`FieldMaskAdvice` 的修复只部署了 `ti-resource`，**其余六服务旧 jar 仍带该缺陷**，下次全量发布须一并替换（P-89 ④）。**未提交**。 |
+| **v4.72** | **2026-12-04** | **承 spec v2.8 / plan v0.38：裁撤 SCN-08 年度报告与授权审批入口（任务总数 369 不变——行数不减、只登记作废；`[x]` 364 不变；REQ 39 → 36、AC 56 → 53、DDL 24 → 23 张）**。**① 不删行的理由**：`[x]` 是「当时按判据交付过」的证据，删掉就无法解释 AC-37~39 的用例为何曾经是绿的；改为新增 §0.8「v2.8 裁撤登记」逐条列出 11 组作废任务（1.1.8、1.3.12、2.3.11/12、3.8.1~4、3.10.5、4.6.1/2、5.3 三格式导出、6.x 报告页、4.7 授权审批），并写明「`[x]` 不再代表当前可执行」。**② 新增缺口 P-70**：REQ-34 二级审批在三端（库 / 服务 / 界面）全无实现，v2.8 后连占位页都没有，BI-07 三员分立在界面上零痕迹——若要界面佐证，只能补一个不依赖后端的只读权限矩阵页，本文件不代为发明。**③ 代码侧连带**：`ti-report` 整个 Maven 模块删除（`pom.xml` 与 `ti-arch-test` 依赖同步）、网关 6 → 5 条业务路由（8105 空出不复用）、compose 开发/生产两份都去掉服务、`DbPrivilegeTest` 的运行账号由 6 个降为 5 个、新增 `V8__drop_report_schema.sql` 回收账号与视图。**④ 未改动**：其余任务的判据文字、Phase 结构、依赖关系；REQ/AC 的计数变化在 spec v2.8 已记，本文件只在统计表与自述处同步。 |
