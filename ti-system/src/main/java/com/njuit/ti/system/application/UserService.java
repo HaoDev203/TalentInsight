@@ -1,5 +1,6 @@
 package com.njuit.ti.system.application;
 
+import com.njuit.ti.common.enums.RoleCode;
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.system.domain.SysUser;
@@ -8,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 
 /**
@@ -40,6 +42,32 @@ public final class UserService {
 
     public SysUser create(String username, String displayName, String rawPassword,
                           String dept, String city) {
+        return users.save(build(username, displayName, rawPassword, dept, city));
+    }
+
+    /**
+     * 建账号 + 首次授予角色（tasks 4.7.4 / D-41）。
+     *
+     * <p><b>原子性由仓储的一个方法保证</b>：账号与角色两条语句都落在
+     * {@link SysUserRepository#saveWithRoles} 里，事务边界在实现层。此前接口层分两次调用、
+     * 各自提交，角色写失败时账号已经落库、角色零行，造出一个违反 REQ-33 的账号
+     * （2026-12-03 实测：`zhangsan` 就是这样留下的 id=22 幽灵账号）。
+     *
+     * <p><b>为什么是 save 而不是 replace</b>：新账号从空集开始授权，没有旧角色要清；
+     * 走 replace 会让建号依赖 `sys_user_role` 的 DELETE 权限，而 V2 按 plan 4.1 只授
+     * SELECT/INSERT/UPDATE——那正是 P-69 的 `50000`。只有「改已有账号的角色」才需要 replace。
+     */
+    public SysUser createWithRoles(String username, String displayName, String rawPassword,
+                                   String dept, String city, Set<RoleCode> roles) {
+        if (roles == null || roles.isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "新建账号至少要指定一个角色");
+        }
+        return users.saveWithRoles(build(username, displayName, rawPassword, dept, city), roles);
+    }
+
+    /** 口径校验 + 口令编码只此一处（CK-69 / UK-33）：入参是明文，落库是 BCrypt 串。 */
+    private SysUser build(String username, String displayName, String rawPassword,
+                          String dept, String city) {
         if (rawPassword == null || rawPassword.isBlank()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "初始口令必填");
         }
@@ -49,8 +77,7 @@ public final class UserService {
                     "初始口令长度需在 %d~%d 之间", MIN_PASSWORD, MAX_PASSWORD);
         }
         try {
-            return users.save(new SysUser(null, username, displayName, encoder.encode(password),
-                    dept, city));
+            return new SysUser(null, username, displayName, encoder.encode(password), dept, city);
         } catch (IllegalArgumentException e) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "%s", e.getMessage());
         }
@@ -64,5 +91,26 @@ public final class UserService {
     public SysUser findById(long userId) {
         return users.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "账号不存在：%s", userId));
+    }
+
+    /**
+     * 启用 / 停用账号（`PUT /system/users/{id}/status`）。
+     *
+     * <p><b>停用才是本系统的「删账号」</b>（{@link SysUser} 类注释）：账号不物理删除，
+     * `sys_op_log` 要能指回操作人。停用后登录被 {@code AuthService#login} 以
+     * 「账号已停用，请联系管理员」拒绝（P-86：文案按实际原因分档，不再与密码错合并）。
+     *
+     * <p><b>保护规则不在本类</b>：谁是超级管理员、能不能停自己，是权限与策略问题，
+     * 归属接口层（那里才有 {@code AuthContext} 与角色清单）。本类只保证「目标存在」与
+     * 「状态真的落到库」——把策略混进来会让同一约束在两处各写一遍。
+     */
+    public SysUser changeStatus(long userId, boolean enabled) {
+        SysUser user = findById(userId);
+        if (enabled) {
+            user.enable();
+        } else {
+            user.disable();
+        }
+        return users.save(user);
     }
 }

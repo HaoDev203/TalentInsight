@@ -151,26 +151,30 @@ class DbPrivilegeTest {
     }
 
     // ------------------------------------------------------------------
-    // 五类：全库不存在物理 DELETE 授权
+    // 五类：物理 DELETE 的边界（plan 4.1 规则 3 + D-41 的唯一例外）
     //
     // 为什么按账号逐个查 information_schema：任何账号只能看到「自己有权访问的对象」的元数据，
     // 所以六个账号各查一次、合并起来恰好覆盖全部运行账号。走 root 查一次更省事，
     // 但判据明令不得用 root——用 root 验出来的"没有 DELETE"不能证明运行账号没有。
+    //
+    // sys_user_role 是**唯一**允许 DELETE 的表（D-41）：它是纯连接表，无 is_deleted、
+    // 无被引用的外键，全量替换角色只能先删后插。除此之外的表一律零 DELETE。
     // ------------------------------------------------------------------
 
     @ParameterizedTest
     @ValueSource(strings = {"ti_collection", "ti_governance", "ti_analysis",
             "ti_resource", "ti_report", "ti_system"})
-    @DisplayName("运行账号不持有任何 DELETE 授权（业务表只做逻辑删除）")
+    @DisplayName("运行账号除 sys_user_role 外不持有任何 DELETE 授权（业务表只做逻辑删除；D-41 例外）")
     void noRuntimeAccountHoldsDelete(String account) {
         String sql = "SELECT COUNT(*) FROM information_schema.table_privileges "
-                + "WHERE table_schema = '" + DB + "' AND privilege_type = 'DELETE'";
+                + "WHERE table_schema = '" + DB + "' AND privilege_type = 'DELETE'"
+                + " AND table_name <> 'sys_user_role'";
         try (Connection c = connect(account);
              Statement st = c.createStatement();
              ResultSet rs = st.executeQuery(sql)) {
             assertThat(rs.next()).isTrue();
             assertThat(rs.getInt(1))
-                    .as("%s 不应被授予任何 DELETE（plan 4.1 规则 3）", account)
+                    .as("%s 不应在 sys_user_role 之外被授予任何 DELETE（plan 4.1 规则 3 / D-41）", account)
                     .isZero();
         } catch (SQLException e) {
             // ti_resource 在 S1 阶段没有自有表（course 等归 V3），因此连本库都会被拒（ERROR 1044）。
@@ -182,6 +186,14 @@ class DbPrivilegeTest {
                             account, e.getMessage())
                     .isEqualTo(1044);
         }
+    }
+
+    @Test
+    @DisplayName("ti_system 可对 sys_user_role 执行 DELETE（D-41 的唯一例外；删 0 行不留脏数据）")
+    void systemMayDeleteUserRoleLinks() {
+        // 断言「能执行」而不是「元数据里有授权」：SHOW 出来的授权与实际生效可能因 host 匹配而不同，
+        // 而 user_id = -1 不存在，DELETE 命中 0 行，既不脏库也真正触发了权限检查。
+        assertAllowed("ti_system", "DELETE FROM sys_user_role WHERE user_id = -1");
     }
 
     // ------------------------------------------------------------------

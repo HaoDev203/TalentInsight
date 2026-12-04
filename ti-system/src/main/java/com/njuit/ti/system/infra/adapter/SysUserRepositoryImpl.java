@@ -14,6 +14,7 @@ import com.njuit.ti.system.infra.po.SysUserRolePO;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -100,15 +101,53 @@ public class SysUserRepositoryImpl implements SysUserRepository {
     public void replaceRoles(long userId, Set<RoleCode> roleCodes) {
         links.delete(Wrappers.<SysUserRolePO>query().eq("user_id", userId));
         for (RoleCode code : roleCodes) {
-            SysRolePO role = roles.selectOne(Wrappers.<SysRolePO>query().eq("code", code.code()));
-            if (role == null) {
-                throw new IllegalStateException("sys_role 缺角色种子：" + code.code() + "（R__seed.sql 六个角色）");
+            SysUserRolePO link = new SysUserRolePO();
+            link.userId = userId;
+            link.roleId = roleIdOf(code);
+            links.insert(link);
+        }
+    }
+
+    /**
+     * 建号 + 首批授一个事务（tasks 4.7.4 / D-41）。
+     *
+     * <p>不做 DELETE，因此不需要 `sys_user_role` 的 DELETE 权限——建号从空集授权时，
+     * 「先删」本来就是空转，却会把整个动作绑到一项它用不到的权限上（P-69 的 50000）。
+     * 两条语句在同一事务里：授权失败则账号一并回滚，不留零角色的半个账号。
+     */
+    @Override
+    @Transactional
+    public SysUser saveWithRoles(SysUser user, Set<RoleCode> roleCodes) {
+        SysUser saved = save(user);
+        insertMissingLinks(saved.id(), roleCodes);
+        return saved;
+    }
+
+    /** 只补差集：已持有的角色跳过，重放（例如重试一次失败的请求）不会撞 `uk_user_role`。 */
+    private void insertMissingLinks(long userId, Set<RoleCode> roleCodes) {
+        Set<Long> held = new HashSet<>();
+        for (SysUserRolePO row : links.selectList(Wrappers.<SysUserRolePO>query().eq("user_id", userId))) {
+            held.add(row.roleId);
+        }
+        for (RoleCode code : roleCodes) {
+            long roleId = roleIdOf(code);
+            if (held.contains(roleId)) {
+                continue;
             }
             SysUserRolePO link = new SysUserRolePO();
             link.userId = userId;
-            link.roleId = role.id;
+            link.roleId = roleId;
             links.insert(link);
         }
+    }
+
+    /** 角色码 → 主键；缺种子显式失败，不在关联表里写一个指向不存在角色的行。 */
+    private long roleIdOf(RoleCode code) {
+        SysRolePO role = roles.selectOne(Wrappers.<SysRolePO>query().eq("code", code.code()));
+        if (role == null) {
+            throw new IllegalStateException("sys_role 缺角色种子：" + code.code() + "（R__seed.sql 六个角色）");
+        }
+        return role.id;
     }
 
     // --- 映射 ---

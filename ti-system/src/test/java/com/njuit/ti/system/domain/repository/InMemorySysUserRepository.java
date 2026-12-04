@@ -88,6 +88,19 @@ public final class InMemorySysUserRepository implements SysUserRepository {
         roles.put(userId, Set.copyOf(new LinkedHashSet<>(newRoles)));
     }
 
+    /** 建号 + 首批授（tasks 4.7.4 / D-41）：与 MyBatis 实现同一语义——只追加，不做 DELETE。 */
+    @Override
+    public SysUser saveWithRoles(SysUser user, Set<RoleCode> newRoles) {
+        if (newRoles == null || newRoles.isEmpty()) {
+            throw new IllegalArgumentException("账号至少需要一个角色（REQ-33）");
+        }
+        SysUser saved = save(user);
+        Set<RoleCode> merged = new LinkedHashSet<>(roles.getOrDefault(saved.id(), Set.of()));
+        merged.addAll(newRoles);
+        roles.put(saved.id(), Set.copyOf(merged));
+        return saved;
+    }
+
     private void assertUsernameAbsent(long selfId, SysUser candidate) {
         for (SysUser existing : rows.values()) {
             if (existing.id() == selfId) {

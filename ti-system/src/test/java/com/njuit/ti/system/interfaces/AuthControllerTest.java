@@ -41,9 +41,11 @@ import org.springframework.test.context.ActiveProfiles;
  * <p><b>测的是契约，不是算法</b>（plan 10.1）：路由、参数、错误码、鉴权与数据范围。
  * 业务算法（BCrypt 强度、角色折算）由 4.1.2 的实现与后续 Phase 的集成测试承担。
  *
- * <p><b>为什么错误文案要逐字比对</b>：AC-40 之外，tasks 4.1.1 的判据明写「账号不存在与密码
- * 错误返回同一文案与同一 code」。只断言「都是 40001」不够——两个分支若文案不同，
- * 攻击者照样能靠响应体枚举账号，接口测试却全绿。
+ * <p><b>为什么错误文案要逐字比对</b>：P-86（2026-12-04 用户裁决）把「账号不存在 / 密码错 / 停用」
+ * 从同一文案拆成三种，并**显式推翻**了 4.1.1 原判据「账号不存在与密码错误返回同一文案」。
+ * 拆开之后，用例不能再只断言「都是 40001」——那样三种分支文案写成一样也会全绿，
+ * 等于把刚推翻的设计又悄悄装回去。故逐个断言文案命中各自常量，并另有一条「停用 + 密码错
+ * 先报密码错」，钉住判定顺序（查账号 → 验密码 → 判状态）。
  *
  * <p><b>为什么 {@code /me} 读 {@code X-User-*} 头而不是再解析一次 Authorization</b>：
  * 5.2.1 的判据要求「服务内不重复验签」，令牌验签由网关（4.1.3）完成并把用户身份注入头；
@@ -153,8 +155,8 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("账号不存在与密码错误：同一 code、同一文案（防用户名枚举）")
-    void unknownUserAndWrongPasswordAreIndistinguishable() throws Exception {
+    @DisplayName("账号不存在与密码错误：同 code、不同文案（P-86 推翻 4.1 的同文案防枚举）")
+    void unknownUserAndWrongPasswordHaveDistinctMessages() throws Exception {
         String wrongPassword = mockMvc.perform(post("/api/v1/system/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(TEACHER_USERNAME, "wrong-password")))
@@ -167,26 +169,39 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(messageOf(unknownUser)).isEqualTo(messageOf(wrongPassword));
         assertThat(codeOf(unknownUser)).isEqualTo(codeOf(wrongPassword));
+        assertThat(messageOf(unknownUser)).isEqualTo(AuthService.ACCOUNT_NOT_FOUND);
+        assertThat(messageOf(wrongPassword)).isEqualTo(AuthService.PASSWORD_WRONG);
     }
 
     @Test
-    @DisplayName("停用账号：与密码错同 code、同文案（否则可枚举出「这个账号存在」）")
-    void disabledUserLooksLikeWrongPassword() throws Exception {
-        String wrongPassword = mockMvc.perform(post("/api/v1/system/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(loginBody(TEACHER_USERNAME, "wrong-password")))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-
-        String disabled = mockMvc.perform(post("/api/v1/system/auth/login")
+    @DisplayName("停用账号：40001 + 「账号已停用，请联系管理员」（P-86）")
+    void disabledUserIsToldDisabled() throws Exception {
+        mockMvc.perform(post("/api/v1/system/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(DISABLED_USERNAME, RAW_PASSWORD)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+                .andExpect(jsonPath("$.message").value(AuthService.ACCOUNT_DISABLED));
+    }
 
-        assertThat(messageOf(disabled)).isEqualTo(messageOf(wrongPassword));
+    @Test
+    @DisplayName("停用账号 + 密码错：先报密码错，不让「账号存在」免费得到（P-86）")
+    void disabledUserWithWrongPasswordReportsPasswordFirst() throws Exception {
+        mockMvc.perform(post("/api/v1/system/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody(DISABLED_USERNAME, "wrong-password")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(AuthService.PASSWORD_WRONG));
+    }
+
+    @Test
+    @DisplayName("空报文体：40001 + 提示补齐，不报「账号不存在」")
+    void emptyBodyAsksForCredentials() throws Exception {
+        mockMvc.perform(post("/api/v1/system/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(AuthService.CREDENTIALS_REQUIRED));
     }
 
     @Test

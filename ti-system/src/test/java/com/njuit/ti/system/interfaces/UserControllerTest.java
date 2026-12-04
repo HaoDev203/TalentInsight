@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -50,6 +51,12 @@ class UserControllerTest {
     private static final String ADMIN_ID = "1";
     private static final String ADMIN_ROLES = "SYS_ADMIN";
     private static final String ADMIN_SCOPE = "ALL";
+
+    /**
+     * 启停用例的操作者 id 单独取 100：内置仓储的自增从 1 开始，若沿用 {@link #ADMIN_ID}
+     * 就会让「目标 id == 操作者 id」误触发自我停用保护，测到的不是被测规则。
+     */
+    private static final String CALLER_ID = "100";
 
     @Autowired
     private MockMvc mockMvc;
@@ -272,6 +279,125 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.data[0].message").value(containsString("口令长度需在 8~64 之间")));
     }
 
+    @Test
+    @DisplayName("账号：角色为空 40001 且不落库（P-69 的「半个账号」不可复现）")
+    void rejectsEmptyRolesWithoutPersisting() throws Exception {
+        mockMvc.perform(post("/api/v1/system/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"norole\",\"displayName\":\"无角色\",\"password\":\"Passw0rd!\",\"roles\":[]}")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        // 关键断言不是状态码而是「没有残留」：账号写入与授权若仍是两次调用，
+        // 校验失败会留下一个 id 存在、角色零行的账号（2026-12-03 实测的 id=22）
+        assertThat(users.findAll()).as("被拒时不得留下任何账号").isEmpty();
+    }
+
+    @Test
+    @DisplayName("启停：停用后列表状态为「停用」，再次启用可恢复")
+    void disablesAndReEnablesUser() throws Exception {
+        long userId = createUser("teacher01", "TEACHER");
+
+        mockMvc.perform(put("/api/v1/system/users/" + userId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":false}")
+                        .header("X-User-Id", CALLER_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk())
+                // 回执直接带新状态：调用方不必再拉一次列表才知道成没成
+                .andExpect(jsonPath("$.data.status").value("停用"));
+
+        mockMvc.perform(get("/api/v1/system/users")
+                        .header("X-User-Id", CALLER_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(jsonPath("$.data.list[0].status").value("停用"));
+
+        mockMvc.perform(put("/api/v1/system/users/" + userId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":true}")
+                        .header("X-User-Id", CALLER_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("启用"));
+    }
+
+    @Test
+    @DisplayName("启停：系统管理员（超管）不可停用，且状态不被改动")
+    void refusesDisablingSuperAdmin() throws Exception {
+        long adminId = createUser("another_admin", "SYS_ADMIN");
+
+        mockMvc.perform(put("/api/v1/system/users/" + adminId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":false}")
+                        .header("X-User-Id", CALLER_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(containsString("超级管理员")));
+
+        // 被拒时不得留下「已停用」：这是「没有超管能再登进来」的唯一防线
+        mockMvc.perform(get("/api/v1/system/users")
+                        .header("X-User-Id", CALLER_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(jsonPath("$.data.list[0].status").value("启用"));
+    }
+
+    @Test
+    @DisplayName("启停：不能停用当前登录账号")
+    void refusesDisablingSelf() throws Exception {
+        mockMvc.perform(put("/api/v1/system/users/" + CALLER_ID + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":false}")
+                        .header("X-User-Id", CALLER_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(containsString("当前登录")));
+    }
+
+    @Test
+    @DisplayName("启停：非系统管理员 40301；缺 enabled 40001；账号不存在 40401")
+    void rejectsStatusChangeForWrongCallerOrBadRequest() throws Exception {
+        long userId = createUser("teacher01", "TEACHER");
+
+        mockMvc.perform(put("/api/v1/system/users/" + userId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":false}")
+                        .header("X-User-Id", "9")
+                        .header("X-User-Roles", "TEACHER")
+                        .header("X-User-Data-Scope", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+
+        // 缺 enabled 不能被默认成「停用」——那是最危险的一种默认值
+        mockMvc.perform(put("/api/v1/system/users/" + userId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}")
+                        .header("X-User-Id", CALLER_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        mockMvc.perform(put("/api/v1/system/users/9999/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":false}")
+                        .header("X-User-Id", CALLER_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+    }
+
     // --- 夹具 ---
 
     private long createUser(String username, String role) throws Exception {
@@ -281,7 +407,7 @@ class UserControllerTest {
                                 {"username":"%s","displayName":"张老师","password":"Passw0rd!",
                                  "dept":"软件学院","city":"南京","roles":["%s"]}
                                 """.formatted(username, role))
-                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Id", CALLER_ID)
                         .header("X-User-Roles", ADMIN_ROLES)
                         .header("X-User-Data-Scope", ADMIN_SCOPE))
                 .andExpect(status().isOk())

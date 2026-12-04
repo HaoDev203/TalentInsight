@@ -54,4 +54,20 @@ public interface SysUserRepository {
      * <p>调用方：tasks 3.9.2（6 角色分配）。
      */
     void replaceRoles(long userId, Set<RoleCode> roles);
+
+    /**
+     * 新建账号并授予首批角色，**一个事务**（tasks 4.7.4 / D-41）。
+     *
+     * <p>调用方：tasks 4.7.4（`UserService.createWithRoles`）。
+     *
+     * <p><b>为什么建号不能复用 {@link #replaceRoles}：</b>新账号从空集开始授权，这里本来就没有
+     * 「旧角色」要清——走 replace 等于让建号整体依赖一项它一行也用不到的 DELETE 权限；
+     * 该权限一旦缺失（V2 只授 SELECT/INSERT/UPDATE），建号会以 `50000` 失败，而账号已经落库、
+     * 角色零行，留下违反 REQ-33 的半个账号（2026-12-03 实测）。
+     *
+     * <p><b>为什么事务放在实现层而不是应用层：</b>账号与角色的写入必须一起成功或一起失败，
+     * 而这两条语句都落在本端口内；把边界放在实现层的单个方法上，既不需要跨仓储的分布式事务，
+     * 也不会让应用服务为了事务而被 CGLIB 代理（本项目的服务类是 final）。
+     */
+    SysUser saveWithRoles(SysUser user, Set<RoleCode> roles);
 }

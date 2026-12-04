@@ -13,6 +13,7 @@ import com.njuit.ti.system.domain.SysUser;
 import com.njuit.ti.system.interfaces.dto.RoleAssignRequest;
 import com.njuit.ti.system.interfaces.dto.UserPageVO;
 import com.njuit.ti.system.interfaces.dto.UserRequest;
+import com.njuit.ti.system.interfaces.dto.UserStatusRequest;
 import com.njuit.ti.system.interfaces.dto.UserVO;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,8 +36,9 @@ import java.util.Set;
 /**
  * 账号维护接口（tasks 4.7.2；SCN-09、REQ-33/34、AC-40、plan 6.2、7.1）。
  *
- * <p><b>没有 `DELETE`</b>：停用才是本系统的「删账号」。物理删会让 `sys_op_log`、
- * `job_title`、`perm_request` 里的操作人失去指向，审计链断在那个人身上。
+ * <p><b>没有 `DELETE`</b>：停用才是本系统的「删账号」（入口是 {@code PUT /{id}/status}，
+ * 2026-12-04 补：此前 `SysUser.disable()` 在领域层存在但无人调用，账号建出来就永远启用）。
+ * 物理删会让 `sys_op_log`、`job_title`、`perm_request` 里的操作人失去指向，审计链断在那个人身上。
  *
  * <p><b>角色分配两次校验、缺一不可</b>：先走 2.4.18 的持有冲突（三员分立，`40901` + 约束码），
  * 再走 3.9.2 的全量替换（账号至少一个角色）。顺序不能反——先写后校验会在被拒时留下半个授权，
@@ -89,14 +91,12 @@ public class UserController {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "账号信息必填");
         }
         Set<RoleCode> roles = parseRoles(request.roles());
-        if (roles.isEmpty()) {
-            // 仓储也会拒（「账号至少一个角色」），但在写库之前拒，语义更准：这是入参缺项
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "新建账号至少要指定一个角色");
-        }
+        // 空集合由 createWithRoles 在写库前拒（40001）；同一约束不在此处再写一遍，避免文案两处漂移
         sod.validateHolding(roleService.heldPermissions(roles));
-        SysUser saved = userService.create(request.username(), request.displayName(),
-                request.password(), request.dept(), request.city());
-        roleService.assignRoles(saved.id(), roles);
+        // 建号走「只插不删」（D-41）：新账号从空集授权，不该依赖 sys_user_role 的 DELETE 权限；
+        // 账号与首次角色在同一个事务里，角色写失败则账号一并回滚（P-69 的半个账号不可复现）
+        SysUser saved = userService.createWithRoles(request.username(), request.displayName(),
+                request.password(), request.dept(), request.city(), roles);
         return ApiResponse.ok(Map.of("userId", saved.id()));
     }
 
@@ -124,6 +124,48 @@ public class UserController {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "%s", e.getMessage());
         }
         return ApiResponse.ok(null);
+    }
+
+    /**
+     * 启用 / 停用账号（REQ-33、AC-40：停用是「删账号」的唯一形态）。
+     *
+     * <p><b>为什么必须有 `PUT /{id}/status`</b>：此前 `SysUser.disable()` 在领域层早就存在，
+     * 但没有任何接口调用它——账号一旦建出来就永远启用，管理员只能改角色、不能收回登录能力。
+     * 缺的不是状态字段，是一个入口。
+     *
+     * <p><b>两条保护规则（停用方向才判，启用方向一律放行）</b>：
+     * <ol>
+     *   <li><b>超级管理员不可停用</b>（D-37：{@code SYS_ADMIN} 即超管）。停用后没有任何账号
+     *       能重建它——建号、授权、改状态全部要求 {@code SYS_ADMIN}，锁在门外就再也进不来；</li>
+     *   <li><b>不能停用自己</b>：即使当前账号不是超管，停自己会让「刚点完就掉线」变成一次
+     *       无法回滚的操作（令牌虽仍在有效期内，但下次登录必被拒）。</li>
+     * </ol>
+     *
+     * <p><b>错误码用 40001 而不是 40901</b>：前端把 40901 一律渲染成「三员分立角色冲突」，
+     * 用 40901 会让「不许停用超管」显示成「你踩了 SOF-HOLD-xx」，指错方向。按「请求不被接受」
+     * 落 40001，文案自己把原因说清。
+     */
+    @PutMapping("/{id}/status")
+    public ApiResponse<UserVO> changeStatus(AuthContext auth,
+                                            @PathVariable long id,
+                                            @RequestBody(required = false) UserStatusRequest request) {
+        auth.requireAnyRole(ADMINS);
+        if (request == null || request.enabled() == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "enabled 必填（true=启用，false=停用）");
+        }
+        boolean enabled = request.enabled();
+        if (!enabled) {
+            // 先判「停自己」：超管停自己时，这句比「系统管理员不可停用」更贴近他正在做的事
+            if (id == auth.userId()) {
+                throw new BusinessException(ErrorCode.PARAM_INVALID, "不能停用当前登录的账号");
+            }
+            if (roleService.rolesOf(id).contains(RoleCode.SYS_ADMIN)) {
+                throw new BusinessException(ErrorCode.PARAM_INVALID,
+                        "系统管理员是超级管理员，不允许停用（D-37）：%s", id);
+            }
+        }
+        SysUser saved = userService.changeStatus(id, enabled);
+        return ApiResponse.ok(UserVO.of(saved, roleService.rolesOf(id)));
     }
 
     /**

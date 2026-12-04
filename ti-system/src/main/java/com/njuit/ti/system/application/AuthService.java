@@ -28,10 +28,20 @@ import java.util.Set;
  * （来自 {@code sys_user_role}），范围不在这里发明（来自 {@code sys_role.data_scope}），
  * 本类只把仓储里的两份事实接起来——与 3.9.2 的 {@code UserRoleService} 同一纪律。
  *
- * <p><b>失败一律同一文案、同一错误码</b>（40001「用户名或密码错误」）。账号不存在、密码错、
- * 账号停用三种情况对外完全一致：任何可区分的反馈都能被用来枚举学号/工号（AC-40 的防枚举要求）。
- * 账号不存在时也要跑一次 BCrypt 校验（{@link #DUMMY_HASH}），否则「查无此人立即返回」与
- * 「算完哈希再返回」的耗时差本身就是可区分的信号。
+ * <p><b>失败文案按实际原因分档</b>（P-86 裁决，2026-12-04，推翻 4.1 的「同文案」）：
+ * 账号不存在 → {@link #ACCOUNT_NOT_FOUND}；密码错 → {@link #PASSWORD_WRONG}；
+ * 账号停用 → {@link #ACCOUNT_DISABLED}。错误码统一 {@code 40001}——三种都是「这次凭据不成立」，
+ * 归参数类失败，不新增码。
+ *
+ * <p><b>为什么推翻 4.1 的防枚举设计</b>：4.1 的原判断是「三种情况同文案 + 账号不存在时跑
+ * {@code DUMMY_HASH}」，目的是不让攻击者靠文案枚举账号。但 AC-40 原文只写权限与数据范围，
+ * 防枚举是实现判断而非需求。本系统账号是校内工号/学号、不开放注册，枚举收益低；
+ * 而停用后只看到「用户名或密码错误」会被误读成「密码被改了」，运维与演示成本更高。
+ * **代价已登记**：文案拆分后即可判断某学号是否存在；{@code DUMMY_HASH} 的时序掩护随之失效并已删除，
+ * 留着只会让后来者以为仍在防枚举。要恢复防枚举须整体回退本条，不是加开关。
+ *
+ * <p><b>判定顺序是「查账号 → 验密码 → 判状态」</b>：停用账号输错密码时先报「密码错误」，
+ * 不让「知道这个账号存在」变成免费信息。
  *
  * <p><b>多角色折算取最窄</b>（人类裁决 2026-12-01，P-55）：最小权限原则。业务类三角色可兼任
  * （三员分立只禁跨「三员」类别），而 {@code sys_role.data_scope} 每角色一个值、登录令牌只装单值。
@@ -53,14 +63,17 @@ public final class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
-    /** 对外唯一的登录失败文案。改它等于改契约，前端与运维手册都要同步。 */
-    public static final String LOGIN_FAILED = "用户名或密码错误";
+    /** 账号不存在。与密码错分开，便于用户判断是「账号输错」还是「密码输错」（P-86）。 */
+    public static final String ACCOUNT_NOT_FOUND = "账号不存在";
 
-    /**
-     * 账号不存在时用于消耗同等算力的 BCrypt 串（60 位合法格式，非任何真实口令的哈希）。
-     * 用常量而不是每次现算：现算会让「查无此人」比「密码错」更慢，反而制造另一种时序差。
-     */
-    private static final String DUMMY_HASH = "$2a$10$" + "a".repeat(53);
+    /** 密码错。 */
+    public static final String PASSWORD_WRONG = "密码错误";
+
+    /** 账号已停用。管理员停用后登录必须看懂原因，否则会误判成密码被改（P-86）。 */
+    public static final String ACCOUNT_DISABLED = "账号已停用，请联系管理员";
+
+    /** 用户名或密码为空：请求不完整，提示补齐，不与「凭据不对」混为一谈。 */
+    public static final String CREDENTIALS_REQUIRED = "账号和密码不能为空";
 
     /**
      * 业务类角色的数据范围「窄 → 宽」序（P-55 裁决，2026-12-01）。
@@ -102,13 +115,14 @@ public final class AuthService {
     /**
      * 校验凭据并签发访问令牌。
      *
-     * @throws BusinessException {@code PARAM_INVALID}：凭据不对（含账号不存在与停用，文案相同）；
+     * @throws BusinessException {@code PARAM_INVALID}：账号不存在 / 密码错 / 账号停用 / 凭据为空
+     *                           （四种文案不同，错误码相同——P-86）；
      *                           {@code SYSTEM_ERROR}：账号无角色或角色缺失、多角色范围冲突（数据不一致）
      */
     public LoginResult login(String username, String rawPassword) {
         SysUser user = authenticate(username, rawPassword);
-        if (user == null || user.status() != UserStatus.ENABLED) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, LOGIN_FAILED);
+        if (user.status() != UserStatus.ENABLED) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, ACCOUNT_DISABLED);
         }
 
         Set<RoleCode> held = users.findRoles(user.id());
@@ -133,21 +147,30 @@ public final class AuthService {
         return new LoginResult(token, held, scope, user.id());
     }
 
-    /** 校验通过返回账号，否则返回 null（调用方统一按登录失败处理，不区分原因）。 */
+    /**
+     * 校验账号与密码，返回通过凭据校验的账号（状态另判）。
+     *
+     * <p>三种失败各有自己的文案（P-86），所以这里不返回 {@code null} 让调用方去猜原因——
+     * 「查不到」与「密码不对」在同一处抛出，才不会有人把两者又合并回去。
+     */
     private SysUser authenticate(String username, String rawPassword) {
         if (username == null || username.isBlank() || rawPassword == null || rawPassword.isEmpty()) {
-            encoder.matches(rawPassword == null ? "" : rawPassword, DUMMY_HASH);
-            return null;
+            throw new BusinessException(ErrorCode.PARAM_INVALID, CREDENTIALS_REQUIRED);
         }
         SysUser user;
         try {
             user = users.findByUsername(username).orElse(null);
         } catch (IllegalArgumentException e) {
-            // 登录名归一化对空白串抛 IAE（领域侧 400 语义），此处并入登录失败
-            return null;
+            // 登录名归一化对空白串抛 IAE（领域侧 400 语义），此处按「查无此账号」处理
+            throw new BusinessException(ErrorCode.PARAM_INVALID, ACCOUNT_NOT_FOUND);
         }
-        String hash = user == null ? DUMMY_HASH : user.passwordHash();
-        return encoder.matches(rawPassword, hash) ? user : null;
+        if (user == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, ACCOUNT_NOT_FOUND);
+        }
+        if (!encoder.matches(rawPassword, user.passwordHash())) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, PASSWORD_WRONG);
+        }
+        return user;
     }
 
     /**

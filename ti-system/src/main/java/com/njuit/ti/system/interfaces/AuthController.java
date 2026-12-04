@@ -47,11 +47,13 @@ public class AuthController {
         this.authService = authService;
     }
 
-    /** 登录。失败一律 400 / 40001 且文案相同（防用户名枚举）。 */
+    /**
+     * 登录。失败码统一 400 / 40001，文案按原因分档（P-86：不存在 / 密码错 / 停用 / 缺字段）。
+     */
     @PostMapping("/login")
     public ApiResponse<LoginResponse> login(@Valid @RequestBody(required = false) LoginRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, AuthService.LOGIN_FAILED);
+            throw new BusinessException(ErrorCode.PARAM_INVALID, AuthService.CREDENTIALS_REQUIRED);
         }
         LoginResult result = authService.login(request.username(), request.password());
         return ApiResponse.ok(new LoginResponse(
