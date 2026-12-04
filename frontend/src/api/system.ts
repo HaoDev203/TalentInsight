@@ -5,6 +5,7 @@ import type {
   RoleVO,
   UserPageVO,
   UserRequest,
+  UserVO,
 } from '@/types/api.generated'
 import service, { type PageParams, unavailable } from './request'
 
@@ -41,6 +42,17 @@ export function createUser(request: UserRequest): Promise<{ userId: string }> {
 /** 全量替换账号角色：`PUT /system/users/{id}/roles`（空集合由服务端 40001）。 */
 export function assignRoles(id: string, request: RoleAssignRequest): Promise<void> {
   return service.put<unknown, void>(`/system/users/${encodeURIComponent(id)}/roles`, request)
+}
+
+/**
+ * 启用 / 停用账号：`PUT /system/users/{id}/status`，回执是更新后的 `UserVO`。
+ *
+ * <p>停用是「删账号」的唯一形态（账号不物理删除，审计日志要能指回操作人）。
+ * 服务端对两条规则返回 40001：系统管理员（超管）不可停用、不可停用当前登录账号；
+ * 前端禁用按钮只是少点一次无效请求，真正的边界在服务端。
+ */
+export function updateUserStatus(id: string, enabled: boolean): Promise<UserVO> {
+  return service.put<unknown, UserVO>(`/system/users/${encodeURIComponent(id)}/status`, { enabled })
 }
 
 /** 六角色清单：`GET /system/roles`，返回纯数组（无分页字段）。 */

@@ -618,6 +618,12 @@ export interface UserRequest {
   roles: string[]
 }
 
+/** `UserStatusRequest.java` */
+export interface UserStatusRequest {
+  /** true=启用，false=停用；缺省由服务端按 40001 拒绝（不会被默认成「停用」） */
+  enabled: boolean
+}
+
 /** `UserVO.java` */
 export interface UserVO {
   id: string

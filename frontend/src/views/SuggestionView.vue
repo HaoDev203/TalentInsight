@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
+  listCourses,
   listSuggestions,
   reviewSuggestion,
   submitSuggestion,
@@ -9,7 +10,7 @@ import {
 } from '@/api/resource'
 import { useAsync } from '@/composables/useAsync'
 import { useUserStore } from '@/stores/user'
-import type { SuggestionVO } from '@/types/api.generated'
+import type { CourseVO, SuggestionVO } from '@/types/api.generated'
 
 /**
  * 课程更新建议（tasks 6.9.4 / SCN-06 / REQ-25、REQ-26 / AC-31、AC-32 / D-27）。
@@ -26,6 +27,12 @@ import type { SuggestionVO } from '@/types/api.generated'
  *
  * <p>从课程缺口页跳转进来时带 `?title=...`，用它预填建议内容，
  * 让「系统归纳的缺口」和「人提交的建议」能对上（tasks 6.9.7）。
+ *
+ * <p><b>课程用下拉而不是手填 id</b>（v4.71 / P-87）：原表单要求用户输入课程主键，
+ * 而课程 id 界面上任何地方都不展示，等于要求用户先去查库。选项来自
+ * `GET /resource/courses`（校内课程量级，一次取满即可）；提交时仍传 id，
+ * 列表行也把 id 回显成课程名——**只改「怎么选到课程」，不碰审批语义**。
+ * 课程加载失败时下拉为空并给出提示，不回退成手输（手输是这条缺陷的来源）。
  */
 const route = useRoute()
 const user = useUserStore()
@@ -35,6 +42,10 @@ const suggestions = useAsync<SuggestionVO[], SuggestionQuery>((signal, params) =
 )
 // 顶层 ref 才能在模板里自动解包
 const state = suggestions.state
+
+/** 课程下拉候选；加载失败时保持空数组并把原因显示出来，不静默成「没有课程」。 */
+const courses = ref<CourseVO[]>([])
+const coursesError = ref('')
 
 const query = reactive<SuggestionQuery>({ courseId: '', status: '' })
 const form = reactive({
@@ -51,6 +62,30 @@ const reviewReasons = reactive<Record<string, string>>({})
 const reviewError = ref('')
 
 const rows = computed<SuggestionVO[]>(() => state.value.data ?? [])
+
+/** 课程名映射：查不到时回显原始 id，不显示空白（空白会让人以为数据丢了）。 */
+const courseNames = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {}
+  for (const course of courses.value) {
+    map[course.id] = course.name
+  }
+  return map
+})
+
+function courseName(courseId: string): string {
+  return courseNames.value[courseId] ?? `课程 ${courseId}`
+}
+
+async function loadCourses(): Promise<void> {
+  coursesError.value = ''
+  try {
+    const page = await listCourses({ page: 1, size: 100 })
+    courses.value = page.list ?? []
+  } catch (err) {
+    courses.value = []
+    coursesError.value = err instanceof Error ? err.message : '课程列表加载失败'
+  }
+}
 
 /** 后端状态是中文码（待审批 / 已通过 / 已驳回）；已结案不再给动作按钮。 */
 const PENDING_STATUS = new Set(['待审批', 'PENDING', 'SUBMITTED'])
@@ -143,6 +178,7 @@ async function review(item: SuggestionVO, decision: 'approve' | 'reject'): Promi
 }
 
 onMounted(() => {
+  void loadCourses()
   void load()
 })
 </script>
@@ -165,8 +201,13 @@ onMounted(() => {
       <h3 class="card-title">提交建议</h3>
       <div class="form-grid">
         <label class="field">
-          课程 id
-          <input v-model="form.courseId" class="control" type="text" placeholder="课程 id" />
+          课程
+          <select v-model="form.courseId" class="control" data-test="course-select">
+            <option value="">请选择课程</option>
+            <option v-for="course in courses" :key="course.id" :value="course.id">
+              {{ course.name }}
+            </option>
+          </select>
         </label>
         <label class="field">
           关联技能标签 id（可选）
@@ -186,7 +227,10 @@ onMounted(() => {
         </label>
       </div>
       <div class="form-actions">
-        <p v-if="basisMissing" class="hint" role="status">提交必须附依据，空依据不得提交</p>
+        <p v-if="coursesError" class="hint hint--warn" role="status">
+          课程列表加载失败：{{ coursesError }}；请稍后刷新再提交
+        </p>
+        <p v-else-if="basisMissing" class="hint" role="status">提交必须附依据，空依据不得提交</p>
         <button
           type="button"
           class="btn-primary"
@@ -207,8 +251,13 @@ onMounted(() => {
         <h3 class="card-title">建议列表</h3>
         <div class="filters">
           <label class="field">
-            课程 id
-            <input v-model="query.courseId" class="control" type="text" placeholder="全部课程" />
+            课程
+            <select v-model="query.courseId" class="control">
+              <option value="">全部课程</option>
+              <option v-for="course in courses" :key="course.id" :value="course.id">
+                {{ course.name }}
+              </option>
+            </select>
           </label>
           <label class="field">
             状态
@@ -239,7 +288,7 @@ onMounted(() => {
           </div>
           <p class="basis">依据：{{ item.basis || '未提供' }}</p>
           <ol class="timeline">
-            <li>提交人 {{ item.proposerId || '未提供' }} · 课程 {{ item.courseId }}</li>
+            <li>提交人 {{ item.proposerId || '未提供' }} · 课程 {{ courseName(item.courseId) }}</li>
             <li v-if="item.approverId">
               {{ item.status === '已驳回' ? '驳回' : '审批' }}人 {{ item.approverId }} ·
               {{ item.approvedAt || '时间未提供' }}
@@ -415,6 +464,11 @@ textarea.control {
 .form-actions .hint {
   margin: 0 auto 0 0;
   color: var(--ti-color-warning-text);
+}
+
+/* 课程加载失败用警示色：这是「选不了课程」的阻塞态，不是普通提示 */
+.hint--warn {
+  color: var(--ti-color-danger-text);
 }
 
 .panel-head {

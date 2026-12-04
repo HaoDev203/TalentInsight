@@ -177,6 +177,8 @@ const roleText = computed(() =>
     ? user.roles.map((r) => ROLE_LABELS[r] ?? r).join('、')
     : '未分配角色',
 )
+
+const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').slice(0, 1).toUpperCase())
 </script>
 
 <template>
@@ -184,7 +186,10 @@ const roleText = computed(() =>
     <aside class="sidebar">
       <div class="brand">
         <span class="brand-mark">TI</span>
-        <span class="brand-text">TalentInsight</span>
+        <span class="brand-copy">
+          <span class="brand-text">TalentInsight</span>
+          <span class="brand-subtitle">数据人才预测平台</span>
+        </span>
       </div>
 
       <nav class="nav">
@@ -207,7 +212,11 @@ const roleText = computed(() =>
 
     <div class="main">
       <header class="topbar">
-        <div class="topbar-title">{{ (route.meta.title as string) || '' }}</div>
+        <div class="topbar-title">
+          <span class="topbar-group">{{ (route.meta.group as string) || '工作台' }}</span>
+          <span class="topbar-separator" aria-hidden="true">/</span>
+          <span>{{ (route.meta.title as string) || '' }}</span>
+        </div>
 
         <div class="topbar-tools">
           <el-date-picker
@@ -223,7 +232,8 @@ const roleText = computed(() =>
 
           <el-dropdown trigger="click">
             <span class="user-chip">
-              {{ user.displayName || roleText }}
+              <span class="user-avatar" aria-hidden="true">{{ userInitial }}</span>
+              <span class="user-name">{{ user.displayName || roleText }}</span>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
@@ -295,11 +305,25 @@ const roleText = computed(() =>
   letter-spacing: 0.5px;
 }
 
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
 .brand-text {
-  font-size: var(--ti-font-lg);
+  font-size: var(--ti-font-md);
   font-weight: 600;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
   color: var(--ti-sidebar-text-active);
+}
+
+.brand-subtitle {
+  font-size: 10px;
+  line-height: 1.3;
+  letter-spacing: 0.5px;
+  color: var(--ti-sidebar-group-text);
 }
 
 .nav {
@@ -446,24 +470,28 @@ const roleText = computed(() =>
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
 }
 
-/* 标题前的主色短竖条：让每页的标题位置有个固定的视觉锚点，不在页内另加面包屑 */
+/* 顶栏只保留轻量面包屑：当前分组退后，当前页面置前，避免与页内大标题重复。 */
 .topbar-title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: var(--ti-font-lg);
-  font-weight: 600;
+  gap: var(--ti-space-2);
+  min-width: 0;
+  font-size: var(--ti-font-md);
   letter-spacing: 0.2px;
   color: var(--ti-color-text);
+  white-space: nowrap;
 }
 
-.topbar-title::before {
-  content: '';
-  width: 3px;
-  height: 16px;
-  flex: 0 0 3px;
-  border-radius: 2px;
-  background: var(--ti-gradient-brand);
+.topbar-group,
+.topbar-separator {
+  color: var(--ti-color-text-disabled);
+  font-weight: 400;
+}
+
+.topbar-title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
 }
 
 .topbar-tools {
@@ -486,8 +514,9 @@ const roleText = computed(() =>
 .user-chip {
   display: inline-flex;
   align-items: center;
-  height: 30px;
-  padding: 0 var(--ti-space-3);
+  gap: var(--ti-space-2);
+  height: 32px;
+  padding: 0 var(--ti-space-3) 0 var(--ti-space-2);
   cursor: pointer;
   border: 1px solid var(--ti-color-border);
   border-radius: var(--ti-radius-sm);
@@ -500,6 +529,27 @@ const roleText = computed(() =>
     background var(--ti-motion-fast) ease;
 }
 
+.user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 50%;
+  background: var(--ti-color-primary-bg);
+  color: var(--ti-color-primary);
+  font-size: var(--ti-font-xs);
+  font-weight: 600;
+}
+
+.user-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .user-chip:hover {
   border-color: var(--ti-color-primary-light);
   background: var(--ti-color-bg-subtle);
@@ -510,5 +560,48 @@ const roleText = computed(() =>
   flex: 1 1 auto;
   overflow-y: auto;
   padding: var(--ti-space-5) var(--ti-space-6) var(--ti-space-6);
+}
+
+@media (max-width: 960px) {
+  .range-hint,
+  .time-range {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 var(--ti-space-4);
+  }
+
+  .content {
+    padding: var(--ti-space-4);
+  }
+}
+
+@media (max-width: 640px) {
+  .sidebar {
+    width: 64px;
+    flex-basis: 64px;
+  }
+
+  .brand-copy,
+  .nav-group,
+  .nav-label {
+    display: none;
+  }
+
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 10px 0;
+  }
+
+  .topbar-group,
+  .topbar-separator {
+    display: none;
+  }
 }
 </style>

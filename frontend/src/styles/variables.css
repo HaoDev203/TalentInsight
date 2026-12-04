@@ -10,7 +10,7 @@
  * <p>2026-12-03 视觉整理：只调整色阶、圆角、阴影与层级，不动任何变量名——
  * 组件全部按名字取色，改名等于全站逐个排查。三类改动：
  * ① 中性色转冷灰并压低对比（#f3f5f9 底 / #141b2d 字），长表格不刺眼；
- * ② 圆角 4/8/12 → 6/10/14，与 8px 网格的间距匹配后不再「方得像表格」；
+ * ② 圆角统一为 6/8/12，与 8px 网格的间距匹配，企业后台更克制；
  * ③ 新增深色侧栏一组变量：侧栏常驻深蓝、内容区留白，两区靠明度差分区，
  * 比原来「白侧栏 + 1px 灰线」更容易一眼分出导航区与工作区。
  */
@@ -63,10 +63,10 @@
   --ti-space-5: 24px;
   --ti-space-6: 32px;
 
-  /* ---- 圆角 ---- */
+  /* ---- 圆角：企业后台偏克制，卡片 8px、浮层 12px ---- */
   --ti-radius-sm: 6px;
-  --ti-radius-md: 10px;
-  --ti-radius-lg: 14px;
+  --ti-radius-md: 8px;
+  --ti-radius-lg: 12px;
 
   /* ---- 字号与行高 ---- */
   --ti-font-xs: 12px;
@@ -82,14 +82,15 @@
 
   /* ---- 布局尺寸 ---- */
   --ti-sidebar-width: 224px;
-  --ti-header-height: 60px;
+  --ti-header-height: 64px;
+  --ti-content-max-width: 1440px;
 
   /* ---- 阴影：只用于浮层与卡片启停，列表项不用，避免「到处浮起来」 ---- */
   --ti-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
   --ti-shadow-md: 0 8px 24px rgba(16, 24, 40, 0.1);
   --ti-shadow-lg: 0 18px 48px rgba(16, 24, 40, 0.14);
   /* 主色投影：只给「实心主按钮 / 品牌标」用，用来把它们从白底上抬起来 */
-  --ti-shadow-brand: 0 6px 16px rgba(26, 81, 201, 0.28);
+  --ti-shadow-brand: 0 2px 4px rgba(26, 81, 201, 0.16);
 
   /* ---- 渐变：品牌标与主按钮共用一条，避免两处各调一个蓝 ---- */
   --ti-gradient-brand: linear-gradient(135deg, #1a51c9 0%, #3f7df0 100%);
@@ -110,7 +111,6 @@
   --ti-color-info-text: #3d4a5c;
 
   /* ---- 布局 / 焦点 / 动效：组件与全局样式共用，不散落手写值 ---- */
-  --ti-content-max-width: 1200px;
   --ti-focus-ring-color: var(--ti-color-primary);
   --ti-focus-ring-width: 2px;
   --ti-focus-ring-offset: 2px;

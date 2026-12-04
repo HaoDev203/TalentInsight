@@ -259,6 +259,18 @@ a:hover {
   border-radius: var(--ti-radius-lg);
 }
 
+.el-overlay {
+  background-color: rgba(15, 23, 42, 0.55);
+}
+
+/* 账号表单在窄屏上不溢出视口；宽度只在这里收，业务组件不重复写媒体查询。 */
+@media (max-width: 760px) {
+  .account-dialog {
+    width: 92vw !important;
+    margin-top: 4vh !important;
+  }
+}
+
 .el-message {
   border-radius: var(--ti-radius-md);
   box-shadow: var(--ti-shadow-md);
