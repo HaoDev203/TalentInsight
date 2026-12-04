@@ -53,6 +53,9 @@ spring:
       ti.db.password.ti_governance: ${TI_DB_PASSWORD_GOVERNANCE:TiDev#2026}
       ti.db.password.ti_analysis: ${TI_DB_PASSWORD_ANALYSIS:TiDev#2026}
       ti.db.password.ti_resource: ${TI_DB_PASSWORD_RESOURCE:TiDev#2026}
+      # ti_report 账号已由 V8__drop_report_schema.sql 回收（spec v2.8 裁撤年度报告）。
+      # 占位符**刻意保留**：从零重建库时 V2 仍会 CREATE USER 该账号（V8 随后再删），
+      # 删掉这里 Flyway 会在 V2 报「占位符未解析」，那比留一个没人用的密码更难排查。
       ti.db.password.ti_report: ${TI_DB_PASSWORD_REPORT:TiDev#2026}
       ti.db.password.ti_system: ${TI_DB_PASSWORD_SYSTEM:TiDev#2026}
 

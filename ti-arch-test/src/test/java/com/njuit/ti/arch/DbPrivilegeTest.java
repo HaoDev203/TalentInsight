@@ -53,9 +53,9 @@ class DbPrivilegeTest {
                     + "?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
                     + "&useSSL=false&allowPublicKeyRetrieval=true&connectTimeout=3000";
 
-    /** 六个运行账号。ti_migrator 不在其中：它是迁移账号（持有 DDL 与全库 DML），不是业务账号。 */
+    /** 五个运行账号。ti_migrator 不在其中：它是迁移账号（持有 DDL 与全库 DML），不是业务账号。 */
     private static final String[] RUNTIME_ACCOUNTS = {
-            "ti_collection", "ti_governance", "ti_analysis", "ti_resource", "ti_report", "ti_system"
+            "ti_collection", "ti_governance", "ti_analysis", "ti_resource", "ti_system"
     };
 
     @BeforeAll
@@ -163,7 +163,7 @@ class DbPrivilegeTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"ti_collection", "ti_governance", "ti_analysis",
-            "ti_resource", "ti_report", "ti_system"})
+            "ti_resource", "ti_system"})
     @DisplayName("运行账号除 sys_user_role 外不持有任何 DELETE 授权（业务表只做逻辑删除；D-41 例外）")
     void noRuntimeAccountHoldsDelete(String account) {
         String sql = "SELECT COUNT(*) FROM information_schema.table_privileges "

@@ -18,7 +18,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 APP_DIR="$ROOT/deploy/dev/app"
-MODULES=(ti-gateway ti-collection ti-governance ti-analysis ti-resource ti-report ti-system)
+MODULES=(ti-gateway ti-collection ti-governance ti-analysis ti-resource ti-system)
 
 echo "==> 构建根目录：$ROOT"
 

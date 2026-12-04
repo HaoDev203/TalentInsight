@@ -31,13 +31,12 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 @AnalyzeClasses(packages = "com.njuit.ti", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 
-    /** 六个业务模块（ti-common 与 ti-gateway 不在其列：前者允许被全体依赖，后者不得依赖任何业务模块）。 */
+    /** 五个业务模块（ti-common 与 ti-gateway 不在其列：前者允许被全体依赖，后者不得依赖任何业务模块）。 */
     private static final String[] BUSINESS_MODULES = {
             "com.njuit.ti.collection..",
             "com.njuit.ti.governance..",
             "com.njuit.ti.analysis..",
             "com.njuit.ti.resource..",
-            "com.njuit.ti.report..",
             "com.njuit.ti.system..",
     };
 

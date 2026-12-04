@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("4.8.2 OpenApiConfig 一致性（分组独立 · 安全方案同名）")
 class OpenApiConfigConsistencyTest {
 
-    /** 六个业务服务与各自的路径前缀（与 {@code @RequestMapping} 的基路径一致）。 */
+    /** 五个业务服务与各自的路径前缀（与 {@code @RequestMapping} 的基路径一致）。 */
     private static final Map<String, String> SERVICES = new LinkedHashMap<>();
 
     static {
@@ -42,7 +42,6 @@ class OpenApiConfigConsistencyTest {
         SERVICES.put("governance", "/api/v1/governance");
         SERVICES.put("analysis", "/api/v1/analysis");
         SERVICES.put("resource", "/api/v1/resource");
-        SERVICES.put("report", "/api/v1/report");
         SERVICES.put("system", "/api/v1/system");
     }
 

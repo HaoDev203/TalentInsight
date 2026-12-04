@@ -396,33 +396,11 @@ services:
       # 课程资源与项目案例的文件落宿主机（NFR-05 文件同步）
       - ${RESOURCE_FILE_ROOT:-./files}:/app/files
 
-  ti-report:
-    <<: *app
-    container_name: ti-prod-report
-    mem_limit: 768m
-    environment:
-      <<: *app-env
-      JAVA_TOOL_OPTIONS: -Xmx512m -XX:MaxMetaspaceSize=160m
-      SERVER_PORT: "8105"
-      SPRING_PROFILES_INCLUDE: db
-      TI_DB_HOST: mysql
-      TI_DB_PORT: "3306"
-      TI_DB_NAME: ${TI_DB_NAME}
-      TI_DB_USER: ti_report
-      TI_DB_PASSWORD: ${TI_DB_PASSWORD_REPORT}
-      # 报告取数走 HTTP 调用 analysis 的批量指标接口（P-75）。
-      # 生产以服务令牌替代临时身份尚未落地，此处沿用最小合法身份占位（id=1）。
-      # 这是**已知缺口**，登记在 tasks 5.1 记录 P-75，不在本文件自行修补。
-      TI_REPORT_SERVICE_USER_ID: "1"
-      # 取数地址必须显式指向服务名：代码默认值 http://localhost:8103 在容器内指向自身，
-      # 会导致每次生成都报「analysis 服务不可用」。
-      TI_ANALYSIS_BASE_URL: http://ti-analysis:8103
-    volumes:
-      - ${APP_ROOT:-./app}/ti-report-exec.jar:/app/app.jar:ro
-      - ${LOG_ROOT:-./logs}:/app/logs
-      # docx/pdf/xlsx 三格式产物落宿主机，随备份同步
-      - ${REPORT_ROOT:-./reports}:/app/reports
-
+  # ti-report 已于 spec v2.7 裁撤（年度报告整块删除）。
+  # 连带不再需要：8105 端口、ti-report-exec.jar、${REPORT_ROOT}/app/reports 挂载
+  # 与 TI_REPORT_SERVICE_USER_ID（P-75 服务令牌缺口随服务一并消失）。
+  # backup.sh 仍会打包 ./reports 目录——那是历史产物目录，存在则备份、不存在则跳过，
+  # 不改脚本是为了让「旧报告文件仍可人工取回」，与「服务已删」并不矛盾。
   ti-system:
     <<: *app
     container_name: ti-prod-system

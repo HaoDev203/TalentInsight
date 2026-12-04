@@ -254,23 +254,8 @@ services:
     ports:
       - "8104:8104"
 
-  ti-report:
-    <<: *app
-    container_name: ti-report
-    mem_limit: 384m
-    environment:
-      <<: *app-env
-      JAVA_TOOL_OPTIONS: -Xmx256m -XX:MaxMetaspaceSize=96m
-      SERVER_PORT: "8105"
-      # 报告取数要回调 analysis 的 /metrics/batch。代码里的默认值是 http://localhost:8103，
-      # 在容器内指向自己 → 每次生成都报「analysis 服务不可用」。必须显式指向服务名。
-      TI_ANALYSIS_BASE_URL: http://ti-analysis:8103
-    volumes:
-      - ./app/ti-report-exec.jar:/app/app.jar:ro
-      - ${LOG_ROOT:-../logs}:/app/logs
-    ports:
-      - "8105:8105"
-
+  # ti-report 已于 spec v2.7 裁撤（年度报告整块删除）。8105 端口与 ./app/ti-report-exec.jar
+  # 一并停用，不再有 compose 服务；残留的 jar 由 build.sh 覆盖式重打包时清掉即可。
   ti-system:
     <<: *app
     container_name: ti-system

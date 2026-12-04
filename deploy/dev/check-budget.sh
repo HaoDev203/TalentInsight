@@ -22,7 +22,6 @@ declare -A BUDGET=(
   [ti-governance]=384
   [ti-analysis]=384
   [ti-resource]=384
-  [ti-report]=384
   [ti-system]=384
 )
 

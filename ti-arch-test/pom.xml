@@ -52,11 +52,6 @@
     </dependency>
     <dependency>
       <groupId>com.njuit.ti</groupId>
-      <artifactId>ti-report</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.njuit.ti</groupId>
       <artifactId>ti-system</artifactId>
       <scope>test</scope>
     </dependency>

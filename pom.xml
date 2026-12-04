@@ -26,7 +26,7 @@
     <module>ti-governance</module>
     <module>ti-analysis</module>
     <module>ti-resource</module>
-    <module>ti-report</module>
+    <!-- ti-report 于 spec v2.7 裁撤：年度报告整块删除（见 SDD/spec.md 版本记录） -->
     <module>ti-system</module>
     <module>ti-arch-test</module>
   </modules>
@@ -55,17 +55,14 @@
     <!-- OpenAPI 文档（tasks 4.8.2）：springdoc 2.8.x 是首个支持 Spring Framework 6.2
          （Boot 3.4/3.5）的分支，2.7.x 及以下在 Boot 3.5 上启动即报 NoSuchMethodError。 -->
     <springdoc.version>2.8.13</springdoc.version>
-    <!-- 5.3 Excel 与文档产出（tasks 5.3.1~5.3.7）。刻意分成两套 POI，靠模块 classpath 隔离：
-         ti-collection 的 EasyExcel 3.3.3 只能配 POI 4.1.2（它按 4.x API 编译，换 5.x 会在
-         运行期 NoSuchMethodError）；ti-report 的 xdocreport 2.0.4 按 POI 5.2.0 编译，且
-         docx/pdf 转换需要 XWPFDocument 的 5.x 结构。两者不同进程、不同 classpath，互不可见。
+    <!-- 5.3 Excel 产出（tasks 5.3.x）。**只用一套 POI**：ti-report 已随 spec v2.7 裁撤，
+         xdocreport 与 POI 5.2.0 的整套依赖一并退场，剩下 ti-collection 的 EasyExcel 3.3.3，
+         而它只能配 POI 4.1.2（按 4.x API 编译，换 5.x 会在运行期 NoSuchMethodError）。
          ★ POI 三件套**不进根 pom 的 dependencyManagement**：该段的版本仲裁对全部模块生效，
          会把 ti-collection 里 EasyExcel 传递的 poi-ooxml 4.1.2 一并抬成 5.2.0（Maven 的
-         dependencyManagement 会覆盖传递依赖版本），正好踩中 plan 4.x 选型表的警告。
-         故 ${poi.version} 只作为属性存在，实际 <version> 写在 ti-report/pom.xml。 -->
+         dependencyManagement 会覆盖传递依赖版本），正好踩中 plan 4.x 选型表的警告。 -->
     <easyexcel.version>3.3.3</easyexcel.version>
-    <poi.version>5.2.0</poi.version>
-    <xdocreport.version>2.0.4</xdocreport.version>
+    <poi.version>4.1.2</poi.version>
     <!-- 5.6.7 RocketMQ：只在 ti-analysis 引入，网关/其它服务不继承客户端依赖树。 -->
     <rocketmq.version>4.9.4</rocketmq.version>
     <!-- 5.7 XXL-Job：只引入 core，由 analysis 提供执行器；admin 不在本项目部署范围。 -->
@@ -214,20 +211,16 @@
       </dependency>
       <dependency>
         <groupId>com.njuit.ti</groupId>
-        <artifactId>ti-report</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.njuit.ti</groupId>
         <artifactId>ti-system</artifactId>
         <version>${project.version}</version>
       </dependency>
 
-      <!-- 5.3 Excel 与文档产出。只锁版本仲裁，实际引入在 ti-collection / ti-report 各自 pom。
+      <!-- 5.3 Excel 产出。只锁版本仲裁，实际引入在 ti-collection 的 pom。
            ★ POI 三件套刻意不在此声明（理由见 properties）：这里一旦写 <version>${poi.version}</version>，
-           ti-collection 里 EasyExcel 传递的 poi-ooxml 4.1.2 会被 Maven 抬到 5.2.0。
+           ti-collection 里 EasyExcel 传递的 poi-ooxml 会被 Maven 抬到 5.2.0。
            ehcache 必须钉在 3.9.9（EasyExcel 3.3.3 声明的版本）：Spring Boot 3.5.16 BOM
-           管理 ehcache 为 3.10.9，不钉住就会换版本，且 3.10.9 不在本地仓库、-o 构建直接失败。 -->
+           管理 ehcache 为 3.10.9，不钉住就会换版本，且 3.10.9 不在本地仓库、-o 构建直接失败。
+           ti-report 裁撤后条目的 xdocreport 已移除（原仅在报告服务使用）。 -->
       <dependency>
         <groupId>com.alibaba</groupId>
         <artifactId>easyexcel</artifactId>
@@ -237,11 +230,6 @@
         <groupId>org.ehcache</groupId>
         <artifactId>ehcache</artifactId>
         <version>3.9.9</version>
-      </dependency>
-      <dependency>
-        <groupId>fr.opensagres.xdocreport</groupId>
-        <artifactId>fr.opensagres.poi.xwpf.converter.pdf</artifactId>
-        <version>${xdocreport.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

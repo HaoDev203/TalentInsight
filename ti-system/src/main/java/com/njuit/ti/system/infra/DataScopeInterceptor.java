@@ -32,8 +32,10 @@ import java.util.Locale;
  *   <li><b>审计员（日志只读）</b>：任何非 SELECT 语句直接拒绝。</li>
  * </ul>
  *
- * <p><b>只对命中「带 is_internal 列」的对象改写</b>：V2 里只有 {@code ent_enterprise} 与
- * {@code v_enterprise_for_report} 带该列；{@code job_post} / {@code v_post_for_analysis} 里没有。
+ * <p><b>只对命中「带 is_internal 列」的对象改写</b>：V2 里只有 {@code ent_enterprise} 带该列
+ * （报告侧视图 {@code v_enterprise_for_report} 也带，但它随 spec v2.8 裁撤、已被 `V8` drop，
+ * 故此处不再登记——登记一个不存在的名字不会报错，只会让下一个人以为它还在）；
+ * {@code job_post} / {@code v_post_for_analysis} 里没有。
  * 若把后者也算进来，注入条件会让 SQL 直接报 Unknown column——这是「看起来实现了、一跑就炸」的
  * 典型静默错误。判据要的是「教师明细 SQL 被注入」，不是「所有 SQL 都被注入」。
  *
@@ -46,7 +48,7 @@ public class DataScopeInterceptor implements Interceptor {
 
     /** 只有这些对象带 {@code is_internal} 列（V2 视图定义实测），命中才允许注入。 */
     private static final String[] DETAIL_TABLES = {
-            "ent_enterprise", "v_enterprise_for_report"};
+            "ent_enterprise"};
 
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
