@@ -43,6 +43,12 @@ x-app: &app
     NACOS_ADDR: nacos:8848
     NACOS_DISCOVERY_ENABLED: "true"
     LOG_DIR: /app/logs
+    # 数据源同理：3306 不发布到宿主机（见文件头第 2 条），所以容器只能走 `mysql` 这个
+    # 服务名。jar 内 application-db.yml 的默认值仍是宿主机 IP，那是给 IDE 里直跑用的；
+    # 容器里不覆盖就会得到 `Connection refused`（宿主机没监听 3306）。
+    # 账号密码仍由各服务自己的 jar 默认值或上方的 TI_DB_* 覆盖，这里只管主机与端口。
+    TI_DB_HOST: mysql
+    TI_DB_PORT: "3306"
   volumes:
     - ${LOG_ROOT:-../logs}:/app/logs
   # 启动命令必须显式写出。eclipse-temurin:17-jre 的默认 CMD 是 `jshell`，
@@ -256,6 +262,9 @@ services:
       <<: *app-env
       JAVA_TOOL_OPTIONS: -Xmx256m -XX:MaxMetaspaceSize=96m
       SERVER_PORT: "8105"
+      # 报告取数要回调 analysis 的 /metrics/batch。代码里的默认值是 http://localhost:8103，
+      # 在容器内指向自己 → 每次生成都报「analysis 服务不可用」。必须显式指向服务名。
+      TI_ANALYSIS_BASE_URL: http://ti-analysis:8103
     volumes:
       - ./app/ti-report-exec.jar:/app/app.jar:ro
       - ${LOG_ROOT:-../logs}:/app/logs

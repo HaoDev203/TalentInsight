@@ -414,6 +414,9 @@ services:
       # 生产以服务令牌替代临时身份尚未落地，此处沿用最小合法身份占位（id=1）。
       # 这是**已知缺口**，登记在 tasks 5.1 记录 P-75，不在本文件自行修补。
       TI_REPORT_SERVICE_USER_ID: "1"
+      # 取数地址必须显式指向服务名：代码默认值 http://localhost:8103 在容器内指向自身，
+      # 会导致每次生成都报「analysis 服务不可用」。
+      TI_ANALYSIS_BASE_URL: http://ti-analysis:8103
     volumes:
       - ${APP_ROOT:-./app}/ti-report-exec.jar:/app/app.jar:ro
       - ${LOG_ROOT:-./logs}:/app/logs
