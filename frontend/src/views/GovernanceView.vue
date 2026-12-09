@@ -201,7 +201,7 @@ onMounted(() => {
         原因：plan 6.2 未定义 <code>/governance/score</code>，tasks 6.6.1 登记的 score
         无对应后端实现。本页不渲染任何评分数值，也不以零值占位；质量结论请以问题台账与逐条溯源为准。
       </p>
-      <p class="score-ref">登记偏差：P-27 · 后端未提供质量评分端点</p>
+      <p class="score-ref">登记偏差：P-27，后端未提供质量评分端点</p>
     </section>
 
     <section class="ledger">
@@ -378,11 +378,9 @@ onMounted(() => {
 }
 
 .control,
+/* 输入控件保留自身尺寸；按钮的尺寸属性由 content-pages.css 三类规格统一接管 */
 .action-select,
-.remark,
-.btn-trace,
-.btn-handle,
-.btn-link {
+.remark {
   font: inherit;
   font-size: var(--ti-font-sm);
   color: var(--ti-color-text);
@@ -390,6 +388,16 @@ onMounted(() => {
   border: 1px solid var(--ti-color-border-strong);
   background: var(--ti-color-bg-elevated);
   padding: var(--ti-space-2) var(--ti-space-3);
+}
+
+.btn-trace,
+.btn-handle,
+.btn-link {
+  font: inherit;
+  color: var(--ti-color-text);
+  border-radius: var(--ti-radius-sm);
+  border: 1px solid var(--ti-color-border-strong);
+  background: var(--ti-color-bg-elevated);
 }
 
 .action-select {
@@ -417,7 +425,6 @@ onMounted(() => {
   color: var(--ti-color-primary);
   background: transparent;
   border: 0;
-  padding: 0 var(--ti-space-1);
   text-decoration: underline;
   cursor: pointer;
 }

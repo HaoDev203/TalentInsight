@@ -191,20 +191,18 @@ async function runRule(): Promise<void> {
   cursor: pointer;
 }
 
+/* 尺寸由 content-pages.css 统一规格接管，只留配色 */
 .btn-run {
   justify-self: start;
-  font-size: var(--ti-font-md);
   color: var(--ti-color-text-inverse);
   background: var(--ti-color-primary);
   border: 1px solid var(--ti-color-primary);
-  padding: var(--ti-space-2) var(--ti-space-4);
 }
 
 .btn-link {
   color: var(--ti-color-primary);
   background: transparent;
   border: 0;
-  padding: 0 var(--ti-space-1);
   text-decoration: underline;
 }
 

@@ -109,7 +109,7 @@ function switchTo(value: 'quarter' | 'year'): void {
       :height="260"
     >
       <template #title>岗位需求趋势</template>
-      <template #caliber>口径版本：{{ version }} · 粒度 {{ granularity === 'quarter' ? '季度按天' : '年度按月' }}</template>
+      <template #caliber>口径版本 {{ version }}；粒度 {{ granularity === 'quarter' ? '季度按天' : '年度按月' }}</template>
     </BaseChart>
   </section>
 </template>

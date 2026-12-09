@@ -42,6 +42,14 @@ const props = defineProps<{
   enterpriseOptions?: Option[]
   positionOptions?: Option[]
   tagOptions?: Option[]
+  /**
+   * 企业组不可用的原因（非空即置灰）。
+   *
+   * <p>教师的数据范围是「校内明细 + 校外聚合」，按企业筛会定位到具体校外企业（BI-08），
+   * 后端因此不返回企业选项。**必须把原因显示出来**：空下拉与「库里没有企业」在界面上
+   * 完全同形，只置灰不解释，用户只会得出「数据没导进来」这个错误结论。
+   */
+  enterpriseHint?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -171,15 +179,27 @@ watch(
 
 <template>
   <div class="filter-bar">
+    <span class="kicker" aria-hidden="true">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 3h12l-4.6 5.3V13l-2.8 1.3V8.3L2 3Z" />
+      </svg>
+      筛选条件
+    </span>
+
     <div class="grid">
       <label class="field">
         <span class="field-label">企业</span>
-        <select v-model="draft.enterpriseId" @change="onFieldChange">
+        <select
+          v-model="draft.enterpriseId"
+          :disabled="Boolean(enterpriseHint)"
+          @change="onFieldChange"
+        >
           <option :value="null">不限</option>
           <option v-for="opt in enterpriseOptions" :key="opt.value" :value="opt.value">
             {{ opt.label }}
           </option>
         </select>
+        <span v-if="enterpriseHint" class="field-note">{{ enterpriseHint }}</span>
       </label>
 
       <label class="field">
@@ -223,41 +243,71 @@ watch(
 </template>
 
 <style scoped>
-/* 筛选条是「工具区」：与卡片同层次，但不抢内容区的主次 */
+/*
+ * 筛选条（2026-12-08 风格对齐）：参考图里是一行紧凑的筛选控件，不是一张独立大卡。
+ * 左侧一枚漏斗 kicker 交代这一行是什么，中间五维字段，右侧两个动作，
+ * 组间距大于组内间距，去掉原来上下的分隔线与大 padding。
+ * 原生 select / date 保持原生可访问性，只统一高度、描边与圆角。
+ */
 .filter-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ti-space-3);
+  flex-wrap: wrap;
+  padding: var(--ti-space-2) var(--ti-space-3);
   background: var(--ti-color-bg-elevated);
   border: 1px solid var(--ti-color-border);
   border-radius: var(--ti-radius-md);
   box-shadow: var(--ti-shadow-sm);
-  padding: var(--ti-space-4);
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ti-space-1);
+  height: var(--ti-control-height);
+  flex: 0 0 auto;
+  padding-right: var(--ti-space-3);
+  border-right: 1px solid var(--ti-color-border);
+  font-size: var(--ti-font-sm);
+  font-weight: 600;
+  color: var(--ti-color-text-secondary);
+  white-space: nowrap;
+}
+
+.kicker svg {
+  width: 13px;
+  height: 13px;
+  color: var(--ti-color-primary);
 }
 
 .grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
-  gap: var(--ti-space-3) var(--ti-space-4);
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--ti-space-2) var(--ti-space-3);
+  min-width: 0;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+  gap: 4px;
+  flex: 1 1 132px;
+  min-width: 120px;
 }
 
-/*
- * 时间范围一格塞两个日期框：按 168px 的单列宽算，每个只有 70px，
- * 「2026-01-01」会被裁成「2026/01/0」。让它占两列。
- */
+/* 时间范围一格塞两个日期框：按 132px 的单列宽算，每个只有 60px，
+   「2026-01-01」会被裁成「2026/01/0」。让它占两倍宽。 */
 .field--time {
-  grid-column: span 2;
+  flex: 2 1 260px;
 }
 
 .field-label {
   font-size: var(--ti-font-xs);
   font-weight: 600;
-  letter-spacing: 0.3px;
   color: var(--ti-color-text-secondary);
+  white-space: nowrap;
 }
 
 .required {
@@ -266,11 +316,23 @@ watch(
   color: var(--ti-color-danger-text);
 }
 
-/* 原生 select/date 的默认样式很「系统」：统一高度、圆角与 EP 输入框对齐 */
+/* 不可用的原因：小字、可换行，不抢标签的视觉重量，但必须看得见 */
+.field-note {
+  font-size: var(--ti-font-xs);
+  line-height: 1.4;
+  color: var(--ti-color-text-secondary);
+}
+
+.field select:disabled {
+  color: var(--ti-color-text-disabled);
+  background: var(--ti-color-bg-hover);
+  cursor: not-allowed;
+}
+
 .field select,
 .field input[type='date'] {
   width: 100%;
-  min-height: 34px;
+  height: var(--ti-control-height);
   padding: 0 var(--ti-space-2);
   font: inherit;
   font-size: var(--ti-font-md);
@@ -296,12 +358,14 @@ watch(
 .range {
   display: flex;
   align-items: center;
-  gap: var(--ti-space-2);
+  gap: 6px;
 }
 
 .range input[type='date'] {
   flex: 1 1 0;
   min-width: 0;
+  padding: 0 6px;
+  font-size: var(--ti-font-sm);
 }
 
 .sep {
@@ -313,29 +377,27 @@ watch(
 .actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--ti-space-3);
-  margin-top: var(--ti-space-4);
-  padding-top: var(--ti-space-3);
-  border-top: 1px solid var(--ti-color-border);
+  gap: var(--ti-space-2);
+  margin-left: auto;
 }
 
 /* 提示是文字 + 符号双通道，不只靠禁用态的颜色 */
 .hint {
   display: flex;
   align-items: center;
-  gap: var(--ti-space-2);
-  margin: 0 auto 0 0;
+  gap: 6px;
+  margin: 0 var(--ti-space-2) 0 0;
   font-size: var(--ti-font-sm);
   color: var(--ti-color-warning-text);
+  white-space: nowrap;
 }
 
 .hint-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--ti-color-warning-bg);
   font-weight: 700;
@@ -346,30 +408,34 @@ watch(
 .btn-reset {
   font: inherit;
   font-size: var(--ti-font-md);
-  font-weight: 500;
+  font-weight: 600;
+  height: var(--ti-control-height);
+  padding: 0 var(--ti-space-4);
   border-radius: var(--el-border-radius-base);
-  padding: var(--ti-space-2) 18px;
   cursor: pointer;
+  white-space: nowrap;
   transition:
     background var(--ti-motion-fast) ease,
     border-color var(--ti-motion-fast) ease,
     color var(--ti-motion-fast) ease,
-    box-shadow var(--ti-motion-fast) ease;
+    box-shadow var(--ti-motion-fast) ease,
+    transform var(--ti-motion-fast) ease;
 }
 
 .btn-query {
   color: var(--ti-color-text-inverse);
-  background: var(--ti-gradient-brand);
+  background: var(--ti-color-primary);
   border: 1px solid transparent;
   box-shadow: var(--ti-shadow-brand);
 }
 
 .btn-query:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: var(--ti-color-primary-hover);
 }
 
 .btn-query:active:not(:disabled) {
-  filter: brightness(0.96);
+  background: var(--ti-color-primary-active);
+  transform: translateY(1px);
 }
 
 .btn-query:disabled {
@@ -389,5 +455,16 @@ watch(
 .btn-reset:hover {
   background: var(--ti-color-bg-hover);
   color: var(--ti-color-text);
+}
+
+@media (max-width: 760px) {
+  .kicker {
+    border-right: 0;
+    padding-right: 0;
+  }
+
+  .actions {
+    margin-left: 0;
+  }
 }
 </style>

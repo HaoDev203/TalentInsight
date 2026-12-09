@@ -1,6 +1,6 @@
 import type {
+  AiConfigUpdateRequest,
   OpLogVO,
-  ParamVO,
   RoleAssignRequest,
   RoleVO,
   UserPageVO,
@@ -10,16 +10,15 @@ import type {
 import service, { type PageParams } from './request'
 
 /**
- * 系统域客户端：`UserController`、`RoleController`、`ParamController`、
- * `AuditController` 的真实端点。
+ * 系统域客户端：`UserController`、`RoleController`、`AuditController` 的真实端点。
  *
- * <p><b>两处刻意不做</b>：
- * <ul>
- *   <li>`PUT /system/params` 不做：`ParamController` 本期只读（P-66），
- *       参数变更的留痕归后续阶段，这里不提前造一个写接口；</li>
- *   <li>改密没有端点，登记在 `auth.ts` 的 `changePassword`。</li>
- * </ul>
- * 不提供函数就不会有人误以为它们可用。
+ * <p><b>`/system/params` 已整块裁撤（spec v3.13）</b>：页面（参数与字典）与
+ * `GET /api/v1/system/params` 一并删除，参数数据仍在 `sys_param`（`ai.llm.*` 由
+ * `/system/ai-config` 读写）。**这里不留占位函数**——没有调用方，留一个
+ * `listParams` 只会让下一个人以为「接口快好了」。
+ *
+ * <p><b>改密不在本文件（v5.10 起已在 `auth.ts` 真实现）</b>：端点挂在 `/system/auth/password`，
+ * 但它是「本人操作」而不是「系统管理」，与 login / me 同属认证链路，故与它们放在一起。
  *
  * <p><b>权限申请与授权审批已整块裁撤（spec v2.7）</b>：`/system/perm-requests`
  * 从未有 Controller，前端也不再保留「显式不可用」的占位函数——占位函数的意义是
@@ -63,18 +62,6 @@ export function listRoles(signal?: AbortSignal): Promise<RoleVO[]> {
   return service.get<unknown, RoleVO[]>('/system/roles', { signal })
 }
 
-/**
- * 按参数键批量读取：`GET /system/params?keys=...`。
- * `keys` 后端**必填**（逗号分隔）；传空数组会由服务端 40001，前端不预填、
- * 不折成「读全表」。
- */
-export function listParams(keys: string | string[], signal?: AbortSignal): Promise<ParamVO[]> {
-  return service.get<unknown, ParamVO[]>('/system/params', {
-    params: { keys: Array.isArray(keys) ? keys.join(',') : keys },
-    signal,
-  })
-}
-
 /** 审计查询：`GET /system/op-logs`，返回纯数组（默认最近 200 条）。 */
 export function listOpLogs(
   params: OpLogQueryParams = {},
@@ -93,4 +80,22 @@ export function exportOpLogs(
     responseType: 'blob',
     signal,
   })
+}
+
+/**
+ * 保存 AI 模型配置：`PUT /system/ai-config`（tasks 6.11.8、spec REQ-47、plan 6.2）。
+ *
+ * <p><b>写接口在 system、读接口在 analysis</b>：`sys_param` 的写权限只在 `ti_system`，
+ * 而配置的真实消费者是 `ti_analysis`。页面把两者拼起来，接口层各归各的域。
+ *
+ * <p><b>为什么它不是通用的 `PUT /system/params`。</b>那会把「任意参数键可写」一次放开，
+ * 而参数的确认流程（`isConfirmed`）与审计尚未实现（P-66；参数页已于 v3.13 裁撤，
+ * 参数自此没有任何界面入口）。本函数只认五个 `ai.llm.*` 键，<b>写不进去别的参数</b>。
+ *
+ * @param request `apiKey` 留空表示保持不变；要清空须显式 `clearApiKey: true`
+ */
+export function putAiConfig(
+  request: AiConfigUpdateRequest,
+): Promise<{ saved: boolean; keys: string[]; effectiveAfterSeconds: number }> {
+  return service.put('/system/ai-config', request)
 }

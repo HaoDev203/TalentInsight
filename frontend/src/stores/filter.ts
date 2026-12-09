@@ -1,4 +1,4 @@
-import { reactive, ref } from 'vue'
+import { reactive } from 'vue'
 import { defineStore } from 'pinia'
 import type { FilterState } from '@/types'
 
@@ -57,14 +57,9 @@ export const useFilterStore = defineStore('filter', () => {
     topN: 10,
   })
 
-  /** 顶部筛选栏的「已选到哪一步」提示，供顶栏显示 */
-  const summary = ref<string>(`${initial.startDate} ~ ${initial.endDate}`)
-
   function setTimeRange(startDate: string | null, endDate: string | null): void {
     state.startDate = startDate
     state.endDate = endDate
-    summary.value =
-      startDate && endDate ? `${startDate} ~ ${endDate}` : '未选择时间范围'
   }
 
   function setRegion(regionCode: string | null): void {
@@ -82,8 +77,7 @@ export const useFilterStore = defineStore('filter', () => {
     state.endDate = next.endDate
     state.regionCode = null
     state.topN = 10
-    summary.value = `${next.startDate} ~ ${next.endDate}`
   }
 
-  return { state, summary, setTimeRange, setRegion, setTopN, reset }
+  return { state, setTimeRange, setRegion, setTopN, reset }
 })

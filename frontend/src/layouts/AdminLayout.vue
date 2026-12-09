@@ -7,6 +7,7 @@ import {
   Avatar,
   Collection,
   Connection,
+  Cpu,
   DataBoard,
   Document,
   EditPen,
@@ -24,27 +25,33 @@ import {
 } from '@element-plus/icons-vue'
 import { logout } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
-import { useFilterStore } from '@/stores/filter'
 import { ROLE_LABELS, SCOPE_LABELS } from '@/types'
 import type { RouteMeta } from '@/router'
 
 /**
- * 管理端布局（tasks 1.5.8）：侧栏按角色渲染、顶栏含时间窗、内容区 router-view。
+ * 管理端布局（tasks 1.5.8）：侧栏按角色渲染、顶栏含数据范围胶囊与用户菜单、内容区 router-view。
  *
  * <p><b>菜单按角色过滤，但这只是可见性，明确不作安全边界</b>（6.1.3 / plan 7.1）。
  * 真正的权限边界在网关鉴权与服务端数据范围校验；前端隐藏的作用是
  * 「不让用户点到必然失败的按钮」，不是「挡住不该看的数据」。
  * 手改 URL 越权由 `router` 守卫跳 `/403`，取数越权由服务端 40301 经 `request.ts` 统一提示。
  *
- * <p><b>顶栏的时间窗与 `useFilterStore` 双向绑定</b>：各分析页共用同一份筛选态，
- * 否则用户在看板选了 6 月、切到技能分析又得重选一次，而两次的结论会悄悄不同源。
- * 时间窗默认「近 12 个自然月」且**永远不是「全部时间」**，理由见 `stores/filter.ts` 的注释。
- * 顶栏只回显、不初始化：默认值由 store 一处给出，避免两处各算一次日期。
+ * <p><b>顶栏不放全局时间框</b>（2026-12-09 用户裁决）：各分析页的 FilterBar 已有
+ * 「时间范围必选」的页内筛选，顶栏再放一份既占宽度又容易让人误以为全局生效。
+ * 时间窗默认「近 12 个自然月」且**永远不是「全部时间」**，理由见 `stores/filter.ts`。
+ *
+ * <p><b>用户菜单是真实入口，不是装饰</b>：个人信息与修改密码都指向 `/profile`
+ * （后者带 `?action=password` 让个人信息页直接弹开改密弹窗），退出登录清会话回登录页。
+ *
+ * <p>2026-12-08 风格对齐：深蓝网格侧栏、品牌区、学院信息块、紧凑导航与顶栏胶囊。
+ * **只改模板与 scoped 样式**，菜单推导、角色过滤、退出登录逻辑一律未动。
+ * 顶栏「数据范围」胶囊读的是 store 里的真实 `dataScope`，不写死「全域」文案。
+ * <p>2026-12-09 去模板化：删掉全大写 tracked-out 副标题、中点机构串、侧栏辉光与顶栏投影；
+ * 品牌副标题与分组标签改为正常字距的中文，深蓝方向按参考图保留。
  */
 const route = useRoute()
 const router = useRouter()
 const user = useUserStore()
-const filter = useFilterStore()
 
 /** 分组的展示顺序：先分析（最常看），再治理（干活），再课程，最后系统 */
 const GROUP_ORDER = ['分析', '治理', '课程', '系统', '个人'] as const
@@ -61,6 +68,7 @@ const ICON_MAP: Record<string, Component> = {
   Avatar,
   Collection,
   Connection,
+  Cpu,
   DataBoard,
   Document,
   EditPen,
@@ -150,26 +158,20 @@ const groupedMenu = computed(() => {
   return [...map.entries()]
 })
 
-/** el-date-picker 需要数组形态，store 里存的是两个独立字段 */
-const timeRange = computed<[string, string] | null>({
-  get: () =>
-    filter.state.startDate && filter.state.endDate
-      ? [filter.state.startDate, filter.state.endDate]
-      : null,
-  set: (value) => {
-    if (value && value.length === 2) {
-      filter.setTimeRange(value[0], value[1])
-    } else {
-      filter.setTimeRange(null, null)
-    }
-  },
-})
-
 function onLogout(): void {
   // 后端无 /logout 端点：auth.ts 的 logout() 只清前端会话，不发请求
   logout()
   ElMessage.success('已退出登录')
   void router.push('/login')
+}
+
+function goProfile(): void {
+  void router.push('/profile')
+}
+
+/** 修改密码：带 action 参数让个人信息页打开弹窗，省一次「点进页面再找入口」。 */
+function goChangePassword(): void {
+  void router.push({ path: '/profile', query: { action: 'password' } })
 }
 
 const roleText = computed(() =>
@@ -179,16 +181,37 @@ const roleText = computed(() =>
 )
 
 const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').slice(0, 1).toUpperCase())
+
+/** 顶栏胶囊显示的是会话里真实的数据范围，不是装饰文案。 */
+const scopeText = computed(() => SCOPE_LABELS[user.dataScope] ?? '未指定')
 </script>
 
 <template>
   <div class="layout">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark">TI</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 20V8l8-4 8 4v12" />
+            <path d="M9 20v-5h6v5" />
+            <path d="M8 10h.01M12 10h.01M16 10h.01" />
+            <path d="M3 20h18" />
+          </svg>
+        </span>
         <span class="brand-copy">
-          <span class="brand-text">TalentInsight</span>
-          <span class="brand-subtitle">数据人才预测平台</span>
+          <span class="brand-text">产业人才智库</span>
+          <span class="brand-subtitle">人才需求预测系统</span>
+        </span>
+      </div>
+
+      <div class="school">
+        <svg class="school-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3 4 6v6c0 4.4 3.2 7.6 8 9 4.8-1.4 8-4.6 8-9V6l-8-3Z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+        <span class="school-copy">
+          <span class="school-name">南京工业职业技术大学</span>
+          <span class="school-detail">计算机与软件学院、人工智能学院</span>
         </span>
       </div>
 
@@ -208,37 +231,38 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
           </router-link>
         </section>
       </nav>
+
+      <footer class="sidebar-foot">© 2026 产业人才智库</footer>
     </aside>
 
     <div class="main">
       <header class="topbar">
         <div class="topbar-title">
           <span class="topbar-group">{{ (route.meta.group as string) || '工作台' }}</span>
-          <span class="topbar-separator" aria-hidden="true">/</span>
+          <span class="topbar-separator" aria-hidden="true">›</span>
           <span>{{ (route.meta.title as string) || '' }}</span>
         </div>
 
         <div class="topbar-tools">
-          <el-date-picker
-            v-model="timeRange"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            size="small"
-            class="time-range"
-          />
-          <span class="range-hint">{{ filter.summary }}</span>
+          <span class="scope-chip" :title="`当前数据范围：${scopeText}`">
+            <span class="scope-dot" aria-hidden="true"></span>{{ scopeText }}
+          </span>
 
           <el-dropdown trigger="click">
             <span class="user-chip">
               <span class="user-avatar" aria-hidden="true">{{ userInitial }}</span>
               <span class="user-name">{{ user.displayName || roleText }}</span>
+              <span class="user-caret" aria-hidden="true">⌄</span>
             </span>
             <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item disabled>{{ roleText }}</el-dropdown-item>
-                <el-dropdown-item disabled>数据范围：{{ SCOPE_LABELS[user.dataScope] ?? '未指定' }}</el-dropdown-item>
+              <el-dropdown-menu class="user-menu">
+                <!-- 头部身份块：只读信息，不是可点的菜单项 -->
+                <div class="menu-id">
+                  <p class="menu-name">{{ user.displayName || '未提供展示名' }}</p>
+                  <p class="menu-meta">{{ roleText }} · {{ scopeText }}</p>
+                </div>
+                <el-dropdown-item divided @click="goProfile">个人信息</el-dropdown-item>
+                <el-dropdown-item @click="goChangePassword">修改密码</el-dropdown-item>
                 <el-dropdown-item divided @click="onLogout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -255,11 +279,13 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
 
 <style scoped>
 /*
- * 布局分区（2026-12-03 视觉整理）。
+ * 布局分区（2026-12-08 风格对齐）。
  *
- * <p>原方案是「白侧栏 + 1px 灰线」贴白顶栏，导航区与工作区明度相同，只能靠一条线分界，
- * 整屏读起来像一张大表。现在侧栏常驻深蓝、内容区浅灰留白：两区靠明度差分区，
- * 边框退为次要线索。改动只在样式层，DOM 与菜单推导逻辑未动。
+ * <p>参考图是「深蓝品牌面 + 浅色高密度工作区」：侧栏常驻海军蓝并带极淡的网格纹理，
+ * 与内容区靠明度差分区，不靠一条描边。网格用 26px 的 repeating-linear-gradient，
+ * 亮度压到 4.5%，只在近距离可见——它给深底一点「数据纸」的质感，不抢文字。
+ *
+ * <p>DOM 与菜单推导逻辑未动，只新增品牌区、学院信息块、数据范围胶囊与页脚四段静态外观。
  */
 .layout {
   display: flex;
@@ -270,66 +296,111 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
 .sidebar {
   width: var(--ti-sidebar-width);
   flex: 0 0 var(--ti-sidebar-width);
-  background: var(--ti-gradient-sidebar);
-  /* 侧栏内沿一条极淡高光：深底与浅底直接相接时，交界处会显得「脏」 */
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
-  /* 滚动交给 .nav：品牌区固定，菜单再长也不会把 Logo 滚走 */
   overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, var(--ti-brand-grid) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(90deg, var(--ti-brand-grid) 0 1px, transparent 1px 26px),
+    var(--ti-gradient-sidebar);
+  /* 侧栏内沿一条极淡高光：深底与浅底直接相接时，交界处会显得「脏」 */
+  box-shadow: inset -1px 0 0 var(--ti-brand-line);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: var(--ti-header-height);
-  flex: 0 0 var(--ti-header-height);
-  padding: 0 var(--ti-space-4) 0 var(--ti-space-5);
-  border-bottom: 1px solid var(--ti-sidebar-border);
+  height: 64px;
+  flex: 0 0 64px;
+  padding: 0 var(--ti-space-4);
+  border-bottom: 1px solid var(--ti-brand-line);
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  border-radius: 9px;
-  background: var(--ti-gradient-brand);
-  box-shadow: var(--ti-shadow-brand);
-  color: var(--ti-color-text-inverse);
-  font-size: var(--ti-font-xs);
-  font-weight: 700;
-  letter-spacing: 0.5px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--ti-radius-md);
+  background: rgba(91, 155, 232, 0.2);
+  color: #dceaff;
+}
+
+.brand-mark svg {
+  width: 19px;
+  height: 19px;
 }
 
 .brand-copy {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
 .brand-text {
-  font-size: var(--ti-font-md);
-  font-weight: 600;
-  letter-spacing: 0.2px;
-  color: var(--ti-sidebar-text-active);
+  font-size: var(--ti-font-lg);
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--ti-brand-text);
+  white-space: nowrap;
 }
 
 .brand-subtitle {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.3;
-  letter-spacing: 0.5px;
-  color: var(--ti-sidebar-group-text);
+  color: var(--ti-brand-text-faint);
+  white-space: nowrap;
+}
+
+/* 学院信息块：深底上再叠一层半透明白，把「校 / 院」两级信息收成一块 */
+.school {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ti-space-2);
+  margin: var(--ti-space-3) var(--ti-space-3) var(--ti-space-1);
+  padding: 10px var(--ti-space-3);
+  border: 1px solid var(--ti-brand-panel-border);
+  border-radius: var(--ti-radius-md);
+  background: var(--ti-brand-panel);
+}
+
+.school-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin-top: 2px;
+  color: var(--ti-color-primary-light);
+}
+
+.school-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.school-name {
+  font-size: var(--ti-font-sm);
+  font-weight: 600;
+  color: var(--ti-brand-text);
+  white-space: nowrap;
+}
+
+.school-detail {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--ti-brand-text-faint);
 }
 
 .nav {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: var(--ti-space-3) 10px var(--ti-space-4);
+  padding: var(--ti-space-2) 10px var(--ti-space-3);
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
@@ -347,32 +418,19 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
   background: transparent;
 }
 
-/*
- * 分组之间用「留白 + 细线」切开。
- * 原来的实现只靠 12px 外边距，五个组在视觉上连成一片 19 行，
- * 用户反馈「看不出分组」正是这个原因。深底上细线改为半透明白，
- * 用灰线会在深蓝上形成一条突兀的亮边。
- */
+/* 分组之间用「留白 + 细线」切开：五个组连成一片 19 行会看不出分组 */
 .nav-section + .nav-section {
   margin-top: var(--ti-space-2);
   padding-top: var(--ti-space-2);
-  border-top: 1px solid var(--ti-sidebar-border);
+  border-top: 1px solid var(--ti-brand-line);
 }
 
-/*
- * 分组标题。
- * 原色 --ti-color-text-disabled(#9aa2ad) 在白底上对比度约 2.6:1，
- * 低于 WCAG AA 对 12px 文字要求的 4.5:1，实际效果是「几乎看不见」——
- * 等于分组功能失效。深底方案改用半透明白（约 5:1）+ 600 字重 + 字距，
- * 不谈审美先谈能不能读。
- */
 .nav-group {
   margin: 0 0 6px;
   padding: 0 10px;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.3;
-  letter-spacing: 1.2px;
   color: var(--ti-sidebar-group-text);
   user-select: none;
 }
@@ -381,13 +439,14 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 9px;
+  height: 32px;
+  padding: 0 10px;
   margin-bottom: 2px;
-  border-radius: 8px;
+  border-radius: var(--ti-radius-sm);
   color: var(--ti-sidebar-text);
-  font-size: var(--ti-font-md);
-  line-height: 20px;
+  font-size: 12.5px;
+  line-height: 1.3;
   transition:
     background var(--ti-motion-fast) ease,
     color var(--ti-motion-fast) ease;
@@ -399,36 +458,29 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
   text-decoration: none;
 }
 
-/* 选中态：主色半透明块 + 内描边。深底上只有半透明块会「陷下去」，描边把它托住 */
+/* 选中态：主色半透明块 + 左侧竖条。深底上只有半透明块会「陷下去」，竖条把它托住 */
 .nav-item.active {
   background: var(--ti-sidebar-item-active);
-  box-shadow: inset 0 0 0 1px rgba(120, 168, 255, 0.18);
   color: var(--ti-sidebar-text-active);
   font-weight: 600;
 }
 
-/* 左侧竖条：窄栏里「哪一行是当前页」靠底色不够，加一个不占布局的定位锚点 */
 .nav-item.active::before {
   content: '';
   position: absolute;
   left: 0;
   top: 50%;
-  width: 3px;
+  width: 2px;
   height: 18px;
   transform: translateY(-50%);
-  border-radius: 0 3px 3px 0;
-  background: var(--ti-color-primary-light);
-  box-shadow: 0 0 8px rgba(91, 143, 249, 0.7);
+  border-radius: 0 2px 2px 0;
+  background: #7db4ff;
 }
 
-/*
- * 图标与文字同色。
- * 起初把图标压到 text-disabled（比文字淡一档），实测 16px 线框在浅色下几乎糊掉，
- * 等于 19 个图标一个也没起作用——图标的意义就是「不读字也能认」，看不清就不如不放。
- */
+/* 图标与文字同色：16px 线框在浅色下几乎糊掉，图标的意义就是「不读字也能认」 */
 .nav-icon {
   flex: 0 0 auto;
-  font-size: 16px;
+  font-size: 14px;
   color: inherit;
   opacity: 0.92;
   transition:
@@ -449,6 +501,14 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
   white-space: nowrap;
 }
 
+.sidebar-foot {
+  flex: 0 0 auto;
+  padding: 10px var(--ti-space-4);
+  border-top: 1px solid var(--ti-brand-line);
+  font-size: 10px;
+  color: var(--ti-brand-text-faint);
+}
+
 .main {
   flex: 1 1 auto;
   display: flex;
@@ -465,9 +525,7 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
   gap: var(--ti-space-4);
   padding: 0 var(--ti-space-5);
   background: var(--ti-color-bg-elevated);
-  border-bottom: 1px solid var(--ti-color-border);
-  /* 内容区滚动时顶栏不动，靠一层极浅投影把下方内容「压」回去 */
-  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
+  border-bottom: 1px solid var(--ti-color-border-strong);
 }
 
 /* 顶栏只保留轻量面包屑：当前分组退后，当前页面置前，避免与页内大标题重复。 */
@@ -488,6 +546,11 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
   font-weight: 400;
 }
 
+.topbar-separator {
+  font-size: var(--ti-font-lg);
+  line-height: 1;
+}
+
 .topbar-title > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -497,29 +560,42 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
 .topbar-tools {
   display: flex;
   align-items: center;
-  gap: var(--ti-space-3);
+  gap: var(--ti-space-2);
 }
 
-.time-range {
-  width: 240px;
-}
-
-.range-hint {
-  font-size: var(--ti-font-xs);
+/* 数据范围胶囊：读 store 的真实值，绿点只表示「会话已就绪」，不宣称数据同步状态 */
+.scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--ti-color-border);
+  border-radius: 999px;
+  background: var(--ti-color-bg-subtle);
   color: var(--ti-color-text-secondary);
+  font-size: var(--ti-font-xs);
   white-space: nowrap;
 }
 
-/* 用户入口做成一枚「可点的胶囊」，与右侧工具条上的日期框同高，不再是一块灰底文字 */
+.scope-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--ti-color-success);
+}
+
+/* 用户入口做成一枚「可点的胶囊」，与右侧工具条上的日期框同高 */
 .user-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--ti-space-2);
-  height: 32px;
-  padding: 0 var(--ti-space-3) 0 var(--ti-space-2);
+  gap: 6px;
+  height: 30px;
+  padding: 0 var(--ti-space-3) 0 4px;
   cursor: pointer;
   border: 1px solid var(--ti-color-border);
-  border-radius: var(--ti-radius-sm);
+  border-radius: 999px;
   background: var(--ti-color-bg-elevated);
   font-size: var(--ti-font-sm);
   color: var(--ti-color-text-secondary);
@@ -544,10 +620,16 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
 }
 
 .user-name {
-  max-width: 120px;
+  max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.user-caret {
+  font-size: var(--ti-font-md);
+  line-height: 1;
+  color: var(--ti-color-text-disabled);
 }
 
 .user-chip:hover {
@@ -556,18 +638,42 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
   color: var(--ti-color-primary);
 }
 
+/*
+ * 下拉菜单头部身份块：scoped 样式罩不到 teleport 到 body 的弹出层，
+ * 走 el-dropdown-menu 的 class 挂全局选择器（本组件内部使用，不污染他处）。
+ */
+.user-menu .menu-id {
+  padding: 10px var(--ti-space-4) 8px;
+  border-bottom: 1px solid var(--ti-color-border);
+  cursor: default;
+}
+
+.user-menu .menu-name {
+  margin: 0;
+  font-size: var(--ti-font-md);
+  font-weight: 600;
+  color: var(--ti-color-text);
+}
+
+.user-menu .menu-meta {
+  margin: 4px 0 0;
+  font-size: var(--ti-font-xs);
+  color: var(--ti-color-text-secondary);
+}
+
 .content {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: var(--ti-space-5) var(--ti-space-6) var(--ti-space-6);
+  padding: var(--ti-space-5) var(--ti-space-6) 28px;
+}
+
+@media (max-width: 1100px) {
+  .scope-chip {
+    display: none;
+  }
 }
 
 @media (max-width: 960px) {
-  .range-hint,
-  .time-range {
-    display: none;
-  }
-
   .topbar {
     padding: 0 var(--ti-space-4);
   }
@@ -584,8 +690,10 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
   }
 
   .brand-copy,
+  .school,
   .nav-group,
-  .nav-label {
+  .nav-label,
+  .sidebar-foot {
     display: none;
   }
 
@@ -596,7 +704,7 @@ const userInitial = computed(() => (user.displayName || user.roles[0] || 'U').sl
 
   .nav-item {
     justify-content: center;
-    padding: 10px 0;
+    padding: 0;
   }
 
   .topbar-group,

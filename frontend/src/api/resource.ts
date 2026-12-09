@@ -47,8 +47,17 @@ export function listCourses(params: PageParams = {}, signal?: AbortSignal): Prom
   return service.get<unknown, CoursePageVO>('/resource/courses', { params, signal })
 }
 
-/** 新建课程：`POST /resource/courses` → `{ courseId }`。 */
-export function createCourse(request: CourseRequest): Promise<{ courseId: string }> {
+/**
+ * 新建课程：`POST /resource/courses` → `{ courseId }`。
+ *
+ * <p>入参用 `Omit<CourseRequest, 'code'>`：后端 `CourseRequest.code` 不采纳
+ * （领域 `Course` 无该字段，P-64），传了也会被静默丢弃。让类型层就说实话，
+ * 免得界面照着类型造一个「填了没用」的输入框——与 `updateCourseStatus` 用
+ * `Pick` 表达「只能改状态」是同一手法。
+ */
+export function createCourse(
+  request: Omit<CourseRequest, 'code'>,
+): Promise<{ courseId: string }> {
   return service.post<unknown, { courseId: string }>('/resource/courses', request)
 }
 
@@ -62,6 +71,21 @@ export function updateCourseStatus(
   request: Pick<CourseRequest, 'status'>,
 ): Promise<void> {
   return service.put<unknown, void>(`/resource/courses/${encodeURIComponent(id)}`, request)
+}
+
+/**
+ * 删除课程：`DELETE /resource/courses/{id}`（v4.96 / tasks 6.9.14；AC-74）。
+ *
+ * <p><b>这是本页唯一的破坏性操作</b>：后端软删课程**并级联**它下面的全部知识技能点
+ * （数据行保留、列表与覆盖率分母一起缩小）。调用方必须自己先做二次确认——
+ * 这里不弹窗，`api/*.ts` 只负责发请求，把「要不要问用户」留给页面，
+ * 否则同一个接口在两个页面里会给出两套确认话术。
+ *
+ * <p>失败语义：课程不存在或已删过 → `404/40401`；同名课程已被删过、名字仍占着 →
+ * `409/40901`（重建时才会遇到）。两者都要让调用方看见，不能吞成「删除成功」。
+ */
+export function deleteCourse(id: string): Promise<void> {
+  return service.delete<unknown, void>(`/resource/courses/${encodeURIComponent(id)}`)
 }
 
 /** 按课程列技能点：`GET /resource/knowledge-points?courseId=...`（courseId 必填）。 */
@@ -80,6 +104,25 @@ export function createKnowledgePoint(
   request: KnowledgePointRequest,
 ): Promise<{ kpId: string }> {
   return service.post<unknown, { kpId: string }>('/resource/knowledge-points', request)
+}
+
+/**
+ * 改技能点的名称与标签关联：`PUT /resource/knowledge-points/{id}`（v4.95 / tasks 4.5.7）。
+ *
+ * <p><b>`tagIds` 是目标集合，不是增量</b>：传「这个点最后该有哪些标签」，后端把不在集合里的
+ * 关联软删、把集合里缺的补上。前端不要自己算差集——页面状态与库状态一旦各算一遍，
+ * 两次保存之后就会分叉，而且不会报错。
+ *
+ * <p>编码按原值回传即可：后端不从 body 里读课程，也不会改编码的唯一键。
+ */
+export function updateKnowledgePoint(
+  id: string,
+  request: Omit<KnowledgePointRequest, 'courseId'>,
+): Promise<{ kpId: string }> {
+  return service.put<unknown, { kpId: string }>(
+    `/resource/knowledge-points/${encodeURIComponent(id)}`,
+    request,
+  )
 }
 
 /** 检索项目案例：`GET /resource/project-cases`（可跨课程），返回纯数组。 */

@@ -101,7 +101,7 @@ function switchTo(value: 'MET-04' | 'MET-06'): void {
       :height="260"
     >
       <template #title>企业需求趋势</template>
-      <template #caliber>口径版本：{{ version }} · 趋势端点固定返回 MET-01，本指标暂无独立序列</template>
+      <template #caliber>口径版本 {{ version }}；趋势端点固定返回 MET-01，本指标暂无独立序列</template>
     </BaseChart>
   </section>
 </template>

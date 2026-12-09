@@ -539,7 +539,7 @@ function onSizeChange(value: number): void {
                 </li>
               </ul>
               <button type="button" class="text-button constraint-link" @click="activeTab = 'permissions'">
-                查看角色与权限说明 →
+                查看角色与权限说明
               </button>
             </section>
           </aside>
@@ -750,7 +750,6 @@ function onSizeChange(value: number): void {
   margin: 0 0 6px;
   font-size: var(--ti-font-xs);
   font-weight: 600;
-  letter-spacing: 1px;
   color: var(--ti-color-primary);
 }
 
@@ -854,7 +853,7 @@ function onSizeChange(value: number): void {
   gap: var(--ti-space-2);
   flex: 1 1 220px;
   min-width: 180px;
-  height: 34px;
+  height: var(--ti-control-height);
   padding: 0 var(--ti-space-3);
   border: 1px solid var(--ti-color-border-strong);
   border-radius: var(--ti-radius-sm);
@@ -868,7 +867,7 @@ function onSizeChange(value: number): void {
 .search-box input::placeholder { color: var(--ti-color-text-disabled); }
 
 .filter-row select {
-  height: 34px;
+  height: var(--ti-control-height);
   min-width: 120px;
   padding: 0 var(--ti-space-3);
   font: inherit;
@@ -882,7 +881,7 @@ function onSizeChange(value: number): void {
 .table-scroll { overflow-x: auto; }
 .user-table, .role-table { width: 100%; border-collapse: collapse; font-size: var(--ti-font-sm); }
 .user-table { min-width: 720px; }
-.user-table th, .user-table td, .role-table th, .role-table td { padding: 13px var(--ti-space-3); border-bottom: 1px solid var(--ti-color-border); text-align: left; vertical-align: middle; }
+.user-table th, .user-table td, .role-table th, .role-table td { padding: var(--ti-space-3); border-bottom: 1px solid var(--ti-color-border); text-align: left; vertical-align: middle; }
 .user-table th, .role-table th { font-size: var(--ti-font-xs); font-weight: 600; letter-spacing: 0.3px; color: var(--ti-color-text-secondary); background: var(--ti-color-bg-subtle); white-space: nowrap; }
 .user-table th:first-child, .role-table th:first-child { border-radius: var(--ti-radius-sm) 0 0 var(--ti-radius-sm); }
 .user-table th:last-child, .role-table th:last-child { border-radius: 0 var(--ti-radius-sm) var(--ti-radius-sm) 0; }
@@ -898,8 +897,8 @@ function onSizeChange(value: number): void {
 .cell-main { display: block; }
 .cell-sub { margin-top: 3px; }
 
-.role-tags { display: flex; flex-wrap: wrap; gap: 5px; }
-.role-tag { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: var(--ti-font-xs); line-height: 18px; white-space: nowrap; }
+.role-tags { display: flex; flex-wrap: wrap; gap: var(--ti-space-1); }
+.role-tag { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--ti-radius-md); font-size: var(--ti-font-xs); line-height: 18px; white-space: nowrap; }
 .role-tag--primary { color: var(--ti-color-primary); background: var(--ti-color-primary-bg); }
 .role-tag--danger { color: var(--ti-color-danger-text); background: var(--ti-color-danger-bg); }
 .role-tag--warning { color: var(--ti-color-warning-text); background: var(--ti-color-warning-bg); }
@@ -926,7 +925,7 @@ function onSizeChange(value: number): void {
 .pager { margin-top: var(--ti-space-4); justify-content: flex-end; }
 .side-column { display: grid; gap: var(--ti-space-4); }
 .distribution { display: grid; gap: var(--ti-space-4); }
-.distribution-label { display: flex; justify-content: space-between; gap: var(--ti-space-3); margin-bottom: 7px; font-size: var(--ti-font-sm); }
+.distribution-label { display: flex; justify-content: space-between; gap: var(--ti-space-3); margin-bottom: var(--ti-space-2); font-size: var(--ti-font-sm); }
 .distribution-label strong { font-weight: 600; color: var(--ti-color-text-secondary); }
 .distribution-track { height: 6px; overflow: hidden; border-radius: 999px; background: var(--ti-color-bg-hover); }
 .distribution-track span { display: block; height: 100%; border-radius: inherit; background: var(--ti-color-primary); transition: width var(--ti-motion-fast) ease; }
@@ -934,7 +933,7 @@ function onSizeChange(value: number): void {
 
 .constraint-list { display: grid; gap: var(--ti-space-3); margin: 0; padding: 0; list-style: none; }
 .constraint-list li { display: grid; grid-template-columns: auto 1fr; gap: var(--ti-space-2); font-size: var(--ti-font-xs); line-height: 1.6; color: var(--ti-color-text-secondary); }
-.constraint-list code { align-self: start; padding: 1px 5px; font-size: 10px; color: var(--ti-color-primary); background: var(--ti-color-primary-bg); border-radius: 4px; white-space: nowrap; }
+.constraint-list code { align-self: start; padding: 1px var(--ti-space-1); font-size: var(--ti-font-xs); color: var(--ti-color-primary); background: var(--ti-color-primary-bg); border-radius: var(--ti-radius-md); white-space: nowrap; }
 .constraint-link { margin-top: var(--ti-space-4); }
 
 .boundary-copy { display: grid; gap: var(--ti-space-3); font-size: var(--ti-font-sm); line-height: 1.7; color: var(--ti-color-text-secondary); }
@@ -948,9 +947,9 @@ function onSizeChange(value: number): void {
 .dialog-form { margin: 0; }
 .dialog-body { display: grid; gap: var(--ti-space-4); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ti-space-4); }
-.form-field { display: flex; flex-direction: column; gap: 7px; font-size: var(--ti-font-sm); color: var(--ti-color-text-secondary); }
+.form-field { display: flex; flex-direction: column; gap: var(--ti-space-2); font-size: var(--ti-font-sm); color: var(--ti-color-text-secondary); }
 .form-field b, .role-fieldset b { color: var(--ti-color-danger); font-weight: 600; }
-.form-field input { width: 100%; height: 36px; padding: 0 var(--ti-space-3); font: inherit; color: var(--ti-color-text); background: var(--ti-color-bg-elevated); border: 1px solid var(--ti-color-border-strong); border-radius: var(--ti-radius-sm); outline: 0; transition: border-color var(--ti-motion-fast) ease, box-shadow var(--ti-motion-fast) ease; }
+.form-field input { width: 100%; height: var(--ti-control-height); padding: 0 var(--ti-space-3); font: inherit; color: var(--ti-color-text); background: var(--ti-color-bg-elevated); border: 1px solid var(--ti-color-border-strong); border-radius: var(--ti-radius-sm); outline: 0; transition: border-color var(--ti-motion-fast) ease, box-shadow var(--ti-motion-fast) ease; }
 .form-field input:focus { border-color: var(--ti-color-primary); box-shadow: 0 0 0 3px var(--ti-color-primary-bg); }
 .form-field input::placeholder { color: var(--ti-color-text-disabled); }
 
@@ -963,7 +962,7 @@ function onSizeChange(value: number): void {
 .role-option.selected { border-color: var(--ti-color-primary); background: var(--ti-color-primary-bg); }
 .role-option input { grid-row: span 2; width: 15px; height: 15px; margin: 0; accent-color: var(--ti-color-primary); }
 .role-option span { font-size: var(--ti-font-sm); color: var(--ti-color-text); }
-.role-option code { font-size: 10px; color: var(--ti-color-text-secondary); }
+.role-option code { font-size: var(--ti-font-xs); color: var(--ti-color-text-secondary); }
 
 .field-hint, .validation-hint { margin: 0; font-size: var(--ti-font-sm); line-height: 1.6; }
 .field-hint { color: var(--ti-color-text-secondary); }

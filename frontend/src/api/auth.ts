@@ -1,5 +1,10 @@
-import type { LoginRequest, LoginResponse, MeResponse } from '@/types/api.generated'
-import service, { unavailable } from './request'
+import type {
+  ChangePasswordRequest,
+  LoginRequest,
+  LoginResponse,
+  MeResponse,
+} from '@/types/api.generated'
+import service from './request'
 import { useUserStore } from '@/stores/user'
 
 /**
@@ -31,13 +36,19 @@ export function logout(): void {
   useUserStore().clear()
 }
 
-/** 后端未提供改密端点（`AuthController` 只有 login / me；tasks 6.11.6 尚未落 Controller）。 */
-export const CHANGE_PASSWORD_UNAVAILABLE = '后端未提供改密端点（/system/auth 下仅 login 与 me）'
-
 /**
- * 改密：显式不可用，供 `ProfileView` 后续接入时调用即得到明确原因。
- * 不返回假成功、不发请求、不静默 no-op。
+ * 本人改密：`PUT /system/auth/password`（REQ-51、AC-76/77；plan 6.2、tasks 6.11.10）。
+ *
+ * <p><b>报文里没有 userId</b>：后端只认网关注入的 `X-User-Id`，这里传了也没用；
+ * 契约类型 `ChangePasswordRequest` 因此只有两个字段，谁想「顺手带上用户标识」会在编译期被挡住。
+ *
+ * <p><b>成功后后端不返回令牌、也不吊销旧令牌</b>（P-99）：所以本函数只负责发请求，
+ * 「清本地会话 + 跳登录」由调用方决定——把跳转写进 API 客户端，会让「改密」与「登出」
+ * 在将来某次复用里变成两件分不开的事。
+ *
+ * <p>失败一律 reject 交给 `request.ts` 统一提示（后端文案是「原密码错误」「新口令长度需在 8~64 之间」，
+ * 页面直接显示原话，不再包一层「保存失败」）。
  */
-export function changePassword(): never {
-  return unavailable(CHANGE_PASSWORD_UNAVAILABLE)
+export function changePassword(payload: ChangePasswordRequest): Promise<void> {
+  return service.put<unknown, void>('/system/auth/password', payload)
 }

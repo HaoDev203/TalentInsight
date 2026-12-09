@@ -29,7 +29,8 @@ const ROOT = join(HERE, '..', '..')
 const OUT = join(HERE, '..', 'src', 'types', 'api.generated.ts')
 
 /** 后端 DTO 目录（六个业务服务的 interfaces/dto）。 */
-const MODULES = ['collection', 'governance', 'analysis', 'resource', 'report', 'system']
+// ti-report 已于 spec v2.8 裁撤（模块整体删除），保留它会让脚本在第一步就抛「找不到 DTO 目录」
+const MODULES = ['collection', 'governance', 'analysis', 'resource', 'system']
 
 // ---------------------------------------------------------------- 读源码
 

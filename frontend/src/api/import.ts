@@ -1,6 +1,7 @@
 import type { AxiosProgressEvent } from 'axios'
 import type {
   FieldMappingRequest,
+  FieldMappingSuggestionVO,
   ImportRowResultVO,
   ImportTaskCreateResponse,
   ImportTaskVO,
@@ -60,6 +61,22 @@ export function submitFieldMap(
   return service.put<unknown, ImportTaskVO>(
     `/collection/import-tasks/${encodeURIComponent(taskId)}/field-map`,
     request,
+  )
+}
+
+/**
+ * 字段映射建议（**T-05**，ai-prompts §5）：`POST /collection/import-tasks/{id}/field-map/suggest`。
+ *
+ * <p><b>为什么是 POST</b>：这一次会真的发一次模型请求、消耗额度，结果也不是幂等资源
+ * （同一文件两次调用的理由可能不同）。用 GET 会被浏览器缓存，也会被任何一次页面刷新
+ * 重复触发——额度就这么花掉了。后端路由同样声明为 POST，两端口径一致。
+ *
+ * <p><b>建议不等于提交</b>：拿到结果只填进映射面板，用户点「下一步」才走
+ * `submitFieldMap`。错误映射一旦生效会直接污染来源三要素，所以这一步必须留人工确认。
+ */
+export function suggestFieldMap(taskId: string): Promise<FieldMappingSuggestionVO> {
+  return service.post<unknown, FieldMappingSuggestionVO>(
+    `/collection/import-tasks/${encodeURIComponent(taskId)}/field-map/suggest`,
   )
 }
 

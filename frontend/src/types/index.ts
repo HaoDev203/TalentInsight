@@ -85,11 +85,11 @@ export const SCOPE_LABELS: Record<string, string> = {
  */
 export type LoginResult = LoginResponse
 
-/** 字典项（参数与字典页、各下拉共用）。 */
+/** 字典项（各下拉共用）。 */
 export interface DictItem {
   code: string
   label: string
-  /** 参数是否已确认；未确认项不得作为验收依据（plan 11.4） */
+  /** 该项是否已人工确认；未确认项不得作为验收依据（plan 11.4） */
   isConfirmed: boolean
 }
 

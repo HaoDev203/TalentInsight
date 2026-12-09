@@ -6,6 +6,8 @@ import 'element-plus/dist/index.css'
 import App from './App.vue'
 import router from './router'
 import './styles/global.css'
+// 内容页共享排版基线：必须在 global.css 之后（--ti-* 变量由它定义）
+import './styles/content-pages.css'
 
 /**
  * 应用入口（tasks 1.5.1）。

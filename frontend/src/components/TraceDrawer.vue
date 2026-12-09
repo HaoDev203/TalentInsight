@@ -200,7 +200,7 @@ function reload(): void {
   z-index: 30;
   display: flex;
   justify-content: flex-end;
-  background: rgba(31, 35, 41, 0.35);
+  background: rgba(9, 30, 66, 0.55);
 }
 
 .drawer {

@@ -240,7 +240,7 @@ table {
 
 /* 表头浅底 + 12px 灰字：竖着扫一列时，表头不该和正文一样重 */
 th {
-  padding: 10px var(--ti-space-3);
+  padding: var(--ti-space-2) var(--ti-space-3);
   text-align: left;
   font-size: var(--ti-font-sm);
   font-weight: 600;
@@ -260,7 +260,7 @@ th:last-child {
 }
 
 td {
-  padding: 10px var(--ti-space-3);
+  padding: var(--ti-space-2) var(--ti-space-3);
   border-bottom: 1px solid var(--ti-color-border);
   color: var(--ti-color-text);
 }

@@ -126,12 +126,10 @@ function exportCsv(): void {
 
 .btn-export {
   font: inherit;
-  font-size: var(--ti-font-sm);
   color: var(--ti-color-primary);
   background: var(--ti-color-bg-elevated);
   border: 1px solid var(--ti-color-border-strong);
   border-radius: var(--ti-radius-sm);
-  padding: var(--ti-space-2) var(--ti-space-3);
   cursor: pointer;
 }
 

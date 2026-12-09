@@ -27,6 +27,16 @@ vi.mock('@/api/gap', () => ({
   getGapTaskResult: vi.fn(),
 }))
 
+/** 提交建议弹窗的候选与提交接口（2026-12-09 起提交入口移到本页缺口卡片上）。 */
+vi.mock('@/api/resource', () => ({
+  listCourses: vi.fn(),
+  submitSuggestion: vi.fn(),
+}))
+
+vi.mock('@/api/governance', () => ({
+  listCourseTags: vi.fn(),
+}))
+
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
   useRoute: () => mocks.route,
@@ -44,12 +54,18 @@ vi.mock('@/router', () => ({
 }))
 
 import { getGapTask, getGapTaskResult, submitGapTask, type GapTaskVO } from '@/api/gap'
+import { listCourseTags } from '@/api/governance'
+import { listCourses, submitSuggestion } from '@/api/resource'
 import { BusinessError, CODE } from '@/api/request'
+import { useFilterStore } from '@/stores/filter'
 import { useGapStore } from '@/stores/gap'
 import { useUserStore } from '@/stores/user'
 import CurriculumGapView from '@/views/CurriculumGapView.vue'
 
 const BASIS = { hotTagCount: 5, shortageTagCount: 3, coveredTagCount: 2 }
+
+const COURSES = [{ id: '1', name: '数据工程导论', major: '软件工程', credit: 3, hours: 48, status: '启用' }]
+const COURSE_TAGS = [{ id: '101', name: 'Spring 框架', category: '技能' }]
 
 const NORMAL_GAPS: GapDirectionVO[] = [
   {
@@ -114,6 +130,9 @@ beforeEach(() => {
   vi.mocked(submitGapTask).mockResolvedValue(task('QUEUED', { taskId: 'T-1' }))
   vi.mocked(getGapTask).mockResolvedValue(task('SUCCESS'))
   vi.mocked(getGapTaskResult).mockResolvedValue(vo('正常', '', NORMAL_GAPS))
+  vi.mocked(listCourses).mockResolvedValue({ list: COURSES, total: '1' })
+  vi.mocked(listCourseTags).mockResolvedValue(COURSE_TAGS)
+  vi.mocked(submitSuggestion).mockResolvedValue({ suggestionId: '7' })
 })
 
 afterEach(() => {
@@ -164,7 +183,11 @@ describe('6.9.10 CurriculumGapView 异步任务与三态', () => {
     wrapper.unmount()
   })
 
-  it('正常态：点依据标签可下钻；跳建议带上缺口标题', async () => {
+  it('正常态：点依据标签可下钻；缺口卡按钮弹出提交建议弹窗并预填缺口标题', async () => {
+    useUserStore().setSession(
+      { token: 'teacher-token', roles: ['TEACHER'], dataScope: 'ALL', userId: 'U-2' },
+      'teacher',
+    )
     const wrapper = mountView()
     await tick()
 
@@ -173,12 +196,51 @@ describe('6.9.10 CurriculumGapView 异步任务与三态', () => {
     expect(wrapper.find('.drill').exists()).toBe(true)
     expect(wrapper.text()).toContain('下钻：标签 101')
 
+    // 提交入口是页内弹窗，不再跳转到审批页（审批页不是所有角色都进得去）
     await wrapper.findAll('.btn-suggest')[0].trigger('click')
     await flushPromises()
-    expect(mocks.push).toHaveBeenCalledWith({
-      path: '/resource/course-suggestions',
-      query: { title: '数据治理方向' },
-    })
+    const dialog = wrapper.find('[role="dialog"]')
+    expect(dialog.exists()).toBe(true)
+    const textareas = dialog.findAll('textarea')
+    expect((textareas[0].element as HTMLTextAreaElement).value).toContain('数据治理方向')
+    expect(mocks.push).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/resource/course-suggestions' }),
+    )
+    wrapper.unmount()
+  })
+
+  it('提交建议：依据为空按钮禁用（AC-31 前端拦截）；填齐后报文带预填内容与课程 id', async () => {
+    useUserStore().setSession(
+      { token: 'teacher-token', roles: ['TEACHER'], dataScope: 'ALL', userId: 'U-2' },
+      'teacher',
+    )
+    const wrapper = mountView()
+    await tick()
+
+    await wrapper.findAll('.btn-suggest')[0].trigger('click')
+    await flushPromises()
+    const dialog = wrapper.find('[role="dialog"]')
+    const submit = dialog.find('[data-test="suggest-submit"]')
+
+    // 依据为空：前端直接禁用，不把空依据发到服务端
+    expect(submit.attributes('disabled')).toBeDefined()
+
+    await dialog.get('[data-test="course-select"]').setValue('1')
+    const textareas = dialog.findAll('textarea')
+    await textareas[1].setValue('热度标签 101 无课程覆盖')
+
+    expect(submit.attributes('disabled')).toBeUndefined()
+    await submit.trigger('click')
+    await flushPromises()
+
+    expect(submitSuggestion).toHaveBeenCalledTimes(1)
+    const payload = vi.mocked(submitSuggestion).mock.calls[0][0]
+    expect(payload.courseId).toBe('1')
+    expect(payload.content).toContain('数据治理方向')
+    expect(payload.basis).toBe('热度标签 101 无课程覆盖')
+    // 提交成功后弹窗关闭并给出可查证的提示
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('建议已提交')
     wrapper.unmount()
   })
 
@@ -289,6 +351,53 @@ describe('6.9.10 CurriculumGapView 异步任务与三态', () => {
     expect(mocks.replace).toHaveBeenCalled()
     const lastCall = mocks.replace.mock.calls.at(-1)?.[0] as { query: Record<string, string> }
     expect(lastCall.query.task).toBe('T-1')
+    wrapper.unmount()
+  })
+
+  it('首屏时间窗取全局筛选的默认区间（yyyy-MM），不是空值', async () => {
+    // 固定系统时间：默认区间是「近 12 个自然月（含本月）」，不固定就没法断言具体月份
+    vi.setSystemTime(new Date('2026-12-05T09:00:00'))
+    const wrapper = mountView()
+    await flushPromises()
+
+    const params = vi.mocked(submitGapTask).mock.calls[0][0]
+    expect(params.from).toBe('2026-01')
+    expect(params.to).toBe('2026-12')
+    // 页面文案不得再说「留空由服务端按默认口径取数」——后端对空 from 直接 40001（AC-13）
+    expect(wrapper.find('[data-window-note]').text()).not.toContain('服务端按默认口径取数')
+    wrapper.unmount()
+  })
+
+  it('顶栏改区间：同步进筛选栏，但不自动重算（不悄悄烧掉一次模型调用）', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const before = vi.mocked(submitGapTask).mock.calls.length
+    expect(before).toBe(1)
+
+    useFilterStore().setTimeRange('2026-02-01', '2026-04-30')
+    await flushPromises()
+
+    const inputs = wrapper.findAll('input[placeholder="YYYY-MM"]')
+    expect((inputs[0].element as HTMLInputElement).value).toBe('2026-02')
+    expect((inputs[1].element as HTMLInputElement).value).toBe('2026-04')
+    expect(vi.mocked(submitGapTask).mock.calls.length).toBe(before)
+    wrapper.unmount()
+  })
+
+  it('时间窗被清空时「分析」禁用，不发非法请求', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const before = vi.mocked(submitGapTask).mock.calls.length
+
+    const inputs = wrapper.findAll('input[placeholder="YYYY-MM"]')
+    await inputs[0].setValue('')
+    await flushPromises()
+
+    const button = wrapper.find('.btn-primary')
+    expect((button.element as HTMLButtonElement).disabled).toBe(true)
+    await button.trigger('click')
+    await flushPromises()
+    expect(vi.mocked(submitGapTask).mock.calls.length).toBe(before)
     wrapper.unmount()
   })
 

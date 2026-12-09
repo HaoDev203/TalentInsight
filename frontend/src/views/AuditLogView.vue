@@ -275,11 +275,9 @@ async function onExport(): Promise<void> {
 
 .btn-link {
   font: inherit;
-  font-size: var(--ti-font-sm);
   color: var(--ti-color-primary);
   background: transparent;
   border: 0;
-  padding: 0 var(--ti-space-1);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -308,7 +306,7 @@ async function onExport(): Promise<void> {
 
 .notice-list {
   margin: var(--ti-space-2) 0 0;
-  padding-left: 18px;
+  padding-left: var(--ti-space-4);
   font-size: var(--ti-font-sm);
   line-height: var(--ti-line-normal);
   color: var(--ti-color-text-secondary);

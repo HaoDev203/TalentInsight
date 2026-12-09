@@ -59,9 +59,8 @@ defineProps<{
 }
 
 .page-ref {
-  font-size: var(--ti-font-xs);
+  font-size: var(--ti-font-sm);
   color: var(--ti-color-text-disabled);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .page-purpose {
@@ -93,7 +92,7 @@ defineProps<{
 
 .block-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--ti-space-4);
   color: var(--ti-color-text-secondary);
   font-size: var(--ti-font-md);
 }

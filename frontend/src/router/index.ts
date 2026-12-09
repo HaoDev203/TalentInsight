@@ -94,16 +94,24 @@ const routes: RouteRecordRaw[] = [
         } satisfies RouteMeta,
       },
       {
+        // v4.80（2026-12-06 用户裁决「两个板块合成一个」）：查询分析已并入数据看板。
+        // 二者在 spec 里同属 SCN-03，「岗位明细」本就是看板 MET-09（REQ-45），且两页共用
+        // 同一个 `GET /analysis/query/summary` 与同一张 PositionDetailTable——两个入口
+        // 各算一遍同一个数，正是 BI-11「同一指标口径唯一」要防的形态（plan 6.3 第 7 条）。
+        // 留 redirect 而不是直接删路径：已分享的 URL 与用户书签不能变成 404。
+        // 不写 meta，故不进侧栏（AdminLayout 以 meta.inMenu 过滤）。
         path: 'analysis/query',
-        name: 'analysis-query',
-        component: () => import('@/views/AnalysisView.vue'),
-        meta: { title: '查询分析', group: '分析', inMenu: true, icon: 'Search', order: 20 } satisfies RouteMeta,
+        redirect: '/dashboard',
       },
       {
+        // 2026-12-09 用户裁决「把这个功能页面隐藏」：从侧栏摘除，not 删除。
+        // 该页只提供「手填技能标签 id + Top N」的单技能共现查询，不作为主入口展示。
+        // 路由、组件、GET /analysis/skills/{tagId}/cooccurrence 全部保留，URL 可直达；
+        // 需要恢复时把 inMenu 改回 true 即可（与质量台账 P-96 同一做法）。
         path: 'analysis/skills',
         name: 'analysis-skills',
         component: () => import('@/views/SkillAnalysisView.vue'),
-        meta: { title: '技能分析', group: '分析', inMenu: true, icon: 'TrendCharts', order: 30 } satisfies RouteMeta,
+        meta: { title: '技能分析', group: '分析', inMenu: false, icon: 'TrendCharts', order: 30 } satisfies RouteMeta,
       },
       {
         path: 'analysis/shortage',
@@ -131,7 +139,11 @@ const routes: RouteRecordRaw[] = [
         meta: {
           title: '质量台账',
           group: '治理',
-          inMenu: true,
+          // v4.92 / P-96：从侧栏摘除，not 删除。该页两块内容「有壳无数据」——
+          // 后端无 /score 端点（P-27）、dq_issue 无写入方恒 0 条，空表会被读成「数据干净」。
+          // 路由、组件、接口全部保留，URL 可直达；补 GET /governance/score 与
+          // 导入终态触发 detect() 后，把 inMenu 改回 true 即恢复（plan v0.54）。
+          inMenu: false,
           icon: 'Tickets',
           order: 40,
           roles: ['DATA_ANALYST', 'SYS_ADMIN'],
@@ -175,7 +187,7 @@ const routes: RouteRecordRaw[] = [
         name: 'resource-course-suggestions',
         component: () => import('@/views/SuggestionView.vue'),
         meta: {
-          title: '课程更新建议',
+          title: '课程审批',
           group: '课程',
           inMenu: true,
           icon: 'EditPen',
@@ -206,13 +218,17 @@ const routes: RouteRecordRaw[] = [
           order: 10, roles: ['SYS_ADMIN'] } satisfies RouteMeta,
       },
       {
-        path: 'system/params',
-        name: 'system-params',
-        component: () => import('@/views/ParamView.vue'),
-        meta: { title: '参数与字典', group: '系统', inMenu: true,
-          icon: 'Setting',
-          order: 30, roles: ['SYS_ADMIN'] } satisfies RouteMeta,
+        // 只读页（v4.73 / D-39 v2.9）：接口在 /api/v1/analysis/ai-config，因为它读的是
+        // ti-analysis 进程的 ti.llm.*。前端按业务域归「系统」，不按服务名（plan 6.3 第 6 条）。
+        path: 'system/ai-config',
+        name: 'system-ai-config',
+        component: () => import('@/views/AiConfigView.vue'),
+        meta: { title: 'AI 模型配置', group: '系统', inMenu: true,
+          icon: 'Cpu',
+          order: 20, roles: ['SYS_ADMIN'] } satisfies RouteMeta,
       },
+      // 「参数与字典」页已于 v5.03 裁撤（spec v3.13）：页面、路由与
+      // `GET /system/params` 一并删除，参数仍存 sys_param（ai.llm.* 走上面的模型配置页）。
       {
         path: 'system/audit-logs',
         name: 'system-audit-logs',

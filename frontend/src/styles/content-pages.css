@@ -1,0 +1,174 @@
+/**
+ * 内容页共享排版基线（2026-12-08 建立，2026-12-09 按 frontend-design 去模板化）。
+ *
+ * <p><b>为什么单独一个文件：</b>看板、登录页已有各自的版式；其余 13 个内容页
+ * （紧缺 / 技能关联 / 课程缺口 / 归一 / 建议 / 案例 / 标签映射 / 导入 / 课程 /
+ * 治理 / 审计 / AI 配置 / 个人设置）共用 `.page > .head > .title/.subtitle`、
+ * `.panel`、`.card-title`、`.rows > .row` 这套骨架，但样式全部写在各自的
+ * `<style scoped>` 里。改令牌不会动到这些「写死在组件内」的字号与留白，
+ * 于是出现「全站换了皮肤、内容页还是一列 11px 小字」的割裂。
+ *
+ * <p><b>优先级：</b>scoped 编译后是 `.title[data-v-xxx]`（0,2,0）。这里统一用
+ * `main.content .page ...` 前缀（≥0,4,0），只覆盖「层级、密度、锚点、悬停」
+ * 这类外观属性，不碰布局结构、不碰取数、不碰任何文案。DashboardView 的根是
+ * `.dashboard`、LoginView 不在 `.content` 内，均不受本文件影响。
+ *
+ * <p><b>不做什么：</b>不改 `.rows` 的列数（各页行内容差异大，多列会压坏
+ * NormalizeView / SuggestionView 的行内操作区）；不给原生 `table` 加全局规则
+ * （Element Plus 的 `.el-table` 内部也渲染 `<table>`，会被误伤）。表格样式
+ * 仍由各页 scoped 自己负责。
+ *
+ * <p><b>2026-12-09 去模板化：</b>删掉 10px/1.4px 字距的全大写 eyebrow 规则
+ * （这批内容页根本没有该元素，是一条死规则，且正是 skill 点名的模板 chrome）；
+ * 分区锚点从「3px 渐变短竖条」换成「2px 实心墨线」，装饰条不再用渐变；
+ * 面板撤回统一灰阴影，改靠 1px 墨线与背景色差分层；列表行改直角，
+ * hover 只作状态反馈、不上浮不投影。
+ *
+ * <p>依赖 `global.css` 先加载（提供 `--ti-*` 变量），由 `main.ts` 控制顺序。
+ */
+
+/* 页头：卷宗脊线（2px 实心墨蓝）+ 更大标题 + 限宽副标题 */
+main.content .page .head {
+  position: relative;
+  padding-left: 14px;
+  border-left: 2px solid var(--ti-color-primary);
+}
+
+main.content .page .head .title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  line-height: 1.3;
+}
+
+main.content .page .head .subtitle {
+  max-width: 860px;
+  font-size: var(--ti-font-md);
+  line-height: 1.65;
+}
+
+/*
+ * 卡片标题：用一条 2px 实心墨线标出「一块内容从哪开始」。
+ * 结构装置要编码信息，不是装饰——所以不用渐变、不用圆角、不用编号。
+ */
+main.content .page .card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--ti-space-2);
+  font-size: var(--ti-font-lg);
+  font-weight: 600;
+  color: var(--ti-color-text);
+}
+
+main.content .page .card-title::before {
+  content: '';
+  width: 2px;
+  height: 14px;
+  flex: 0 0 2px;
+  background: var(--ti-color-primary);
+}
+
+/* 面板：靠墨线与背景色差分区，静态卡片不叠统一灰阴影（见 variables.css） */
+main.content .page .panel {
+  border-color: var(--ti-color-border);
+}
+
+/* 面板头：标题与操作之间留出稳定的呼吸，长按钮不再贴着标题 */
+main.content .page .panel-head {
+  align-items: center;
+  gap: var(--ti-space-3);
+  padding-bottom: var(--ti-space-2);
+  border-bottom: 1px solid var(--ti-color-border-strong);
+}
+
+/* 说明文字统一到 13px：11/12px 在 1440 屏上 readability 太差 */
+main.content .page .hint,
+main.content .page .state-note,
+main.content .page .result-head,
+main.content .page .meta,
+main.content .page .detail li,
+main.content .page .notice-inline,
+main.content .page .insufficient,
+main.content .page .boundary,
+main.content .page .error-note,
+main.content .page .uncomputable {
+  font-size: var(--ti-font-md);
+  line-height: 1.62;
+}
+
+/*
+ * 列表行：只补左右内缩与悬停反馈，行本身是直角（档案表格感）。
+ * 各页 scoped 用 `padding: var(--ti-space-3) 0` 这类简写定了垂直节奏，
+ * 这里若再写 `padding` 简写会把 12px 改成 10px、把 4 个列表页的行高一起动掉——
+ * 只用长写 `padding-left/right` 才能「只改横向、不动纵向」。
+ */
+main.content .page .rows > .row {
+  padding-left: var(--ti-space-2);
+  padding-right: var(--ti-space-2);
+  border-radius: 0;
+  transition: background var(--ti-motion-fast) ease;
+}
+
+main.content .page .rows > .row:hover {
+  background: var(--ti-color-bg-subtle);
+}
+
+/*
+ * 按钮尺寸规格（v4.93 用户裁决：主/次/文本三类各自统一，消除一高一矮）。
+ *
+ * 主操作（实心）与次操作（线框）**同一套尺寸**：同高、同内边距、同字号字重，
+ * 只靠配色区分主次——这正是 FilterBar 的 btn-query/btn-reset 已采用的规格。
+ * 此前主按钮由各视图 scoped 自定（padding 撑高、font-sm），与全局统一的次按钮
+ * 并排时一高一矮（截图：刷新技能点 > 新建技能点）。
+ *
+ * 这里的特异性（main.content .page + 类）高于视图 scoped，尺寸属性以此为准；
+ * 各视图 scoped 只保留配色、边框与布局。文本按钮行内使用，不设高度。
+ */
+main.content .page .btn-primary,
+main.content .page .btn-open-dialog,
+main.content .page .btn-pick,
+main.content .page .btn-next,
+main.content .page .btn-show-errors,
+main.content .page .btn-run,
+main.content .page .btn-submit,
+main.content .page .btn-confirm,
+main.content .page .btn-outline,
+main.content .page .btn-retry,
+main.content .page .btn-cancel,
+main.content .page .btn-cancel-poll,
+main.content .page .btn-secondary,
+main.content .page .btn-add-headers,
+main.content .page .btn-export,
+main.content .page .btn-trace,
+main.content .page .btn-handle,
+main.content .page .btn-suggest {
+  min-height: var(--ti-control-height);
+  padding: 0 var(--ti-space-4);
+  font-size: var(--ti-font-md);
+  font-weight: 600;
+  transition:
+    border-color var(--ti-motion-fast) ease,
+    color var(--ti-motion-fast) ease,
+    background var(--ti-motion-fast) ease;
+}
+
+main.content .page .btn-outline:hover,
+main.content .page .btn-retry:hover,
+main.content .page .btn-cancel:hover {
+  border-color: var(--ti-color-primary);
+  color: var(--ti-color-primary);
+  background: var(--ti-color-primary-bg);
+}
+
+/* 文本按钮：行内使用（错误提示旁的「重试」等），随文案字号，不设高度与纵向内边距 */
+main.content .page .btn-link {
+  font-size: var(--ti-font-sm);
+  padding: 0 var(--ti-space-1);
+}
+
+/* 窄屏：页头脊线与内缩收回，避免小屏被吃掉可用宽度 */
+@media (max-width: 760px) {
+  main.content .page .head {
+    padding-left: 10px;
+  }
+}

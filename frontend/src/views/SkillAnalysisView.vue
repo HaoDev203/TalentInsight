@@ -3,32 +3,50 @@ import { computed, onMounted, ref } from 'vue'
 import { getCooccurrence, getShortageTags } from '@/api/skills'
 import type { PageParams, PageResult } from '@/api/request'
 import { useAsync } from '@/composables/useAsync'
+import { useFilterStore } from '@/stores/filter'
+import { useUserStore } from '@/stores/user'
 import type { CooccurrenceVO, UnmappedTagVO } from '@/types/api.generated'
 
 /**
- * 技能关联分析（tasks 6.8.2 / SCN-04 / REQ-17 / AC-22、AC-58 / D-31）。
+ * 技能关联分析（tasks 6.8.2 / SCN-04 / REQ-17 / AC-58 / D-31）。
  *
  * <p><b>只有「单个技能 → Top N 同现」，没有 N×N 矩阵。</b>后端
  * `GET /analysis/skills/{tagId}/cooccurrence` 出参是平铺的 `items`；
- * 本页也只渲染一张一维表，不构造行列堆叠的二维结构，更不循环 N 次
- * 把每个技能各查一遍拼成矩阵（D-31 已把全量矩阵移出本期）。
+ * 本页也只渲染一张一维表，不构造行列堆叠的二维结构（D-31）。
  *
- * <p><b>登记偏差：热度榜与趋势端点未提供。</b>`api/skills.ts` 只有共现、
- * 补抽两个真实端点，紧缺入口还复用了治理域的未映射标签分页；
- * 没有热度榜 / 趋势接口，本页不造 0 值榜单、不画空坐标轴（BI-12）。
- * 技能 id 既可以从未映射标签里选，也可以直接填写（热度标签未必未映射）。
+ * <p><b>热度榜与趋势不在本页</b>（v0.43 从范围中删除）：后端没有 MET-07 热度端点，
+ * `/analysis/trends` 是全局按月的、不是「某技能的趋势」。原任务书写了这两块并标过验收，
+ * 但代码从未实现——现在删掉描述，而不是留着一段永远不落地的说明。
  *
- * <p><b>支持度是比例不是百分数</b>：后端 `support = 共现帖数 ÷ 该技能帖数`
- * （0~1），显示时换算成百分数；分母为 0 时后端返回空 `items`，
- * 这里显示不可计算原因，不把空表读成「没有关联技能」。
+ * <p><b>时间窗必填（AC-13）</b>：`from`/`to` 取自顶栏的全局筛选（默认近 12 个自然月）。
+ * 曾经这里只传 `topN`，服务端 `AnalysisFilters.month` 直接抛 40001，于是每次点击都必红——
+ * 而页面渲染完全正常，缺陷长期没被发现。区间不全时按钮直接禁用，不发注定失败的请求。
+ *
+ * <p><b>下拉列表的 403 必须显示出来</b>：入口复用治理域 `GET /governance/tags/unmapped`
+ * （只有数据分析员与专业负责人可读，教师按 OI-18 待裁定默认拒绝）。原来只渲染共现请求的
+ * error，下拉失败时用户只看到一个空下拉框，会以为「没有可选的标签」。
+ *
+ * <p><b>支持度是比例不是百分数</b>：后端 `support = 共现帖数 ÷ 该技能同区间帖数`（0~1），
+ * 且分子分母同窗口；分母为 0 时后端返回空 `items`，这里显示不可计算原因，不把空表读成
+ * 「没有关联技能」。
  */
+const filter = useFilterStore()
+const user = useUserStore()
+const isTeacher = computed(() => user.hasRole('TEACHER'))
+
 const tagId = ref('')
 const topN = ref(10)
+
+/** 顶栏区间 → 后端口径 `yyyy-MM`；任一端为空即视为未选窗口（不是「全部时间」）。 */
+const from = computed(() => (filter.state.startDate ?? '').slice(0, 7))
+const to = computed(() => (filter.state.endDate ?? '').slice(0, 7))
+const hasWindow = computed(() => Boolean(from.value && to.value))
+
 const tagOptions = useAsync<PageResult<UnmappedTagVO>, PageParams>((signal, params) =>
   getShortageTags(params ?? {}, signal),
 )
 const co = useAsync<CooccurrenceVO>((signal) =>
-  getCooccurrence(tagId.value, { topN: topN.value }, signal),
+  getCooccurrence(tagId.value, { topN: topN.value, from: from.value, to: to.value }, signal),
 )
 // 顶层 ref 才能在模板里自动解包；直接写 co.state.loading 取到的是 ref 对象
 const tagState = tagOptions.state
@@ -47,6 +65,19 @@ const noSample = computed(
     Boolean(tagId.value),
 )
 
+/**
+ * 结果标题里的技能标识：下拉里能查到名字就用名字，查不到（手填 id）就退回 id。
+ *
+ * <p>后端只回共现方，不回被查技能本身的名字；下拉数据来自未映射标签页，
+ * 最多返回一页（默认 20 条），所以手填的 id 不一定在列表里——找不到时不能伪造名字。
+ */
+const selectedTagLabel = computed(() => {
+  const id = tagId.value.trim()
+  if (!id) return ''
+  const hit = (tagState.value.data?.list ?? []).find((tag) => String(tag.id) === id)
+  return hit ? `${hit.name}（id ${id}）` : `id ${id}`
+})
+
 function supportText(value: number): string {
   // 后端是 0~1 的比例；兼容已经写成百分数的上游，避免再乘一次
   const percent = value <= 1 ? value * 100 : value
@@ -58,7 +89,7 @@ function selectTag(event: Event): void {
 }
 
 async function runAnalysis(): Promise<void> {
-  if (!tagId.value.trim()) return
+  if (!tagId.value.trim() || !hasWindow.value) return
   tagId.value = tagId.value.trim()
   queried.value = true
   await co.run()
@@ -82,10 +113,10 @@ onMounted(() => {
       </p>
     </header>
 
-    <section class="notice" aria-label="端点与口径登记">
+    <section class="notice" aria-label="口径登记">
       <p class="hint">
-        登记偏差：后端未提供技能热度榜与趋势端点，本页不造 0 值榜单；紧缺入口复用治理域
-        <code>GET /governance/tags/unmapped</code>。本页不显示紧缺指数与紧缺等级（D-23）。
+        关联分析限定为单技能 Top N 同现，<strong>时间窗取顶栏区间</strong>（AC-13：起止月份必填，留空不是查全部）；
+        技能标签入口复用治理域 <code>GET /governance/tags/unmapped</code>。本页不显示紧缺指数与紧缺等级（D-23）。
       </p>
     </section>
 
@@ -102,16 +133,38 @@ onMounted(() => {
         </label>
         <label class="field">
           技能标签 id
-          <input v-model="tagId" class="control" type="text" placeholder="例如 1024" />
+          <input v-model="tagId" class="control" type="text" placeholder="例如 44" />
         </label>
         <label class="field">
           Top N
           <input v-model.number="topN" class="control" type="number" min="1" />
         </label>
-        <button type="button" class="btn-primary" :disabled="!tagId.trim()" @click="runAnalysis">
+        <button
+          type="button"
+          class="btn-primary"
+          :disabled="!tagId.trim() || !hasWindow"
+          @click="runAnalysis"
+        >
           查询同现
         </button>
       </div>
+
+      <!-- 下拉失败必须可见：原来只渲染共现请求的 error，教师与负责人只看到一个空下拉框 -->
+      <p v-if="tagState.error" class="notice-inline" role="status">
+        <span class="mark" aria-hidden="true">!</span>
+        <span>
+          未映射标签列表不可用（{{ tagState.error }}）。
+          <template v-if="isTeacher">
+            紧缺/标签清单按 OI-18「教师能否查看紧缺结果」待裁定，当前默认不允许；
+          </template>
+          也可以直接填写技能标签 id 后查询。
+        </span>
+      </p>
+
+      <p v-if="!hasWindow" class="notice-inline" role="status">
+        <span class="mark" aria-hidden="true">!</span>
+        请先在顶栏选择起止月份：时间窗必填（AC-13），留空不是查全部，而是直接报参数错误。
+      </p>
 
       <p v-if="state.error" class="error-note">
         同现加载失败：{{ state.error }}
@@ -125,7 +178,7 @@ onMounted(() => {
       <p v-else-if="items.length === 0" class="state-note">请选择技能标签并发起查询</p>
       <div v-else class="table-wrap">
         <p class="result-head">
-          技能 <strong>{{ tagId }}</strong> 的 Top {{ items.length }} 同现技能（共现次数 / 支持度）
+          技能 <strong>{{ selectedTagLabel }}</strong> 的 Top {{ items.length }} 同现技能（共现次数 / 支持度）
         </p>
         <table>
           <thead>
@@ -282,6 +335,19 @@ td {
   background: var(--ti-color-info-bg);
   color: var(--ti-color-info-text);
   font-size: var(--ti-font-sm);
+}
+
+.notice-inline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ti-space-3);
+  margin: var(--ti-space-3) 0 0;
+  padding: var(--ti-space-2) var(--ti-space-3);
+  border-radius: var(--ti-radius-sm);
+  background: var(--ti-color-warning-bg);
+  color: var(--ti-color-warning-text);
+  font-size: var(--ti-font-sm);
+  line-height: var(--ti-line-normal);
 }
 
 .mark {

@@ -1,40 +1,37 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { listCourseTags } from '@/api/governance'
 import {
   listCourses,
   listSuggestions,
   reviewSuggestion,
-  submitSuggestion,
   type SuggestionQuery,
 } from '@/api/resource'
 import { useAsync } from '@/composables/useAsync'
 import { useUserStore } from '@/stores/user'
-import type { CourseVO, SuggestionVO } from '@/types/api.generated'
+import type { CourseTagVO, CourseVO, SuggestionVO } from '@/types/api.generated'
 
 /**
- * 课程更新建议（tasks 6.9.4 / SCN-06 / REQ-25、REQ-26 / AC-31、AC-32 / D-27）。
+ * 课程审批（侧栏名；tasks 6.9.4 / SCN-06 / REQ-25、REQ-26 / AC-31、AC-32 / D-27）。
  *
- * <p><b>依据必填。</b>`basis` 为空时前端即禁用提交，不依赖后端 40001 兜底
- * （AC-31、spec「建议无依据：不允许提交」）。提交人取自身份头，报文里不传
- * proposerId，前端也不展示「代谁提交」的入口。
+ * <p><b>提交入口不在本页</b>（2026-12-09 用户裁决）：提交表单移到「课程缺口分析」页的
+ * 缺口卡片上（弹窗），因为审批页只有专业负责人等角色进得去，教师从缺口出发提交
+ * 不该被路由权限挡住。本页只负责审批与进度查看；课程与标签候选仍在本页加载，
+ * 用于列表筛选与 id 回显。
  *
  * <p><b>审批人按钮按角色控制。</b>后端 `CourseUpdateSuggestionController` 的
- * 审批闸门只认 `MAJOR_LEADER`（专业负责人）；教师可提交不可批，其余角色连
- * 列表动作都不具备审批资格。自批（`proposerId === 当前用户`）也不渲染按钮。
- * <b>这只是界面可见性，不是安全边界</b>：真正的裁决在服务端角色校验与领域
- * 不变量 CK-57（plan 7.1），前端隐藏只是不让人点到必然失败的按钮。
+ * 审批闸门白名单只有 `MAJOR_LEADER`（专业负责人），但 `AuthContext.requireAnyRole`
+ * 对 `SYS_ADMIN` 短路放行（spec 4.4 第 4 条 / D-37）——**界面必须同口径**，
+ * 否则超管看到一排「待审批」却没有任何按钮（v5.01 修的正是这个）。
+ * 自批（`proposerId === 当前用户`）不渲染按钮，这一条**不因超管身份豁免**：
+ * 领域不变量 CK-57 在服务端照样 40301。
+ * <b>这只是界面可见性，不是安全边界</b>：真正的裁决在服务端角色校验与 CK-57
+ * （plan 7.1），前端隐藏只是不让人点到必然失败的按钮。
  *
- * <p>从课程缺口页跳转进来时带 `?title=...`，用它预填建议内容，
- * 让「系统归纳的缺口」和「人提交的建议」能对上（tasks 6.9.7）。
- *
- * <p><b>课程用下拉而不是手填 id</b>（v4.71 / P-87）：原表单要求用户输入课程主键，
- * 而课程 id 界面上任何地方都不展示，等于要求用户先去查库。选项来自
- * `GET /resource/courses`（校内课程量级，一次取满即可）；提交时仍传 id，
- * 列表行也把 id 回显成课程名——**只改「怎么选到课程」，不碰审批语义**。
- * 课程加载失败时下拉为空并给出提示，不回退成手输（手输是这条缺陷的来源）。
+ * <p><b>课程用下拉而不是手填 id</b>（v4.71 / P-87 的遗留口径延续到列表筛选）：
+ * 课程加载失败时筛选下拉为空并给出提示，不静默成「没有课程」。
+ * 关联标签 id 在列表里回显成名称（v5.00 / tasks 6.9.17~6.9.18），查不到时回退 `#id`。
  */
-const route = useRoute()
 const user = useUserStore()
 
 const suggestions = useAsync<SuggestionVO[], SuggestionQuery>((signal, params) =>
@@ -47,16 +44,17 @@ const state = suggestions.state
 const courses = ref<CourseVO[]>([])
 const coursesError = ref('')
 
+/** 关联技能标签候选：只含启用中的课程技能标签，外部标签与停用项都不在其中。 */
+const courseTags = ref<CourseTagVO[]>([])
+const tagsError = ref('')
+
+/**
+ * 分类排序口径与课程页一致（技能 / 工具 / 工程能力）。
+ *
+ * <p>同一份词表在两个页面里排出两种顺序，会让人怀疑它们不是同一份数据；
+ * `category` 是后端直接下发的中文码值，这里只排序、不翻译。
+ */
 const query = reactive<SuggestionQuery>({ courseId: '', status: '' })
-const form = reactive({
-  courseId: '',
-  content: '',
-  basis: '',
-  relatedSkillTagId: '',
-  relatedMetricCode: '',
-})
-const formError = ref('')
-const submitting = ref(false)
 const reviewingId = ref('')
 const reviewReasons = reactive<Record<string, string>>({})
 const reviewError = ref('')
@@ -76,6 +74,31 @@ function courseName(courseId: string): string {
   return courseNames.value[courseId] ?? `课程 ${courseId}`
 }
 
+/** 标签 id → 名称；停用或已被删掉的标签查不到，由 {@link tagLabel} 回退成 `#id`。 */
+const tagNames = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {}
+  for (const tag of courseTags.value) {
+    map[tag.id] = tag.name
+  }
+  return map
+})
+
+function tagLabel(tagId: string): string {
+  return tagNames.value[tagId] ?? `#${tagId}`
+}
+
+async function loadCourseTags(): Promise<void> {
+  tagsError.value = ''
+  try {
+    courseTags.value = await listCourseTags()
+  } catch (err) {
+    // 不吞错：候选拉不到时下拉只剩「不关联标签」，用户会以为自己「选了不关联」，
+    // 其实是没得选——必须把原因摆出来并给重试
+    courseTags.value = []
+    tagsError.value = err instanceof Error ? err.message : '课程技能标签加载失败'
+  }
+}
+
 async function loadCourses(): Promise<void> {
   coursesError.value = ''
   try {
@@ -90,72 +113,33 @@ async function loadCourses(): Promise<void> {
 /** 后端状态是中文码（待审批 / 已通过 / 已驳回）；已结案不再给动作按钮。 */
 const PENDING_STATUS = new Set(['待审批', 'PENDING', 'SUBMITTED'])
 
-function canSubmit(): boolean {
-  return user.hasRole('TEACHER')
+/** 超管：spec 4.4 第 4 条，功能权限不受矩阵限制。 */
+function isSuperAdmin(): boolean {
+  return user.hasRole('SYS_ADMIN')
 }
 
-/** 审批按钮：仅专业负责人、且非本人提交、且仍待审批。 */
+/** 是否本人提交：只用于「负责人不可自批」这一条。 */
+function isOwnSubmission(item: SuggestionVO): boolean {
+  return item.proposerId !== '' && item.proposerId === user.userId
+}
+
+/**
+ * 审批按钮：待审批 + （超管任何人，含自己）或（负责人且非本人提交）。
+ *
+ * <p>顺序不能反：要先判「是不是超管」再判自批——反过来的话，超管自提的行会先被
+ * `isOwnSubmission` 挡掉，又会退回 v5.01 那个「看着待审批却点不动」的形态。
+ */
 function canReview(item: SuggestionVO): boolean {
-  return (
-    user.hasRole('MAJOR_LEADER') &&
-    item.proposerId !== user.userId &&
-    PENDING_STATUS.has(item.status)
-  )
+  if (!PENDING_STATUS.has(item.status)) return false
+  if (isSuperAdmin()) return true
+  return user.hasRole('MAJOR_LEADER') && !isOwnSubmission(item)
 }
-
-const gapTitle = computed(() => {
-  const value = route.query.title
-  return typeof value === 'string' ? value : ''
-})
-
-watch(
-  gapTitle,
-  (value) => {
-    if (value && !form.content) {
-      form.content = `关于「${value}」的课程更新建议：`
-    }
-  },
-  { immediate: true },
-)
-
-const basisMissing = computed(() => !form.basis.trim())
 
 async function load(): Promise<void> {
   const params: SuggestionQuery = {}
   if (query.courseId) params.courseId = query.courseId
   if (query.status) params.status = query.status
   await suggestions.run(params)
-}
-
-async function submit(): Promise<void> {
-  formError.value = ''
-  // 依据必填：前端先拦一次，不把空依据发到服务端
-  if (!canSubmit() || !form.courseId.trim() || !form.content.trim() || basisMissing.value) {
-    formError.value = '课程、建议内容与依据均为必填，依据为空不得提交'
-    return
-  }
-  submitting.value = true
-  try {
-    await submitSuggestion({
-      courseId: form.courseId.trim(),
-      content: form.content.trim(),
-      basis: form.basis.trim(),
-      relatedSkillTagId: form.relatedSkillTagId.trim(),
-      relatedMetricCode: form.relatedMetricCode.trim(),
-      decision: '',
-      reason: '',
-    })
-    form.courseId = ''
-    form.content = ''
-    form.basis = ''
-    form.relatedSkillTagId = ''
-    form.relatedMetricCode = ''
-    await load()
-  } catch (err) {
-    formError.value = err instanceof Error ? err.message : '提交失败'
-  } finally {
-    submitting.value = false
-  }
 }
 
 async function review(item: SuggestionVO, decision: 'approve' | 'reject'): Promise<void> {
@@ -179,6 +163,7 @@ async function review(item: SuggestionVO, decision: 'approve' | 'reject'): Promi
 
 onMounted(() => {
   void loadCourses()
+  void loadCourseTags()
   void load()
 })
 </script>
@@ -186,65 +171,12 @@ onMounted(() => {
 <template>
   <section class="page">
     <header class="head">
-      <h2 class="title">课程更新建议</h2>
+      <h2 class="title">课程审批</h2>
       <p class="subtitle">
-        提交须附依据；审批权在专业负责人，教师不可自批（D-27）。审批后时间线记录审批人与时间。
+        提交入口在「课程缺口分析」页的缺口卡片上；本页负责审批与进度查看。
+        审批权在专业负责人（系统管理员按超管放行），审批后时间线记录审批人与时间。
       </p>
     </header>
-
-    <section v-if="gapTitle" class="gap-note" role="status">
-      来自课程缺口分析：<strong>{{ gapTitle }}</strong>，已带入建议内容。
-    </section>
-
-    <!-- 提交表单仅教师可见：后端 PROPOSERS 仅 TEACHER，前端隐藏不是安全边界（plan 7.1） -->
-    <section v-if="canSubmit()" class="panel">
-      <h3 class="card-title">提交建议</h3>
-      <div class="form-grid">
-        <label class="field">
-          课程
-          <select v-model="form.courseId" class="control" data-test="course-select">
-            <option value="">请选择课程</option>
-            <option v-for="course in courses" :key="course.id" :value="course.id">
-              {{ course.name }}
-            </option>
-          </select>
-        </label>
-        <label class="field">
-          关联技能标签 id（可选）
-          <input v-model="form.relatedSkillTagId" class="control" type="text" />
-        </label>
-        <label class="field">
-          关联指标编码（可选）
-          <input v-model="form.relatedMetricCode" class="control" type="text" placeholder="MET-07" />
-        </label>
-        <label class="field field--wide">
-          建议内容
-          <textarea v-model="form.content" class="control" rows="2" placeholder="建议调整的课程与内容" />
-        </label>
-        <label class="field field--wide">
-          依据 <span class="required">必填</span>
-          <textarea v-model="form.basis" class="control" rows="2" placeholder="关联的技能标签或数据结论" />
-        </label>
-      </div>
-      <div class="form-actions">
-        <p v-if="coursesError" class="hint hint--warn" role="status">
-          课程列表加载失败：{{ coursesError }}；请稍后刷新再提交
-        </p>
-        <p v-else-if="basisMissing" class="hint" role="status">提交必须附依据，空依据不得提交</p>
-        <button
-          type="button"
-          class="btn-primary"
-          :disabled="basisMissing || !form.courseId.trim() || !form.content.trim() || submitting"
-          @click="submit"
-        >
-          提交建议
-        </button>
-      </div>
-      <p v-if="formError" class="error-note">{{ formError }}</p>
-    </section>
-    <p v-else class="hint">
-      当前角色不可提交建议（后端仅教师可提交）；此提示只是界面可见性控制，不是安全边界。
-    </p>
 
     <section class="panel">
       <header class="panel-head">
@@ -272,6 +204,16 @@ onMounted(() => {
         </div>
       </header>
 
+      <!-- 候选加载失败不吞错：列表的 id 回显与筛选下拉都依赖这两份数据 -->
+      <p v-if="coursesError" class="hint hint--warn" role="status">
+        课程列表加载失败：{{ coursesError }}；列表中的课程可能显示为原始 id
+        <button type="button" class="btn-link" @click="loadCourses">重试</button>
+      </p>
+      <p v-if="tagsError" class="hint hint--warn" role="status">
+        课程技能标签加载失败：{{ tagsError }}；关联标签可能显示为 #id
+        <button type="button" class="btn-link" @click="loadCourseTags">重试</button>
+      </p>
+
       <p v-if="state.error" class="error-note">
         {{ state.error }}
         <button type="button" class="btn-link" @click="load()">重试</button>
@@ -288,11 +230,19 @@ onMounted(() => {
           </div>
           <p class="basis">依据：{{ item.basis || '未提供' }}</p>
           <ol class="timeline">
-            <li>提交人 {{ item.proposerId || '未提供' }} · 课程 {{ courseName(item.courseId) }}</li>
+            <li>提交人 {{ item.proposerId || '未提供' }}，课程 {{ courseName(item.courseId) }}</li>
+            <!-- 关联标签回显成名称：只显示 id 等于把「选了哪个标签」这件事藏起来 -->
+            <li v-if="item.relatedSkillTagId">
+              关联标签 {{ tagLabel(item.relatedSkillTagId) }}
+            </li>
+            <li v-if="item.relatedMetricCode">关联指标 {{ item.relatedMetricCode }}</li>
             <li v-if="item.approverId">
-              {{ item.status === '已驳回' ? '驳回' : '审批' }}人 {{ item.approverId }} ·
-              {{ item.approvedAt || '时间未提供' }}
-              <template v-if="item.rejectReason"> · 理由：{{ item.rejectReason }}</template>
+              {{ item.status === '已驳回' ? '驳回' : '审批' }}人 {{ item.approverId }}，{{ item.approvedAt || '时间未提供' }}
+              <template v-if="item.rejectReason">；理由：{{ item.rejectReason }}</template>
+            </li>
+            <!-- 只有「有审批权但不是超管」的人，自己的行才需要解释为什么没有按钮 -->
+            <li v-else-if="isOwnSubmission(item) && !isSuperAdmin()">
+              本人提交，须由他人审批（同一人不可自批）
             </li>
             <li v-else>尚待专业负责人处理</li>
           </ol>
@@ -332,7 +282,6 @@ onMounted(() => {
 }
 
 .head,
-.gap-note,
 .panel {
   margin-bottom: var(--ti-space-4);
 }
@@ -373,18 +322,12 @@ onMounted(() => {
   padding: var(--ti-space-4);
 }
 
-.form-grid,
 .filters {
   display: flex;
   align-items: flex-end;
   gap: var(--ti-space-3);
   flex-wrap: wrap;
   margin-top: var(--ti-space-3);
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
 .field {
@@ -396,29 +339,15 @@ onMounted(() => {
   min-width: 0;
 }
 
-.field--wide {
-  grid-column: 1 / -1;
-}
-
-.required {
-  color: var(--ti-color-danger-text);
-}
-
 .control,
 .btn-outline,
 .btn-primary,
 .btn-link {
   font: inherit;
-  font-size: var(--ti-font-sm);
   color: var(--ti-color-text);
   border-radius: var(--ti-radius-sm);
   border: 1px solid var(--ti-color-border-strong);
   background: var(--ti-color-bg-elevated);
-  padding: var(--ti-space-2) var(--ti-space-3);
-}
-
-textarea.control {
-  resize: vertical;
 }
 
 .btn-primary {
@@ -448,25 +377,11 @@ textarea.control {
   color: var(--ti-color-primary);
   border: 0;
   background: transparent;
-  padding: 0 var(--ti-space-1);
   text-decoration: underline;
   cursor: pointer;
 }
 
-.form-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--ti-space-3);
-  margin-top: var(--ti-space-3);
-}
-
-.form-actions .hint {
-  margin: 0 auto 0 0;
-  color: var(--ti-color-warning-text);
-}
-
-/* 课程加载失败用警示色：这是「选不了课程」的阻塞态，不是普通提示 */
+/* 候选加载失败用警示色：这会让筛选下拉变空 / id 回显回退，不是普通提示 */
 .hint--warn {
   color: var(--ti-color-danger-text);
 }

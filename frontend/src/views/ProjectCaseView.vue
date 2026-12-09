@@ -34,8 +34,8 @@ import type { CourseVO, CoverageVO, KnowledgePointVO, ProjectCaseVO } from '@/ty
  * 现在走 `POST /project-cases/upload`（multipart），由服务端落盘并生成路径，
  * 界面既不需要、也拿不到磁盘路径。三点约定：
  * <ul>
- *   <li><b>写权限只给专业负责人</b>（与后端 `WRITERS` 一致）。教师能看到页面但看不到按钮；
- *       这只是可见性，真正的拒绝在服务端。</li>
+ *   <li><b>写权限给专业负责人与系统管理员</b>（与后端闸门同口径：`WRITERS` 加上 D-37 的超管短路）。
+ *       教师能看到页面但看不到按钮；这只是可见性，真正的拒绝在服务端。</li>
  *   <li><b>知识点至少 1 个</b>（DC-09）：前端在未选时禁用提交，不把必然失败的请求发出去。</li>
  *   <li><b>文件类型只做提示</b>：`accept` 是浏览器能力，可被绕过；白名单的权威判定在
  *       `LocalFileStorage`，这里重复一套正则只会让两边口径分叉。</li>
@@ -66,8 +66,18 @@ const downloadError = ref('')
 const RESOURCE_TYPES = ['案例文档', '数据集', '代码工程', '实验指导']
 const ACCEPT_TYPES = '.pdf,.docx,.xlsx,.xls,.csv,.zip,.png,.jpg,.jpeg,.txt'
 
-/** 与后端 `WRITERS` 一致：写操作只给专业负责人；教师只读 + 下载。 */
-const canUpload = computed(() => user.hasRole('MAJOR_LEADER'))
+/**
+ * 写入口可见性与后端闸门同口径：`WRITERS` 里的专业负责人，加上系统管理员。
+ *
+ * <p>系统管理员那一半来自 spec 4.4 第 4 条（D-37）：矩阵里该行写「—」是**职责分工口径**，
+ * 实现口径另有明文——`SYS_ADMIN` 在角色闸门处被短路放行。`AuthContext.requireAnyRole`
+ * 已按此实现（真机用 admin 令牌 `POST /project-cases/upload` 返回 200）。
+ * 前端若只认 `MAJOR_LEADER`，就会做出「接口通、界面无入口」——超管面对一个自己明明
+ * 有权限的页面，却找不到任何新增按钮。
+ *
+ * <p>教师仍然看不到（只读 + 下载）：让他点到一个必然 403 的按钮同样是缺陷。
+ */
+const canUpload = computed(() => user.hasRole('MAJOR_LEADER', 'SYS_ADMIN'))
 const uploadOpen = ref(false)
 const uploadForm = reactive({
   name: '',
@@ -297,13 +307,25 @@ onMounted(() => {
           data-test="toggle-upload"
           @click="toggleUpload()"
         >
-          {{ uploadOpen ? '收起上传' : '上传案例' }}
+          新建案例
         </button>
       </div>
 
-      <!-- 上传面板：写权限只给专业负责人（与后端 WRITERS 一致），教师看不到按钮 -->
-      <div v-if="tab === 'cases' && canUpload && uploadOpen" class="upload" data-test="upload-panel">
-        <h3 class="sub-title">上传新案例</h3>
+      <!-- 新建案例弹窗：写权限只给专业负责人（与后端 WRITERS 一致），教师看不到按钮 -->
+      <div v-if="tab === 'cases' && canUpload && uploadOpen" class="mask" @click.self="toggleUpload()">
+        <div class="dialog" role="dialog" aria-modal="true" aria-label="新建项目案例">
+          <header class="dialog-head">
+            <h3 class="dialog-title">新建案例</h3>
+            <button
+              type="button"
+              class="btn-close"
+              aria-label="关闭新建案例弹窗"
+              @click="toggleUpload()"
+            >
+              ×
+            </button>
+          </header>
+          <div class="upload" data-test="upload-panel">
         <div class="upload-grid">
           <label class="field">
             案例名称 <span class="required">必填</span>
@@ -357,13 +379,14 @@ onMounted(() => {
               :checked="selectedKpIds.includes(kp.id)"
               @change="toggleKp(kp.id)"
             />
-            {{ kp.code }} · {{ kp.name }}
+            {{ kp.code }} {{ kp.name }}
           </label>
         </div>
 
         <div class="upload-actions">
           <p v-if="uploading" class="hint">上传中 {{ uploadProgress }}%</p>
           <p v-else-if="!canSubmitUpload" class="hint">名称、文件与至少 1 个知识点未填齐</p>
+          <button type="button" class="btn-outline" @click="toggleUpload()">取消</button>
           <button
             type="button"
             class="btn-primary"
@@ -375,7 +398,9 @@ onMounted(() => {
           </button>
         </div>
         <p v-if="uploadError" class="error-note">{{ uploadError }}</p>
+        </div>
       </div>
+    </div>
       <p v-if="tab === 'cases' && uploadNotice" class="notice">{{ uploadNotice }}</p>
 
       <template v-if="tab === 'cases'">
@@ -390,7 +415,7 @@ onMounted(() => {
             <div class="row-head">
               <span class="case-name">{{ item.name }}</span>
               <span class="meta">
-                {{ item.resourceType || '未分类' }} · {{ item.fileName || '未提供文件名' }} ·
+                {{ item.resourceType || '未分类' }}，{{ item.fileName || '未提供文件名' }}，
                 {{ item.sizeBytes }} bytes
               </span>
             </div>
@@ -424,11 +449,11 @@ onMounted(() => {
         <template v-else-if="coverage">
           <div class="metrics">
             <div class="metric">
-              <span class="metric-label">分子 · 已覆盖技能点</span>
+              <span class="metric-label">已覆盖技能点（分子）</span>
               <strong class="metric-value">{{ coverage.covered }}</strong>
             </div>
             <div class="metric">
-              <span class="metric-label">分母 · 全部已维护技能点</span>
+              <span class="metric-label">全部已维护技能点（分母）</span>
               <strong class="metric-value">{{ coverage.total }}</strong>
             </div>
             <div class="metric">
@@ -449,7 +474,7 @@ onMounted(() => {
             <p v-if="coverage.uncovered.length === 0" class="hint">未覆盖清单为空。</p>
             <ul v-else>
               <li v-for="kp in coverage.uncovered" :key="kp.kpCode">
-                {{ kp.kpCode }} · {{ kp.kpName }}
+                {{ kp.kpCode }} {{ kp.kpName }}
               </li>
             </ul>
           </div>
@@ -549,12 +574,10 @@ onMounted(() => {
 .btn-primary,
 .btn-link {
   font: inherit;
-  font-size: var(--ti-font-sm);
   color: var(--ti-color-text);
   border-radius: var(--ti-radius-sm);
   border: 1px solid var(--ti-color-border-strong);
   background: var(--ti-color-bg-elevated);
-  padding: var(--ti-space-2) var(--ti-space-3);
 }
 
 .btn-primary {
@@ -578,7 +601,6 @@ onMounted(() => {
   color: var(--ti-color-primary);
   border: 0;
   background: transparent;
-  padding: 0 var(--ti-space-1);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -624,10 +646,8 @@ onMounted(() => {
 }
 
 .upload {
-  margin-bottom: var(--ti-space-4);
-  padding: var(--ti-space-3);
-  border: 1px dashed var(--ti-color-border-strong);
-  border-radius: var(--ti-radius-sm);
+  margin-top: var(--ti-space-3);
+  min-width: 0;
 }
 
 .upload-grid {
@@ -743,5 +763,71 @@ onMounted(() => {
   background: var(--ti-color-danger-bg);
   color: var(--ti-color-danger-text);
   font-size: var(--ti-font-sm);
+}
+
+/* ---- 新建案例弹窗：与全站弹层同源（mask + 面板 + 头/体/脚） ---- */
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ti-space-4);
+  background: rgba(9, 30, 66, 0.55);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--ti-color-bg-elevated);
+  border-radius: var(--ti-radius-md);
+  box-shadow: var(--ti-shadow-lg);
+  padding: var(--ti-space-5);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ti-space-3);
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: var(--ti-font-lg);
+}
+
+.btn-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border: 0;
+  border-radius: var(--ti-radius-sm);
+  background: transparent;
+  color: var(--ti-color-text-disabled);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn-close:hover {
+  color: var(--ti-color-text);
+  background: var(--ti-color-bg-hover);
+}
+
+@media (max-width: 640px) {
+  .mask {
+    padding: var(--ti-space-2);
+  }
+
+  .dialog {
+    max-width: 100%;
+  }
 }
 </style>

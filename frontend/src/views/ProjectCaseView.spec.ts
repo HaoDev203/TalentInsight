@@ -97,6 +97,16 @@ describe('6.9.3 项目案例上传（P-88）', () => {
     expect(teacherView.find('[data-test="toggle-upload"]').exists()).toBe(false)
   })
 
+  it('系统管理员也看得到上传入口：矩阵的「—」是职责分工，闸门按 D-37 对超管短路（spec 4.4 第 4 条）', async () => {
+    login(['SYS_ADMIN'])
+    const view = await mountView()
+
+    // 后端 `AuthContext.requireAnyRole` 对 SYS_ADMIN 直接放行，实测 `POST /project-cases/upload`
+    // 用 admin 令牌返回 200。若这里仍然藏着按钮，就是「接口能通、界面没入口」——
+    // 超管只能靠手写 multipart 请求建案例，而他要找的入口看起来根本不存在。
+    expect(view.find('[data-test="toggle-upload"]').exists()).toBe(true)
+  })
+
   it('提交的 FormData 字段名与分隔符正确（kpIds 逗号分隔、类型与名称齐全）', async () => {
     login(['MAJOR_LEADER'])
     const wrapper = await mountView()

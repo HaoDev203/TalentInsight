@@ -34,7 +34,7 @@ export const useDictStore = defineStore('dict', () => {
     return pending
   }
 
-  /** 参数被修改后清缓存（参数与字典页保存成功时调用） */
+  /** 手动失效某个字典键（数据变更后由调用方触发；参数页已于 v3.13 裁撤） */
   function invalidate(key: string): void {
     cache.delete(key)
     delete items.value[key]

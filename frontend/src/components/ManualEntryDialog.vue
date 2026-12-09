@@ -150,7 +150,7 @@ async function submit(): Promise<void> {
   align-items: center;
   justify-content: center;
   padding: var(--ti-space-4);
-  background: rgba(31, 35, 41, 0.35);
+  background: rgba(9, 30, 66, 0.55);
 }
 
 .dialog {
@@ -176,13 +176,19 @@ async function submit(): Promise<void> {
   font-size: var(--ti-font-lg);
 }
 
-.btn-close,
-.btn-cancel,
-.btn-submit {
+/* 弹窗×是图标类特例，保留自身尺寸；确认/取消的尺寸由 content-pages.css 统一规格接管 */
+.btn-close {
   font: inherit;
   font-size: var(--ti-font-md);
   border-radius: var(--ti-radius-sm);
   padding: var(--ti-space-2) var(--ti-space-4);
+  cursor: pointer;
+}
+
+.btn-cancel,
+.btn-submit {
+  font: inherit;
+  border-radius: var(--ti-radius-sm);
   cursor: pointer;
 }
 

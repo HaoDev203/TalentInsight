@@ -76,6 +76,18 @@ export function useAsync<T, P = void>(loader: (signal: AbortSignal, params?: P) 
     state.value = { data: null, loading: false, error: null, reason }
   }
 
+  /**
+   * 回到初始态并取消在途请求（v4.96，tasks 6.9.14）。
+   *
+   * <p>用于「当前选中的对象被删掉了」：只换选中 id 是不够的，`state.data` 里还留着
+   * 上一个对象的列表，页面会把已删对象的明细继续显示出来——看起来像没删干净。
+   * 这里只清状态，不发请求；要不要重新取数由调用方决定。
+   */
+  function reset(): void {
+    controller.value?.abort()
+    state.value = { data: null, loading: false, error: null, reason: null }
+  }
+
   /** 不可计算：有原因码。与 `isEmpty()` 互斥，页面据此选原因文案还是空态文案。 */
   function isUncomputable(): boolean {
     return state.value.reason !== null && state.value.reason !== ''
@@ -93,5 +105,5 @@ export function useAsync<T, P = void>(loader: (signal: AbortSignal, params?: P) 
     return false
   }
 
-  return { state, run, cancel, isEmpty, isUncomputable, setReason }
+  return { state, run, cancel, isEmpty, isUncomputable, setReason, reset }
 }

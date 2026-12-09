@@ -209,12 +209,11 @@ function retry(): void {
   flex-wrap: wrap;
 }
 
+/* 按钮尺寸由 content-pages.css 三类规格统一接管，这里只留配色 */
 .btn-pick,
 .btn-retry {
   font: inherit;
-  font-size: var(--ti-font-md);
   border-radius: var(--ti-radius-sm);
-  padding: var(--ti-space-2) var(--ti-space-4);
   cursor: pointer;
 }
 

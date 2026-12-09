@@ -2,9 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { GapParams } from '@/api/gap'
+import { listCourseTags } from '@/api/governance'
+import { listCourses, submitSuggestion } from '@/api/resource'
+import { DEFAULT_RANGE_LABEL, useFilterStore } from '@/stores/filter'
 import { GAP_STATUS_LABEL, useGapStore } from '@/stores/gap'
 import { useUserStore } from '@/stores/user'
-import type { GapDirectionVO } from '@/types/api.generated'
+import type { CourseTagVO, CourseVO, GapDirectionVO } from '@/types/api.generated'
 
 /**
  * 课程缺口分析（tasks 6.9.7 / SCN-07 / REQ-27 / AC-33、AC-34、AC-35）。
@@ -25,8 +28,11 @@ import type { GapDirectionVO } from '@/types/api.generated'
  * 并保证教师视图只看到聚合计数。<b>这是界面可见性控制，不是安全边界</b>：
  * 真正的裁决在网关鉴权与服务端数据范围校验（plan 7.1）。
  *
- * <p><b>缺口结论不进入单据流程</b>：页内没有「确认 / 审批」类按钮，只有
- * 「去提交课程更新建议」跳转，且带上缺口标题供建议页预填内容。
+ * <p><b>缺口结论不进入单据流程</b>：页内没有「确认 / 审批」类按钮。提交建议的入口
+ * 直接放在缺口卡片上（弹窗表单，2026-12-09 用户裁决：提交不该放在审批页——
+ * 审批页只有专业负责人等角色进得去，教师从缺口出发提交不该被路由权限挡住），
+ * 带上缺口标题预填建议内容，让「系统归纳的缺口」和「人提交的建议」能对上
+ * （tasks 6.9.7）。提交权口径与建议审批页一致：教师，超管按 spec 4.4 第 4 条放行。
  * 路由在 `/resource/` 而接口在 `/analysis/curriculum-gap`，前缀不同是刻意的
  * （plan 6.3 第 6 条），不要跟接口前缀拼路由。
  *
@@ -37,8 +43,29 @@ const router = useRouter()
 const route = useRoute()
 const gap = useGapStore()
 const user = useUserStore()
+const filter = useFilterStore()
 
-const filters = reactive({ region: '', from: '', to: '', topN: 50 })
+/**
+ * 顶栏区间是 `YYYY-MM-DD`，后端只收 `yyyy-MM`（`AnalysisFilters.month`，AC-13）。
+ *
+ * <p><b>首屏必须有值</b>：v4.65 已把 1.5.5 的判据从「时间窗默认为空」订正为
+ * 「默认为近 12 个自然月，既不得缺省为空、也不得预填全部时间」。本页此前自己开了
+ * 一套空值、没接 `stores/filter.ts`，于是进来就带着空 `from` 发请求，
+ * 被后端按 AC-13 顶回一条红字——不是「模型不可用」，是**页面没按判据取默认值**。
+ */
+function monthOf(value: string | null): string {
+  return value ? value.slice(0, 7) : ''
+}
+
+const filters = reactive({
+  region: '',
+  from: monthOf(filter.state.startDate),
+  to: monthOf(filter.state.endDate),
+  topN: 50,
+})
+
+/** 起止月份齐备才允许发起：缺一个就是 AC-13 的非法请求，不做「发了再让后端拒」。 */
+const hasWindow = computed(() => Boolean(filters.from.trim() && filters.to.trim()))
 const activeGapIndex = ref<number | null>(null)
 const activeTagId = ref('')
 
@@ -105,6 +132,8 @@ function currentParams(): GapParams {
 }
 
 async function analyze(): Promise<void> {
+  // 时间窗不齐就是非法请求（AC-13）；按钮此时已禁用，这里是第二道闸，别把 40001 交给用户去读
+  if (!hasWindow.value) return
   activeGapIndex.value = null
   activeTagId.value = ''
   await gap.analyze(currentParams())
@@ -137,11 +166,120 @@ function openDrill(index: number, tagId: string): void {
   activeTagId.value = tagId
 }
 
-function goSuggestion(direction: GapDirectionVO): void {
-  void router.push({
-    path: '/resource/course-suggestions',
-    query: { title: direction.title },
-  })
+/* ---- 提交课程更新建议（弹窗）：字段与口径与建议审批页原表单一致 ---- */
+
+/** 分类排序口径与课程页、建议审批页一致（技能 / 工具 / 工程能力）。 */
+const TAG_CATEGORIES = ['技能', '工具', '工程能力']
+
+const suggestOpen = ref(false)
+const suggestNotice = ref('')
+const suggestError = ref('')
+const submitting = ref(false)
+
+/** 课程下拉候选；加载失败时保持空数组并把原因显示出来，不静默成「没有课程」。 */
+const courses = ref<CourseVO[]>([])
+const coursesError = ref('')
+
+/** 关联技能标签候选：只含启用中的课程技能标签，与建议审批页同一闭集。 */
+const courseTags = ref<CourseTagVO[]>([])
+const tagsError = ref('')
+
+const suggestForm = reactive({
+  courseId: '',
+  content: '',
+  basis: '',
+  relatedSkillTagId: '',
+  relatedMetricCode: '',
+})
+
+/** 依据必填：为空时禁用提交，不依赖后端 40001 兜底（AC-31）。 */
+const basisMissing = computed(() => !suggestForm.basis.trim())
+
+/** 提交权：教师；系统管理员按超管放行（spec 4.4 第 4 条，与建议审批页同口径）。 */
+function canSubmit(): boolean {
+  return user.hasRole('TEACHER', 'SYS_ADMIN')
+}
+
+/** 下拉按分类分组；空分类归到「未分类」而不是丢掉——丢了就等于这条标签选不到。 */
+const suggestTagGroups = computed<{ key: string; items: CourseTagVO[] }[]>(() => {
+  const map = new Map<string, CourseTagVO[]>()
+  for (const tag of courseTags.value) {
+    const key = tag.category || '未分类'
+    const bucket = map.get(key) ?? []
+    bucket.push(tag)
+    map.set(key, bucket)
+  }
+  const rank = (key: string): number => {
+    const index = TAG_CATEGORIES.indexOf(key)
+    return index < 0 ? TAG_CATEGORIES.length : index
+  }
+  return [...map.entries()]
+    .sort((left, right) => rank(left[0]) - rank(right[0]))
+    .map(([key, items]) => ({ key, items }))
+})
+
+async function loadCourses(): Promise<void> {
+  coursesError.value = ''
+  try {
+    const page = await listCourses({ page: 1, size: 100 })
+    courses.value = page.list ?? []
+  } catch (err) {
+    courses.value = []
+    coursesError.value = err instanceof Error ? err.message : '课程列表加载失败'
+  }
+}
+
+async function loadCourseTags(): Promise<void> {
+  tagsError.value = ''
+  try {
+    courseTags.value = await listCourseTags()
+  } catch (err) {
+    courseTags.value = []
+    tagsError.value = err instanceof Error ? err.message : '课程技能标签加载失败'
+  }
+}
+
+/** 打开提交弹窗：预填缺口标题，让「系统归纳的缺口」和「人提交的建议」对上（tasks 6.9.7）。 */
+function openSuggest(direction: GapDirectionVO): void {
+  suggestForm.courseId = ''
+  suggestForm.content = `关于「${direction.title}」的课程更新建议：`
+  suggestForm.basis = ''
+  suggestForm.relatedSkillTagId = ''
+  suggestForm.relatedMetricCode = ''
+  suggestError.value = ''
+  suggestOpen.value = true
+}
+
+function closeSuggest(): void {
+  suggestOpen.value = false
+  suggestError.value = ''
+}
+
+async function submitSuggest(): Promise<void> {
+  if (submitting.value) return
+  if (!suggestForm.courseId.trim() || !suggestForm.content.trim() || basisMissing.value) {
+    suggestError.value = '课程、建议内容与依据均为必填，依据为空不得提交'
+    return
+  }
+  submitting.value = true
+  suggestError.value = ''
+  try {
+    await submitSuggestion({
+      courseId: suggestForm.courseId.trim(),
+      content: suggestForm.content.trim(),
+      basis: suggestForm.basis.trim(),
+      relatedSkillTagId: suggestForm.relatedSkillTagId.trim(),
+      relatedMetricCode: suggestForm.relatedMetricCode.trim(),
+      decision: '',
+      reason: '',
+    })
+    suggestOpen.value = false
+    suggestNotice.value = '建议已提交，待专业负责人审批；可在「课程审批」页查看审批进度。'
+  } catch (err) {
+    suggestError.value = err instanceof Error ? err.message : '提交失败'
+  } finally {
+    submitting.value = false
+  }
 }
 
 /**
@@ -163,6 +301,20 @@ watch(
   },
 )
 
+/**
+ * 顶栏改了区间：同步到筛选栏，但**不自动重算**。
+ *
+ * <p>看板与分析页改顶栏即重跑，是因为它们只读聚合数；本页每跑一次就是一次异步任务、
+ * 一次真实模型调用（约 1000 token）。悄悄替用户花这笔钱不合适——让它落到「点分析」那一下。
+ */
+watch(
+  () => `${filter.state.startDate ?? ''}|${filter.state.endDate ?? ''}`,
+  () => {
+    filters.from = monthOf(filter.state.startDate)
+    filters.to = monthOf(filter.state.endDate)
+  },
+)
+
 onMounted(() => {
   const preset = route.query.task
   if (typeof preset === 'string' && preset) {
@@ -172,6 +324,8 @@ onMounted(() => {
     return
   }
   void gap.analyze(currentParams())
+  void loadCourses()
+  void loadCourseTags()
 })
 
 onBeforeUnmount(() => {
@@ -186,9 +340,11 @@ onBeforeUnmount(() => {
       <h2 class="title">课程缺口分析</h2>
       <p class="subtitle">
         筛选（区域 / 时间 / Top N）→ 缺口方向卡片 → 点依据标签下钻。结论是可反复重算的派生结果，
-        页内只给「去提交课程更新建议」的跳转。
+        缺口卡片上可直接提交课程更新建议（教师与超管可见）。
       </p>
     </header>
+
+    <p v-if="suggestNotice" class="notice" role="status">{{ suggestNotice }}</p>
 
     <section class="panel filters" aria-label="缺口筛选">
       <label class="field">
@@ -207,9 +363,11 @@ onBeforeUnmount(() => {
         Top N
         <input v-model.number="filters.topN" class="control" type="number" min="1" />
       </label>
-      <button type="button" class="btn-primary" @click="analyze">分析</button>
-      <p class="hint">
-        时间窗留空由服务端按默认口径取数，不预填「全部时间」；结论只在内存里按筛选条件记忆，不写 localStorage。
+      <button type="button" class="btn-primary" :disabled="!hasWindow" @click="analyze">分析</button>
+      <p class="hint" data-window-note>
+        时间窗默认跟随顶栏全局筛选（{{ DEFAULT_RANGE_LABEL }}），也可在此改成具体月份。后端要求起止月份
+        <strong>必填</strong>（AC-13）：留空不是「查全部」，而是直接报参数错误。
+        结论只在内存里按筛选条件记忆，不写 localStorage。
       </p>
     </section>
 
@@ -303,8 +461,13 @@ onBeforeUnmount(() => {
           </div>
 
           <p class="courses">部分覆盖的课程：{{ courseText(direction.partiallyCoveredCourses) }}</p>
-          <button type="button" class="btn-suggest" @click="goSuggestion(direction)">
-            去提交课程更新建议
+          <button
+            v-if="canSubmit()"
+            type="button"
+            class="btn-suggest"
+            @click="openSuggest(direction)"
+          >
+            提交课程更新建议
           </button>
         </article>
       </div>
@@ -365,6 +528,79 @@ onBeforeUnmount(() => {
     </section>
 
     <p v-else class="state-note">请设置筛选条件并发起分析</p>
+
+    <!-- 提交课程更新建议：弹窗承载，教师与超管可见（提交权口径见 canSubmit） -->
+    <div v-if="suggestOpen" class="mask" @click.self="closeSuggest()">
+      <div class="dialog" role="dialog" aria-modal="true" aria-label="提交课程更新建议">
+        <header class="dialog-head">
+          <h3 class="dialog-title">提交课程更新建议</h3>
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="关闭提交建议弹窗"
+            @click="closeSuggest()"
+          >
+            ×
+          </button>
+        </header>
+        <p class="hint">提交须附依据（AC-31）；审批权在专业负责人，提交后到「课程审批」页查看进度。</p>
+        <div class="dialog-grid">
+          <label class="field">
+            课程
+            <select v-model="suggestForm.courseId" class="control" data-test="course-select">
+              <option value="">请选择课程</option>
+              <option v-for="course in courses" :key="course.id" :value="course.id">
+                {{ course.name }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            关联技能标签（可选）
+            <select v-model="suggestForm.relatedSkillTagId" class="control" data-test="skill-tag-select">
+              <option value="">不关联标签</option>
+              <optgroup v-for="group in suggestTagGroups" :key="group.key" :label="group.key">
+                <option v-for="tag in group.items" :key="tag.id" :value="tag.id">
+                  {{ tag.name }}
+                </option>
+              </optgroup>
+            </select>
+          </label>
+          <label class="field">
+            关联指标编码（可选）
+            <input v-model="suggestForm.relatedMetricCode" class="control" type="text" placeholder="MET-07" />
+          </label>
+          <label class="field field--wide">
+            建议内容
+            <textarea v-model="suggestForm.content" class="control" rows="2" placeholder="建议调整的课程与内容" />
+          </label>
+          <label class="field field--wide">
+            依据 <span class="required">必填</span>
+            <textarea v-model="suggestForm.basis" class="control" rows="2" placeholder="关联的技能标签或数据结论" />
+          </label>
+        </div>
+        <p v-if="tagsError" class="hint hint--warn" role="status">
+          课程技能标签加载失败：{{ tagsError }}；此时只能提交「不关联标签」的建议
+          <button type="button" class="btn-link" @click="loadCourseTags">重试</button>
+        </p>
+        <p v-if="coursesError" class="hint hint--warn" role="status">
+          课程列表加载失败：{{ coursesError }}；请稍后重试
+          <button type="button" class="btn-link" @click="loadCourses">重试</button>
+        </p>
+        <p v-if="suggestError" class="error-note" role="alert">{{ suggestError }}</p>
+        <footer class="dialog-foot">
+          <button type="button" class="btn-outline" @click="closeSuggest()">取消</button>
+          <button
+            type="button"
+            class="btn-primary"
+            data-test="suggest-submit"
+            :disabled="basisMissing || !suggestForm.courseId.trim() || !suggestForm.content.trim() || submitting"
+            @click="submitSuggest"
+          >
+            {{ submitting ? '提交中…' : '提交建议' }}
+          </button>
+        </footer>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -434,12 +670,8 @@ onBeforeUnmount(() => {
   color: var(--ti-color-text-secondary);
 }
 
+/* 控件与 .tag-drill（行内下钻标题）保留自身尺寸；按钮的尺寸由 content-pages.css 统一接管 */
 .control,
-.btn-primary,
-.btn-outline,
-.btn-retry,
-.btn-cancel,
-.btn-suggest,
 .tag-drill {
   font: inherit;
   font-size: var(--ti-font-sm);
@@ -450,11 +682,29 @@ onBeforeUnmount(() => {
   padding: var(--ti-space-2) var(--ti-space-3);
 }
 
+.btn-primary,
+.btn-outline,
+.btn-retry,
+.btn-cancel,
+.btn-suggest {
+  font: inherit;
+  color: var(--ti-color-text);
+  border-radius: var(--ti-radius-sm);
+  border: 1px solid var(--ti-color-border-strong);
+  background: var(--ti-color-bg-elevated);
+}
+
 .btn-primary {
   color: var(--ti-color-text-inverse);
   background: var(--ti-color-primary);
   border-color: var(--ti-color-primary);
   cursor: pointer;
+}
+
+/* 时间窗不齐时禁用：不把 AC-13 的 40001 丢给用户去读 */
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .btn-outline,
@@ -683,5 +933,124 @@ code {
   background: var(--ti-color-bg-hover);
   padding: 1px 4px;
   border-radius: var(--ti-radius-sm);
+}
+
+/* 提交成功提示：与页内 hint 同节奏，绿色确认 */
+.notice {
+  margin: 0 0 var(--ti-space-4);
+  padding: var(--ti-space-2) var(--ti-space-3);
+  border-radius: var(--ti-radius-sm);
+  background: var(--ti-color-success-bg);
+  color: var(--ti-color-success-text);
+  font-size: var(--ti-font-sm);
+}
+
+/* ---- 提交建议弹窗：与全站弹层同源（mask + 面板 + 头/体/脚） ---- */
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ti-space-4);
+  background: rgba(9, 30, 66, 0.55);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 640px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--ti-color-bg-elevated);
+  border-radius: var(--ti-radius-md);
+  box-shadow: var(--ti-shadow-lg);
+  padding: var(--ti-space-5);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ti-space-3);
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: var(--ti-font-lg);
+}
+
+.btn-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border: 0;
+  border-radius: var(--ti-radius-sm);
+  background: transparent;
+  color: var(--ti-color-text-disabled);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn-close:hover {
+  color: var(--ti-color-text);
+  background: var(--ti-color-bg-hover);
+}
+
+.dialog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ti-space-3);
+  margin-top: var(--ti-space-3);
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.required {
+  margin-left: var(--ti-space-1);
+  color: var(--ti-color-danger-text);
+}
+
+textarea.control {
+  resize: vertical;
+}
+
+.hint--warn {
+  margin-top: var(--ti-space-2);
+  color: var(--ti-color-danger-text);
+}
+
+.btn-link {
+  font: inherit;
+  font-size: var(--ti-font-sm);
+  color: var(--ti-color-primary);
+  border: 0;
+  background: transparent;
+  padding: 0 var(--ti-space-1);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ti-space-2);
+  margin-top: var(--ti-space-4);
+}
+
+@media (max-width: 560px) {
+  .dialog {
+    max-width: 92vw;
+  }
+
+  .dialog-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
