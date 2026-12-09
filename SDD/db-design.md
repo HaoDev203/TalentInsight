@@ -1,7 +1,7 @@
 # db-design.md — 南京工业职业技术大学产业数据库与人才需求预测系统（数据库设计）
 
-> **状态：** 草案 v0.21（待评审）
-> **上游依据：** `spec.md` v2.4（业务事实唯一来源）、`plan.md` v0.29（技术方案）、`tasks.md` v4.41（数据库基线任务）
+> **状态：** 草案 v0.33（待评审）
+> **上游依据：** `spec.md` v3.12（业务事实唯一来源）、`plan.md` v0.61（技术方案）、`tasks.md` v5.02（数据库基线任务）
 > **优先级链：** `constitution.md` > `AGENTS.md` > `spec.md` > `plan.md` > `tasks.md` > 本文件 > 既有代码
 > **本文件不做的事：** 不新增、不修改业务需求；不选择 ORM、不写代码、不做性能优化实现与运维实施方案。凡与 `spec.md` 冲突，一律以 `spec.md` 为准，冲突登记于 §12.2。
 
@@ -12,15 +12,15 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目代号 | TalentInsight |
-| 文档版本 | v0.21 |
+| 文档版本 | v0.33 |
 | 状态 | 草案，待评审（评审签署规则沿用 `spec.md` 14.2） |
 | 作者 | 数据库架构师（AI 协作产出，**需人类评审签署**；签署人待定） |
-| 日期 | 2026-12-02 |
-| 关联需求文档版本 | `spec.md` **v2.4**（v2.0 范围收窄：删 SCN-05/07 两场景、REQ 46→37、AC 64→50、MET 10→9；v2.1 补齐 BI-02/BI-05 改写时遗留的 6 处表述不一致——分类维度由多值降为单值、DC-02 改「一帖一行」、AC-20 期望值随之改写；**v2.2 恢复 REQ-41「企业赛道判定」与 AC-48（REQ 37→38、AC 50→51），复用既有 `ent_enterprise.track` 列，不建表、不恢复 MET-05 与 `target_enterprise`**；**v2.3 恢复 SCN-07 的缺口分析能力 REQ-27 与 AC-33/34/35（REQ 38→39、AC 51→54），同样不建表——结论是派生值，见 §6.2.4**） |
-| 关联技术方案版本 | `plan.md` **v0.29**（4.5 迁移基线为分 **4 段**、`V1` 17 张；v0.24 承 spec v2.0 删除预测与调整建议的技术设计，v0.25 修正 `skill_tag.category` 与迁移文件名等 4 处，v0.26 补齐正文自述数字，v0.27 恢复 T-04 调用口径，v0.28 恢复 T-06 缺口分析口径并新增 `v_course_skill_coverage`，v0.29 订正 4.5/8.4 中基于 Hibernate `ddl-auto` 的三处假设） |
-| 关联任务清单版本 | `tasks.md` **v4.5**（数据库基线 = 1.3.0 语义核对与签署 + **S1** 的 1.3.1/1.3.6~1.3.10 + **S3** 的 1.3.11 + **S4** 的 1.3.12；1.3.13 已废止，建表分段见 §12.8。v4.1 修正 `skill_tag.category`、`dq_issue` 字段、`annual_report` 路径列；v4.2 补齐三处自述数字；v4.3 新增赛道判定任务；v4.4 新增缺口分析任务与 `v_course_skill_coverage` 建视图任务；v4.5 改写 1.3.4 的不可执行判据、强化 1.3.0 的比对规则） |
+| 日期 | 2026-12-08 |
+| 关联需求文档版本 | `spec.md` **v3.3**（**v3.3 是本文件当前对齐的版本**；它相对 v3.0 有三处订正：① 模型配置的读者由 `ti_analysis` 一个扩到 `ti_analysis` + `ti_collection` 两个（T-05），故 v0.25 补 `V10` 的 `v_ai_config` 授权；② 导入时对未建档企业/职位按「省份 + 城市」建档，`ti_collection` 因此取得 `ent_enterprise` / `job_title` 的 **INSERT**（v0.26 补 `V11`）；③ **v3.3 关闭 OI-13**、SCN-04 第 0 步改为「基线由使用者自行录入」（`spec` 4.4 新增「课程技能标签基线维护」一行），并因 T-02 标签映射建议要读**同一份**模型配置而给 `ti_governance` 授 `v_ai_config` 的 SELECT（v0.27 补 `V12`）——**三处都不改表结构，24 张表不变**。v3.0 的实质内容如下：：新增 REQ-47/48/49 与 AC-67~AC-71、NFR-12，模型配置可写 + 调用用量计量，对应本文件 `sys_param` 复用与新增 `ai_call_log`；v2.0 范围收窄删 SCN-05/07 两场景、REQ 46→37、AC 64→50、MET 10→9；v2.1 补齐 BI-02/BI-05 的 6 处表述不一致——分类维度由多值降为单值、DC-02 改「一帖一行」、AC-20 随之改写；**v2.2 恢复 REQ-41 与 AC-48**（复用既有 `ent_enterprise.track`，不建表、不恢复 MET-05）；**v2.3 恢复 REQ-27 与 AC-33/34/35**（结论是派生值，见 §6.2.4）；v2.8 裁撤报告侧、v2.9 立 D-39 只读探针——两者均已在 v0.22/v0.23 落账） |
+| 关联技术方案版本 | `plan.md` **v0.41**（4.5 迁移基线为**分段建表**：`V1` 17 张 + `V3` 6 张 + `V9` 1 张，`V4` 已 drop；v0.40 承 spec v3.0 新增 5.3.2「模型配置与调用用量」并加两条接口，v0.41 订正 4.5 基线行与 2.6 目录树漏列 `V9`；v0.29 订正 4.5/8.4 中基于 Hibernate `ddl-auto` 的三处假设，v0.28 恢复 T-06 缺口分析口径并新增 `v_course_skill_coverage`） |
+| 关联任务清单版本 | `tasks.md` **v4.76**（数据库基线 = 1.3.0 语义核对与签署 + **S1** 的 1.3.1/1.3.6~1.3.10 + **S3** 的 1.3.11 + **S4** 的 1.3.12（已随 `V8` 作废）+ **S5** 的 **1.3.14**（`V9` 迁移）；**1.3.13 已废止、执行时跳过**，建表分段见 §12.8。v4.76 把 `V9` 迁移由 1.3.13 改号到 1.3.14——原号是废止占位号，同一 ID 不能既「跳过」又「必做」） |
 | 数据库 | MySQL 8.0 / InnoDB，单实例单库 |
-| 覆盖范围 | spec 附录 B 全部 9 个业务实体（ENTITY-01~09）＋ **14 张支撑/关联表 = 23 张**（v0.22：`annual_report` 随 spec v2.8 裁撤）；REQ-01~REQ-46（现存 36 条）、BI-01~BI-12、DC-01~DC-10、MET-01~MET-04/06~10（现存 9 项）全部落点；**建表分 4 段**（§12.8），`V1` 只建 **17 张**；**跨服务只读视图 6 个**（4 个随 `V2`、`v_course_skill_coverage` 与 `v_skill_tag_type_for_resource` 随 `V3`） |
+| 覆盖范围 | spec 附录 B 全部 9 个业务实体（ENTITY-01~09）＋ **15 张支撑/关联表 = 24 张**（v0.22 裁撤 `annual_report`；v0.23 新增 `ai_call_log`）；REQ-01~REQ-49（现存 39 条）、BI-01~BI-12、DC-01~DC-10、MET-01~MET-04/06~10（现存 9 项）、NFR-12 全部落点；**建表分段 S1 17 / S3 6 / S4 0（已 drop）/ S5 1 = 24 张**（§12.8），`V1` 只建 **17 张**；**跨服务只读视图现存 9 个**（3 个随 `V2`、2 个随 `V3`、`v_ai_config` 随 `V9`、**3 个随 `V16`**；`v_enterprise_for_report` 已随 `V8` 删除） |
 
 **本轮已裁决的三项结构取舍（人类裁决，2026-11-24）：**
 
@@ -29,7 +29,7 @@
 | DBD-01 | `job_post` 年度 RANGE 分区 ↔ 唯一约束冲突 | **不分区，保留唯一约束** | 与 plan 4.3 / tasks 1.3.1 形成偏差 DB-DV-01；**已回改**（plan v0.9 4.3、tasks v1.2 1.3.1）；归档改用「逻辑删除 + 授权账号定期物理清理」（§10） |
 | DBD-02 | 「标识」文本 vs BIGINT 主键 | **BIGINT 自增代理主键 + 业务唯一键** | 附录 B.0 的「文本标识」按业务概念理解，物理主键统一 BIGINT（§4.3） |
 | DBD-03 | 附录 B 未覆盖但实现必需的结构 | **在本文档补齐，逐项标注「归纳/待确认」，并输出回补 spec 的 CR 清单** | 见 §12.4 DBCR-01~DBCR-06 |
-| DBD-04 | 逻辑删除（无物理 `DELETE` 授权）与唯一键冲突 | **`is_deleted` 并入唯一键**：`(业务键, is_deleted)` | 同一业务键最多允许一条已删记录；二次删除需先归档（§10、DB-R-02） |
+| DBD-04 | 逻辑删除（无物理 `DELETE` 授权）与唯一键冲突 | **`is_deleted` 并入唯一键**：`(业务键, is_deleted)`；**删除时把业务键腾出**（课程：`name` → `原名（已删除#id）`，v0.31） | 同一业务键最多一条已删记录；不腾键的话同一业务键只能删一次。`course` 已按此实现；`enterprise` / `job_title` / `skill_tag` 仍是老状态（第二次同名删除撞键），处置见 §10 DB-R-02 |
 | DBD-05 | 紧缺/关联分析结果是否落库 | **不落库，实时计算**（原裁决中的「仅预测结果落库」已随 SCN-05 裁撤失效，v0.15） | 对 plan 4.4 的偏差（DB-CF-05）；理由见 §12.1 DB-TBD-02 |
 
 ---
@@ -214,7 +214,7 @@ erDiagram
 | 删除 | 业务表只做逻辑删除；物理删除仅由 `ti_migrator` 在归档场景执行（tasks 1.3.9、§10） |
 | 派生列 | 仅 `job_post.stat_month` 使用 STORED 生成列（由 `original_publish_time` 推导），保证统计月份与发布时间不会各写一份 |
 
-### 6.1 分域总览（23 张表；v0.22 起 `annual_report` 已 drop）
+### 6.1 分域总览（24 张表；v0.22 起 `annual_report` 已 drop，v0.23 起新增 `ai_call_log`）
 
 | 域 | 表数 | 表 | 归属服务（写权限） | 建表段（§12.8） |
 | --- | --- | --- | --- | --- |
@@ -223,8 +223,10 @@ erDiagram
 | 治理 | 2 | 清洗规则、问题台账（含执行与前后对照） | governance | **S1** 2 |
 | 教学 | 1 | 课程更新建议 | resource | **S3** 1 |
 | 报告 | 0 | **v0.22 裁撤**：原 `annual_report` 1 张（三格式文件以三列路径承载）已 drop | — | — |
-| 系统 | 6 | 账号、角色、账号-角色、复核申请、操作日志（含登录事件）、参数 | system | **S1** 6 |
-| **合计** | **24** | 9 业务实体 + 15 支撑/关联 | — | **S1 17 · S3 6 · S4 1** |
+| 系统 | 7 | 账号、角色、账号-角色、复核申请、操作日志（含登录事件）、参数、**调用用量（v0.23 新增）** | system（前 6 张）/ analysis（`ai_call_log`） | **S1** 6 · **V9** 1 |
+| **合计** | **24** | 9 业务实体 + 15 支撑/关联 | — | **S1 17 · S3 6 · V9 1**（S4 的 `annual_report` 已由 `V8` drop，现存 0 张） |
+
+> **v0.23 的两处订正。** ① 原表「系统 6 行 / 合计 24」自相矛盾（分项相加为 23，合计却写 24）——v2.8 删 `annual_report` 时只改了标题与报告行，合计未减；v0.23 新增 `ai_call_log` 后二者恰好一致，故一并把口径钉死为 **24**。② `ai_call_log` 的写权限归 **`ti_analysis`** 而不是 `ti_system`：它是模型调用的旁路记录，唯一调用方是 analysis；若挂到 system，每次调用都要跨服务写一次日志，多一跳网络就多一种失败方式。
 
 > **「分析」域不再单列。** 原设计有独立的分析域 4 张表（预测批次/结果/模型版本/模型评估），随 SCN-05 裁撤一并消失（DB-CUT-12）。`ti_analysis` 服务仍在，但它拥有的两张表——`mth_demand` 与 `post_skill_tag`——都是**需求侧事实**，归主题库更准确；把它们单列成"分析域"只会让分域图出现一个只有 0~2 张表的空壳域。
 >
@@ -373,6 +375,10 @@ BI-05 在 spec v2.0 已改为「一词一条、`tag_type` 单类型」：一个�
 | `hours` | INT UNSIGNED | 否 | — | CK-36 >0 | 学时 |
 | `status` | VARCHAR(8) | 否 | '在用' | CK-37 | 在用 / 停开 / 拟新增 |
 | 通用列 | — | — | — | — | 见 §6.0 |
+> **v0.30 补删除语义（零 DDL、零授权变更）**：删除课程＝`is_deleted=1`，并**在同一事务内**把该 `course_id` 下全部 `knowledge_point` 一并置 1。零 DDL 的理由是 `course` / `knowledge_point` 早已带通用列 `is_deleted`，`ti_resource` 对两张表也早已有 `SELECT/INSERT/UPDATE`（`V3` §F）——不需要新列，更不需要给运行账号开 `DELETE`（`D-41` 白名单只有 `sys_user_role`）。
+> **为什么要级联**：`knowledge_point.course_id` 非空，课程退出体系后这些点既无入口可维护，又会继续躺在 `is_deleted=0` 里被 `CoverageService` 算进分母（它取全表技能点），而 `v_course_skill_coverage` 按 `c.is_deleted=0` 过滤——只删课程行，两处口径当场分叉：界面分母 120、AI 侧 118。
+> **为什么不动 `kp_skill_tag`**：视图与 `tagsOf` 都经 `kp.is_deleted=0` 过滤，孤儿关联行查不出来、也不进任何统计；逐行置位只是一次多余的全表写。
+> **同名课名的边界（v0.31 改写，真机实测推翻了 v0.30 的结论）**：`uk_course_name (name, is_deleted)` 上活行 `(X,0)` 与已删行 `(X,1)` 是两行，所以删掉「X」后能再建一门叫「X」的课；但同一课名**只容一条已删记录**，于是再删那门重建的同名课程会撞 `Duplicate entry 'X-1'`——而 `ti_resource` 对 `course` 没有 `DELETE`（`D-41`），界面上也没有归档入口，这门课从此再也删不掉。**因此软删必须同时腾名**：把该行 `name` 改成「原名（已删除#id）」再置 `is_deleted=1`（`VARCHAR(120)` 装不下时按码点截断原名、保留后缀）。改名后 `(X,0)` 与 `(原名（已删除#id）,1)` 互不阻塞，同名课可以反复建、反复删；已删行的名字自带「已删除#id」，比原样保留更不容易被误读成一门活课程。**没有为此加列、加索引、改授权**——变的是删除时的写入值，`uk_course_name` 的定义一个字没动。`409/40901` 只剩一种极端边界：腾名后的课名恰好与另一门**活**课程重名。
 
 **`knowledge_point` 知识技能点** ｜ 来源：附录 B.7、REQ-23、plan 4.2
 
@@ -385,8 +391,9 @@ BI-05 在 spec v2.0 已改为「一词一条、`tag_type` 单类型」：一个�
 | 通用列 | — | — | — | — | 见 §6.0 |
 
 **`kp_skill_tag` 知识技能点-课程标签** ｜ 来源：附录 B.7「多值」、REQ-23、D-32
-`id`(PK-13)、`knowledge_point_id`(FK-18)、`skill_tag_id`(FK-19)、`created_at`；UK-15(`knowledge_point_id`,`skill_tag_id`)。
+`id`(PK-13)、`knowledge_point_id`(FK-18)、`skill_tag_id`(FK-19)、`created_at`、`is_deleted`（**v0.29 新增，`V14`**）；UK-15(`knowledge_point_id`,`skill_tag_id`)。
 > 引用目标必须是课程技能标签（`tag_type='课程技能标签'`）——该约束跨行，由应用层 + 巡检 P-03 保证（DC-06 同理）。
+> **v0.29 为什么补 `is_deleted`（而不是物理删除关联行）**：REQ-23 要求标签关联可持续维护（增挂与解除），而 `ti_resource` 对这张表只有 `SELECT/INSERT/UPDATE`——`D-41` 的物理删除白名单里只有 `sys_user_role`，运行账号根本没有 `DELETE`。原设计「纯关联表只增删、删除即物理删」在授权边界下无法落地，实现只能停在「只补不撤」，界面上取消勾选保存后不生效。补 `is_deleted` 后：解除＝置 1、恢复＝置 0。**注意 UK-15 不含 `is_deleted`**，所以恢复必须复用原行，插第二行会撞唯一键——这一条是实现必须遵守的，漏了会在「先解除、再挂回」这条最普通的操作路径上撞 1062。
 
 **`project_case` 项目案例** ｜ 来源：附录 B.7、D-30、D-32、REQ-24
 
@@ -533,11 +540,11 @@ spec v2.3 恢复了 SCN-07 的分析能力（AI 对比岗位需求与本校课�
 | `related_skill_tag_id` | BIGINT UNSIGNED | 是 | NULL | FK-45 | 关联技能标签 |
 | `related_metric_code` | VARCHAR(8) | 是 | NULL | — | 关联数据结论（MET 编号） |
 | `status` | VARCHAR(16) | 否 | '待审批' | CK-56 | 待审批 / 已通过 / 已驳回 |
-| `approver_id` / `approved_at` | — | 是 | NULL | FK-46、CK-57 | 审批人与时间（REQ-26） |
+| `approver_id` / `approved_at` | — | 是 | NULL | FK-46 | 审批人与时间（REQ-26） |
 | `reject_reason` | VARCHAR(500) | 是 | NULL | CK-58 | 驳回理由（SCN-06 要求保留） |
 | 通用列 | — | — | — | — | 见 §6.0 |
 
-> `CK-57`：`approver_id IS NULL OR approver_id <> proposer_id`——**教师不可自批**在数据库层就能拒绝，不必等业务流程兜底。
+> `CK-57`（`approver_id IS NULL OR approver_id <> proposer_id`）**已于 v0.32 撤销（`V15`）**：库里只有两个 id，看不见「谁是超管」，而 v3.12 人类裁决要求**超管可审批包括自己提交的建议**。自批判断因此退回领域层（`CourseUpdateSuggestion.decide`，由接口层传 `AuthContext.isSuperAdmin()`）：超管放行、专业负责人仍 `40301`。代价是本表少了一条库层兜底——`CK-54/55/56/58` 仍在库里，只有这一条退到业务层。
 
 **教学侧 3 张表（`adj_package` / `adj_suggestion` / `adj_case`）—— 仍不建（v0.15 裁撤 DB-CUT-13；v0.18 复核维持）** ｜ 原来源：REQ-28/29、D-16、AC-36（REQ-27 与 AC-33~35 已于 v2.3 恢复，但结论不落库——见 §6.2.4）
 
@@ -646,6 +653,26 @@ spec v2.3 恢复了 SCN-07 的**分析能力**（REQ-27），但**没有恢复�
 
 spec 附录 B.8 列出的枚举**全部封闭**（省份、赛道、岗位分类、学历、经验、标签类型、各状态位……），而 §6.0 已定「封闭枚举加 `CHECK`」。tasks 1.3.2 所说的"种子字典"实质是给这些值域提供前端下拉选项，由 `ti-common` 的枚举常量类生成即可，不需要两张运行时可改的表。§8.1 原「字典表维护」的 4 组取值随之改由 `CHECK` 承担。登记 §12.7 DB-CUT-01。
 
+**`ai_call_log` 模型调用用量（v0.23 新增）** ｜ 来源：REQ-48、AC-70/71、D-43
+
+| 字段 | 类型 | 空 | 默认 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | BIGINT UNSIGNED | 否 | 自增 | PK-48 | |
+| `scene` | VARCHAR(16) | 否 | — | CK-82 | 模板号 `T-01`~`T-06`；不是「模块名」——同一模块可能调多个模板 |
+| `model` | VARCHAR(64) | 否 | — | — | 调用时实际使用的模型名（来自当次配置，不是配置页当前值） |
+| `prompt_tokens` | INT UNSIGNED | 是 | NULL | — | **NULL = 响应未带 usage**，不是 0 |
+| `completion_tokens` | INT UNSIGNED | 是 | NULL | — | 同上 |
+| `total_tokens` | INT UNSIGNED | 是 | NULL | — | 同上 |
+| `latency_ms` | INT UNSIGNED | 否 | — | — | 从发请求到拿到响应（含重试累计）的耗时 |
+| `result` | VARCHAR(8) | 否 | — | CK-83 | 成功 / 降级 |
+| `reason` | VARCHAR(300) | 是 | NULL | — | 降级原因（含 traceId）；成功行为 NULL |
+| `task_id` | VARCHAR(64) | 是 | NULL | IX-15 | 关联的 AI 任务号。**仅作线索，不作外键**：任务是进程内的（D-38），重启后该号不存在 |
+| `occurred_at` | DATETIME(3) | 否 | — | IX-14、IX-15 | 调用发生时间；用量查询按它过滤 |
+
+> **无 `updated_at` / 无 `is_deleted`**：本表只增不改不删（与 `sys_op_log` 同规矩），运行账号 `ti_analysis` 只有 `SELECT` / `INSERT`。保留 **180 天**（D-43），由巡检任务按 `occurred_at` 清理——清理走 `ti_migrator`，不给运行账号 DELETE。
+>
+> **为什么 `prompt_tokens` 允许 NULL 而不是 0。** 有些 OpenAI 兼容实现（含部分自建推理服务）不回 `usage`。写成 0 会让「近 7 日总 token」系统性偏低，而且**看不出偏低**；NULL 在聚合时被 `SUM()` 忽略，页面另给一句「N 次调用未返回 token 明细」，这才是可解释的结果（BI-12 的同一口径）。
+
 ### 6.3 索引设计
 
 **原则：** 每个索引必须能指回一条查询需求（MET 指标、AC 用例或固定的定时任务）。指不回的索引不建——多余索引会让导入（NFR-07 的 1 万条/5 分钟）持续变慢，而收益为零。
@@ -680,7 +707,7 @@ spec 附录 B.8 列出的枚举**全部封闭**（省份、赛道、岗位分类
 | `ix_pst_tag` | `post_skill_tag` | (`skill_tag_id`,`post_id`) | 普通 | **D-31 共现分析、MET-02 频次、MET-07 热度**（最热路径） | REQ-17、MET-07 |
 | `uk_course_name` | `course` | (`name`,`is_deleted`) | 唯一 | 课程名唯一（UK-13） | B.7 |
 | `uk_kp_code` | `knowledge_point` | (`course_id`,`code`,`is_deleted`) | 唯一 | plan 4.2 业务唯一键 | plan 4.2 |
-| `uk_kp_tag` | `kp_skill_tag` | (`knowledge_point_id`,`skill_tag_id`) | 唯一 | 多对多去重（REQ-23） | REQ-23 |
+| `uk_kp_tag` | `kp_skill_tag` | (`knowledge_point_id`,`skill_tag_id`) | 唯一 | 多对多去重（REQ-23）；**v0.29 起不含 `is_deleted`**——软删与恢复复用同一行，恢复时 UPDATE 置 0 | REQ-23 |
 | `uk_case_kp` | `case_kp` | (`case_id`,`knowledge_point_id`) | 唯一 | 多对多去重（D-30） | D-30 |
 | `ix_case_kp_kp` | `case_kp` | (`knowledge_point_id`,`case_id`) | 普通 | **按技能点反查案例**（AC-30 的检索方向） | REQ-24 |
 | `uk_pc_path` | `project_case` | (`storage_path`) | 唯一 | 文件路径唯一（UK-17），防同一文件重复登记 | B.7、D-32 |
@@ -715,16 +742,20 @@ spec 附录 B.8 列出的枚举**全部封闭**（省份、赛道、岗位分类
 
 视图在本项目里**不是"方便查询"的语法糖，而是权限边界的载体**：`ti_analysis` 对 `job_post` 连 SELECT 都没有（七个运行账号的划分见 plan 4.1，授权脚本见 1.3.9），跨服务读只走视图。因此视图的列集合与行过滤，等价于一次授权决策——**给既有视图加列，等于给所有已持有该视图授权的账号一并扩权**。
 
-六个视图的分工（**前四个都由 1.3.10 建在 `V2` 段**；`v_course_skill_coverage` 为 v0.18 新增、`v_skill_tag_type_for_resource` 为 tasks 5.1 落地时新增，**两者均随 `V3` 段建**，理由见本节末）：
+现存九个视图的分工（**前三个由 1.3.10 建在 `V2` 段**；`v_course_skill_coverage`（v0.18 新增）与 `v_skill_tag_type_for_resource`（tasks 5.1 落地时新增）**随 `V3` 段建**；`v_ai_config`（v0.23 新增）**随 `V9` 段建**；**`v_enterprise_for_analysis` / `v_post_region_for_analysis` / `v_import_row_for_analysis` 三个指标数据源视图随 `V16` 建**（v0.33 新增，理由见本节末））。**`v_enterprise_for_report` 已随报告侧裁撤由 `V8` drop**，不在下表计数内——它只授过 `ti_report`，账号删除后已无人可读：
 
 | 视图 | 使用方 | 用途 | 行过滤 | 授权 |
 | --- | --- | --- | --- | --- |
 | `v_post_for_analysis` | analysis | 指标聚合（MET-01~MET-07） | 无需版本过滤（一帖一行，v0.15） | `ti_analysis` SELECT |
 | `v_title_for_analysis` | analysis | 岗位维度聚合与标准岗位归属 | — | 同上 |
-| `v_enterprise_for_report` | report | 报告侧企业维度 | — | `ti_report` SELECT |
+| `v_enterprise_for_report` | ~~report~~ | **已裁撤（`V8` drop）**：报告侧企业维度，随 spec v2.8 报告侧裁撤 | — | ~~`ti_report` SELECT~~（账号已 `DROP USER`） |
 | **`v_post_pending_extract`**（v0.6 新增） | analysis | **抽取任务的待处理行来源** | `skill_extract_state = '未抽取'` | `ti_analysis` SELECT |
 | **`v_course_skill_coverage`**（**v0.18 新增**） | analysis | **课程缺口分析的供给侧输入**（REQ-27、AC-33） | — | `ti_analysis` SELECT |
 | **`v_skill_tag_type_for_resource`**（**tasks 5.1 新增，P-69**） | resource | **知识点挂标签时读取标签类型**（4.5.4） | — | `ti_resource` SELECT |
+| **`v_ai_config`**（**v0.23 新增**） | analysis、collection（**v0.25 扩**）、governance（**v0.27 扩**） | **读取模型配置的五个 `ai.llm.*` 参数**（REQ-47、D-39 v3.0） | `param_key LIKE 'ai.llm.%'` | `ti_analysis` SELECT（`V9`）、`ti_collection` SELECT（**`V10`**）、`ti_governance` SELECT（**`V12`**） |
+| **`v_enterprise_for_analysis`**（**v0.33 新增，`V16`**） | analysis | **MET-04 企业主体数与季度新增**（REQ-40、AC-57） | `is_deleted = 0` | `ti_analysis` SELECT |
+| **`v_post_region_for_analysis`**（**v0.33 新增，`V16`**） | analysis | **MET-08 区域岗位需求对比**（REQ-44、AC-51） | 帖子与职位两侧 `is_deleted = 0` | `ti_analysis` SELECT |
+| **`v_import_row_for_analysis`**（**v0.33 新增，`V16`**） | analysis | **MET-10 数据质量的分母与分子**（REQ-46、AC-53） | `result = '成功'` | `ti_analysis` SELECT |
 
 **`v_post_pending_extract` 的列与理由：**
 
@@ -741,6 +772,50 @@ spec 附录 B.8 列出的枚举**全部封闭**（省份、赛道、岗位分类
 `v_post_for_analysis` 的定位是「聚合所需的列」。把 `jd_text` 挂上去，等于让每一个持有聚合视图 SELECT 的账号从此能读全量 JD 正文——而聚合根本不需要正文，这是纯粹的权限外溢。新视图另有两个收窄：**行集只有待抽取的行**（抽完即离场，稳态下很小），**列集只有抽取必需的五列**（不含薪资、企业、城市等任何业务字段）。
 
 **不加版本过滤的理由**：BI-02 v2.0 起 `job_post` 一帖只留一行、重复采集覆盖更新（`job_post_history` 已裁撤，DB-CUT-08），因此不存在「多版本选最新」这一步——这也是合表带来的直接收益：聚合与抽取两条通道都不必再判 `snapshot_version`。
+
+**`v_ai_config` 的列与理由（v0.23 新增）：**
+
+REQ-47 要求配置落库后由调用方生效，而 `sys_param` 的写权限只在 `ti_system`、`ti_analysis` 对它**连 SELECT 都没有**。按 4.1「跨服务读只授视图，不授表」建一个两列视图：
+
+| 列 | 为什么必须在这一列上 |
+| --- | --- |
+| `param_key` | analysis 侧按 `ai.llm.*` 白名单取值；键名是匹配依据，不能省 |
+| `param_value` | 配置值本身。密钥列存的是**密文**——视图不做解密，解密在 analysis 的配置解析器里做（`ti_migrator` 不该持有业务加密密钥） |
+
+**行过滤写死在视图里**（`param_key LIKE 'ai.llm.%'`），不是「先用视图把整张参数表暴露出去、再在 Java 里挑」：参数表里还有预测周期、有效期、热度权重等业务口径，让 analysis 读得到它们，等于给了一个绕过 `ti_system` 的参数读入口。反过来，若将来 analysis 确需别的参数，**应当新建视图或改本视图的行过滤**（一次显式的越权评审），而不是在代码里放宽条件。
+
+**读者由 1 个扩到 2 个（v0.25，`V10`）**：T-05 导入字段映射建议由 `ti-collection` 发起，它要读的是**同一份**配置——不是让它另配一套地址与密钥。`V10__grant_v_ai_config_to_collection.sql` 补 `GRANT SELECT ON v_ai_config TO 'ti_collection'`，**只补这一条**：不授 `sys_param` 表权限（边界同上）、不授 `ai_call_log`（那部分的归属未裁，见 `tasks.md` P-91）。视图的 `DEFINER` 不动——它必须继续以 `ti_migrator` 身份读表，否则拿到 SELECT 的运行账号仍会因无表权限报错，而最常见的「修复」就是顺手授表权限。
+
+**读者由 2 个扩到 3 个（v0.27，`V12`）**：T-02（外部技能标签 → 课程技能标签的映射建议）由 `ti-governance` 发起，读的同样是**同一份**配置。真机证据：`GET /api/v1/analysis/ai-config` 显示 `configured=true` / `usable=true` 且五个键的 `sources` 全是「数据库」，而 `POST /api/v1/governance/tags/suggest` 返回「模型不可用：未配置 `ti.llm.base-url`」——两边读的不是同一个源：analysis 开了 `ti.llm.config-source=db` 走本视图，governance 既没开开关也没被授过本视图。`V12__grant_v_ai_config_to_governance.sql` 补 `GRANT SELECT ON v_ai_config TO 'ti_governance'`，**只补这一条**；开关由部署层 `TI_LLM_CONFIG_SOURCE=db` 打开——`LlmAutoConfiguration` 的设计要求「开关与授权名单必须同步」，只有其一的表现是每次取配置吃一条 `SELECT command denied` 后悄悄退回环境变量：不报错、不失败，只是「配了新值不生效」。**不授** `sys_param` 表权限（边界同上）、**不授** `ai_call_log`（治理域的用量归属同理未裁）、**不改** 视图 `DEFINER`；密钥仍由 `TI_SECRET_KEY` 解，该变量需与 analysis / collection / system 三个容器取值一致。
+
+**三个指标数据源视图（v0.33，`V16`）：MET-04 / MET-08 / MET-10 为什么各建一个视图，而不是给既有视图加列**
+
+看板九项里 MET-04、MET-08、MET-10 长期不可计算，原因不是算法缺失（`MetricCalculator` 的三个方法早有用例），而是**取数通道不存在**：企业主体数在 `ent_enterprise`、工作城市在 `job_post.work_city`、导入行在 `imp_row_result`，而 `ti_analysis` 对这三张表连 SELECT 都没有。可选做法有三种（授表权限 / 给既有视图加列 / 一指标一视图），取第三种：
+
+| 视图 | 列 | 为什么必须是这几列 |
+| --- | --- | --- |
+| `v_enterprise_for_analysis` | `enterprise_id`、`name`、`province`、`city`、`track`、`first_seen_at` | `first_seen_at` 是 MET-04 季度新增的基准（B.1「首次入库时间」）；`province` / `city` 供「覆盖城市数」与省级归属；`track` 留给 REQ-41 的赛道分布（**本版不读**，但同属「企业维度」，分两次建只会多一次越权评审） |
+| `v_post_region_for_analysis` | `post_id`、`enterprise_id`、`std_position_id`、`stat_month`、`work_city`、`province` | `work_city` 是 B.4「所在市」、MET-08 的城市维度来源；`province` 经 `ent_enterprise` 带出，供两级下钻；三个 id 与 `stat_month` 让「企业 / 岗位 / 技能 / 时间」四维筛选与 `v_post_for_analysis` 完全同源（BI-11）——否则「区域对比各市之和」与「岗位需求总数」的分母会对不上 |
+| `v_import_row_for_analysis` | `post_id`、`created_at` | `post_id` 把导入行接到岗位（分子：该帖是否已归入三类）；`created_at` 是 MET-10 的时间窗依据。**行过滤 `result = '成功'` 写死在视图里**：「导入数据」在 spec 里指成功入库的那批，失败行属于导入质量而非数据覆盖，留着它会让分母把被拒收的行也算成数据 |
+
+**为什么不给 `v_post_for_analysis` 加 `work_city`：** 它是被读得最多的一个视图（MET-01/02/03/09 与缺口分析的支撑数都走它），加列等于给**所有**持有该视图的账号一并扩权，还会让每条既有聚合多背一个 `ent_enterprise` 的 join——而聚合侧根本不需要城市。按本节开头那句「给既有视图加列 = 一次越权评审」，三处新数据源一律新建视图、各自只授 `ti_analysis`。
+
+**为什么不复用 `v_enterprise_for_report`：** 它已随报告侧裁撤由 `V8` drop（只授过 `ti_report`，账号已删）。重建一个仍叫「for_report」的视图、读者却是 analysis，只会把「报告侧」这个已经不存在的消费目的留在视图名里，读 schema 的人还得先查一遍历史才知道它归谁用。
+
+**计数影响：** 表仍 **24 张**（`V16` 零 DDL）、跨服务只读视图 **6 → 9 个**、运行账号仍 6 个（`ti_report` 已于 `V8` 删除）。
+
+**企业 / 职位的写权限由 1 个账号扩到 2 个（v0.26，`V11`）**：`ent_enterprise` 与 `job_title` 原先只授 `ti_governance`（`V2`），采集侧只有 SELECT，于是「导入一份全新客户表」必然因 `job_post.job_title_id`（NOT NULL）拿不到 id 而整批拒收——**而治理域并没有企业/职位控制器**，等于这两张表在运行期只能由手工 SQL 写入。`V11__grant_enterprise_write_to_collection.sql` 补 `ti_collection` 的 **INSERT**，**只补 INSERT**：
+
+| 权限 | 授不授 | 理由 |
+| --- | --- | --- |
+| `SELECT` | 原有 | 查重（`name_norm`）与取 id |
+| `INSERT` | **`V11` 新增** | 未建档企业/职位的 find-or-create |
+| `UPDATE` | **不授** | 导入不改写存量主数据属性（一次导入不应改掉已有 19 家企业的省份/赛道） |
+| `DELETE` | **不授** | D-41：业务表只做逻辑删除，物理 DELETE 仅 `sys_user_role` 例外（`V7`） |
+
+「唯一写入口」这条设计约束因此**降级为「两个写入口、职责不同」**：治理域维护既有主数据，采集域只新建、不改写。`V2`/`V9` 的旧注释不回改（迁移只前进），口径以本条与 `V11` 头部为准。
+
+
 
 **`v_course_skill_coverage` 的列与理由（v0.18 新增）：**
 
@@ -760,6 +835,7 @@ REQ-27 要在 analysis 侧判断「课程已经覆盖了哪些技能标签」，
 
 **创建与安全：本视图不能建在 `V2` 段。** `course` / `knowledge_point` / `kp_skill_tag` 三张表到 **`V3` 段（M3）** 才存在，而给不存在的表建视图会直接报错——这与「给不存在的表授权会在 `mysql.tables_priv` 留假记录」是同一类错误的两种表现。故它随 `V3__teaching_schema.sql` 在**建表同一脚本内创建**，`DEFINER` 为 `ti_migrator`、显式 `SQL SECURITY DEFINER`。写成 `INVOKER` 会让 analysis 因无底层表权限直接报错，而最常见的"修复"是反过来给它授表权限，边界当场失守（plan 4.1 规则 2）。
 
+**v0.29 追补：本视图必须过滤 `ks.is_deleted = 0`。** 关联表补了软删列之后，解除掉的关系仍留在 `kp_skill_tag` 里；视图若照旧用三表 JOIN（`kp_skill_tag` 一侧不加过滤），撤销掉的覆盖会被继续算成「已覆盖」——REQ-27 的缺口判断于是会在「我们已经解除了」的地方说「已覆盖」，与 `CoverageCalculator` 侧的 `isTagged()`（只看当前有效标签）直接冲突。故 `V14` 用 `CREATE OR REPLACE ... SQL SECURITY DEFINER VIEW` 重写同一条视图、只加这一个条件：列不变、`DEFINER` 不变、授权不变（视图授权按名字保留），视图计数仍为 6 个。
 **写入仍不经过视图**：视图只读。课程体系（课程、知识技能点、知识点—技能标签映射）的维护由 `ti_resource` 按 REQ-23/24 经自身接口写入；`ti_analysis` 对这三张表**既无写权限也无表级读权限**——这正是建这个视图的全部理由。
 
 **第 6 个视图 `v_skill_tag_type_for_resource` 的由来（tasks 5.1 落地记录 P-69）：** 4.5.4 要求知识点挂技能标签时真查 `TagType`，而 `skill_tag` 属治理域、`ti_resource` 按 plan 4.1 只获课程侧六张表的授权。按规则 2「跨服务读只授视图、不授表」，新增只暴露 `(skill_tag_id, tag_type)` 两列的只读视图，授 `ti_resource` SELECT。它与 `v_course_skill_coverage` **同写在 `V3__teaching_schema.sql`**（教学侧的视图与授权一次核对完），依赖的 `skill_tag` 在 V1 已存在，故不存在「给不存在的表建视图」问题。视图计数由 **5 个改为 6 个**；视图不是表，§12.8 的 24 张表计数不变。
@@ -819,7 +895,7 @@ REQ-27 要在 analysis 侧判断「课程已经覆盖了哪些技能标签」，
 | **DC-07 缺失不填 0** | `CK-15/16/22` + 状态列 | 见 §8.3 逐列清单（17 列逐条定死缺失表达） |
 | **DC-09 案例至少 1 技能点** | 触发器 TR-01 | 跨行计数约束 |
 | **REQ-35 双人复核** | `sys_approval` + `CK-76`（审批人 ≠ 申请人） | 同人自批在 DB 层报错 |
-| **REQ-26 教师不可自批** | `CK-57`（审批人 ≠ 提交人） | 同上 |
+| **REQ-26 自批限制** | 领域层（v0.32 撤销 `CK-57`，`V15`） | 超管可自批、负责人不可；`CHECK` 看不见角色，这条约束只能退到业务层 |
 | **REQ-30 一年一份报告** | `UK-31 (report_year)` | 重复生成走 UPSERT，不产生并列记录 |
 | **DC-08 派生值不落库** | 不建同比/环比/PP/热度/质量分列 | 由 analysis 查询时计算 |
 
@@ -1116,7 +1192,7 @@ REQ-27 要在 analysis 侧判断「课程已经覆盖了哪些技能标签」，
 | 编号 | 风险 | 影响 | 缓解 |
 | --- | --- | --- | --- |
 | DB-R-01 | `post_skill_tag` 成为最大表（约 1600 万行），共现查询可能超 5s | MET-02/07、D-31 不可用 | 双向索引 + 查询限定时间窗与 Top N；必要时对共现结果做 10 分钟缓存 |
-| DB-R-02 | 逻辑删除 + 唯一键导致"同键最多一条删除行" | 反复删除重建会撞唯一键 | 删除前归档（`ti_migrator`），并在运维手册写明；错误信息直指唯一键名，可自查 |
+| DB-R-02 | 逻辑删除 + 唯一键导致"同键最多一条删除行" | 反复删除重建会撞唯一键 | 删除时**腾出业务键**（课程把 `name` 改成「原名（已删除#id）」，v0.31 已实现）——这样不需要人归档；`enterprise` / `job_title` / `skill_tag` 仍是老状态，第二次同名删除会撞键，须先按 `ti_migrator` 归档旧行并写进运维手册；错误信息直指唯一键名，可自查 |
 | DB-R-03 | 三员分立靠应用层 + 巡检 | 若授权接口有漏洞，可能产生越权账号 | 巡检 P-04 每日比对；`sys_approval` 强制双人；审计日志不可改 |
 | DB-R-04 | `condition_expr` 若被实现成 SQL 拼接 | 清洗规则变成注入入口 | §8.1/§6.2.3 明确只允许受控 DSL；评审必查该项 |
 | DB-R-05 | 名称归一依赖应用层 | 归一算法变更后历史 `*_norm` 与新值不一致 | 归一算法版本化，变更时批量重算 `*_norm` 并登记 |
@@ -1199,9 +1275,9 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 >
 > 这与 T-04 是同一条原则的两面：T-04 有需求**且有落点**（`ent_enterprise.track` 必须写值——模型判定一次很贵，且人工校正要留痕），所以写库；REQ-27 有需求**但无落点**（结论可随时重算，没有人工修改动作），所以不写库。**「有没有需求」不决定建不建表，「有没有要留存的状态」才决定。**
 
-### 12.8 分阶段建表（v0.11 立规则，v0.15 压回 4 段）
+### 12.8 分阶段建表（v0.11 立规则，v0.15 压回 4 段，v0.24 补 S5 段）
 
-**决策。** 24 张表不在 Phase 1.3 一次建完，改为 **4 段迁移**，按里程碑（M0~M4）分批落地。判据只有一条：**这张表第一次被真实数据写入发生在哪个里程碑**——不是"它属于哪个域"，也不是"它在 tasks 第几 Phase"。
+**决策。** 24 张表不在 Phase 1.3 一次建完，改为 **分段迁移**（S1~S4 + 事后补入的 S5），按里程碑（M0~M4）分批落地。判据只有一条：**这张表第一次被真实数据写入发生在哪个里程碑**——不是"它属于哪个域"，也不是"它在 tasks 第几 Phase"。
 
 **为什么不按 tasks 的 Phase 数字切。** tasks 的 7 个 Phase 是**技术分层切片**（领域 → 应用 → 接口 → 基础设施 → 前端 → 部署），所有 SCN 的应用服务在 Phase 3 就写完了；而 M0~M4 是**端到端能力切片**。按 Phase 切会两头不落地：Phase 3 写完课程维护代码，`course` 若在 Phase 4 才建，代码写完却无表可测；若在 Phase 3 就建，又等于把 M3 才验证的结构提前锁死。按里程碑切正好落在「该表开始承载真实数据」的时刻。
 
@@ -1210,9 +1286,13 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | S1 | `V1__init_schema.sql` | M0 地基 + M1 数据入口 | **17** | 主题库 **7**：`ent_enterprise`、`std_position`、`job_title`、`job_post`、`skill_tag`、`post_skill_tag`、`mth_demand`；采集 **2**：`imp_task`、`imp_row_result`；治理 **2**：`dq_rule`、`dq_issue`；系统 **6**：`sys_user`、`sys_role`、`sys_user_role`、`sys_approval`、`sys_op_log`、`sys_param` |
 | S2 | `V2__grants_and_views.sql` | M0 | 0（账号 + 授权 + 4 视图） | 只对 S1 的 17 张表授权；`ti_analysis` 对 `post_skill_tag`、`mth_demand` 的 DML 在此段授予，其余 DML 随 S3/S4。**`v_course_skill_coverage` 不在此段**——它依赖 `course`/`knowledge_point`/`kp_skill_tag`，三表到 S3 才建 |
 | S3 | `V3__teaching_schema.sql` | M3 教学侧 | **6** | `course`、`knowledge_point`、`kp_skill_tag`、`project_case`、`case_kp`、`course_update_suggestion`（含触发器 `TR-01`）；**并建 `v_course_skill_coverage` 视图并授 `ti_analysis` SELECT**、**`v_skill_tag_type_for_resource` 视图并授 `ti_resource` SELECT**（P-69）——前者依赖本段三张表，只能在此段创建（给不存在的表建视图会直接报错，与「给不存在的表授权会留假记录」是同一类错误的两种表现）；后者同段建是便于一次性核对教学侧权限边界 |
-| S4 | `V4__report_schema.sql` | M4 权限与报告 | **1** | `annual_report` |
+| S4 | `V4__report_schema.sql` | M4 权限与报告 | **0（已由 `V8` drop）** | 原 `annual_report`（v0.22 随 spec v2.8 裁撤报告侧后由 `V8__drop_report_schema.sql` 删除；脚本保留，登记为历史迁移） |
+| S5 | `V9__ai_config_and_usage.sql` | **M4 后·AI 配置与用量** | **1** | `ai_call_log`（模型调用用量，只增不改不删）；**并建只读视图 `v_ai_config`** 并授 `ti_analysis` SELECT、授 `ai_call_log` 的 SELECT/INSERT。视图行过滤写死 `param_key LIKE 'ai.llm.%'`——不给 `ti_analysis` 授 `sys_param` 表权限 |
 
-**合计 17 + 6 + 1 = 24 张。**
+**合计 17 + 6 + 0 + 1 = 24 张**（S4 那 1 张已被 `V8` drop，V9 段补入 `ai_call_log`）。
+
+**不在分段表里的迁移**：`V5`~`V8`、`V10`~`V16` 均是零建表脚本（纯授权 / 纯视图 / 单列变更），不计入 24 张。其中 **`V16__analysis_metric_sources.sql`（v0.33 / tasks 1.3.16）** 建三个指标数据源视图 `v_enterprise_for_analysis` / `v_post_region_for_analysis` / `v_import_row_for_analysis` 并各授 `ti_analysis` SELECT（列与理由见 §6.4）——**它让 MET-04 / MET-08 / MET-10 从「显式不可计算」变成可算，表结构一字未动**。
+
 
 **`mth_demand` 为什么前移到 `V1`（相对 v0.11 的 5 段方案）。** v0.11 把它放在 M2 段，理由是"写入者是 M2 的月度重算 Job"。但表数收敛到 24 张后，若仍为它单独保留一段，就会出现"为一张表开一个迁移文件"的荒谬结构；而它的两个外键目标（`ent_enterprise`、`std_position`）都在 `V1`，前移不会引入任何跨段 `ALTER`。**代价**：M0 建了一张 M2 才写数据的表——空表不影响 M0 的任何测试，只是 `information_schema` 里多一行。
 
@@ -1230,6 +1310,7 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | S2 | S1 迁移通过 |
 | S3 | **M2 验收通过**——导入/归一/抽取已用真实数据跑通，标签词表与分类维度取值稳定，此时 `course`/`knowledge_point` 的结构才不会边建边改 |
 | S4 | **M3 验收通过**——课程、案例、建议流程已入库，报告的章节结构与三格式文件清单才确定 |
+| S5 | **无里程碑门禁**（`V9` 是 AI 配置与用量需求的增量段）：`V1`~`V8` 均已执行、`sys_param` 与 `v_post_pending_extract` 存在即可。表本身不引用任何后续段的表，故不阻塞任何里程碑 |
 
 **段内额外约束：**
 
@@ -1270,6 +1351,7 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | `sys_approval` | REQ-35 | BI-07（AC-42） |
 | `sys_op_log`（含登录事件） | REQ-36 | NFR-10（AC-43） |
 | `sys_param` | OI-07/11 | AC-46 |
+| `ai_call_log`（v0.23 新增） | REQ-47、REQ-48、REQ-49 | AC-67~AC-71、NFR-12、D-43 |
 
 > **v0.15 裁撤后不再有对应表的落点（不是"漏了"，是刻意下沉）：** 字典（原 `sys_dict`/`sys_dict_item`）→ `CHECK` 值域，见 §8.1；口径目录（原 `metric_catalog`）→ `MetricCatalog` 常量 + `annual_report.snapshot_meta` 留痕；权限点（原 `sys_perm`/`sys_role_perm`）→ `RoleCode` 枚举 + `@PreAuthorize`；分类维度（原 `skill_tag_dimension`）→ `skill_tag.category` 单列；文件元信息（原 `resource_file`）→ 各业务表的路径列；参数历史（原 `sys_param_history`）→ `sys_op_log`；发布帖快照（原 `job_post_history`）→ 覆盖更新 + `sys_op_log`。**BI-11 / AC-56 的"口径唯一"仍可验证**——同一指标只有一处算法实现。
 
@@ -1309,7 +1391,7 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 
 ## 附：提交给实施的任务影响（供 `tasks.md` 回改参考，不在本文档决策范围）
 
-> 编号对齐 `tasks.md` **v4.1**（已按本轮 24 张表改写）：建表任务为 1.3.1 / 1.3.6 / 1.3.7（`V1`）、1.3.11（`V3`）、1.3.12（`V4`），**1.3.13 已废止**。
+> 编号对齐 `tasks.md` **v4.76**：建表任务为 1.3.1 / 1.3.6 / 1.3.7（`V1`）、1.3.11（`V3`）、1.3.12（`V4`，**已随 v0.22 裁撤报告侧由 `V8` drop**）、**1.3.14（`V9`，AI 配置与用量）**；**1.3.13 已废止、执行时跳过**（原 `V5` 报告段的废止占位号，不得复用——v4.76 正是把 `V9` 从 1.3.13 挪到 1.3.14 的那次订正）。
 
 | 任务 | 需同步的变更 |
 | --- | --- |
@@ -1319,6 +1401,14 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | `V4__report_schema.sql`（**1.3.12**） | **1 张**：`annual_report`，含 `docx_path` / `pdf_path` / `xlsx_path` 三列（**无 `*_file_id`**，`resource_file` 已裁撤，DB-CUT-10）；**自带** `ti_report` 授权。**M3 验收通过后才执行** |
 | 1.3.2 `R__seed.sql` | 只增 `sys_param`（含未确认参数置 NULL + `is_confirmed=0`）与 `sys_role`（6 行）；**不再播 `sys_perm` 的 24 行种子**（DB-CUT-14，权限改为 `RoleCode` 枚举 + `@PreAuthorize`），也**不再有** `metric_catalog` 种子与 4 类字典种子（口径走常量类、值域走 `CHECK`） |
 | 1.3.9 / 1.3.10 `V2__grants_and_views.sql` | **只对 `V1` 的 17 张表授权**；**四个**跨服务只读视图（`v_post_for_analysis` 不再需要版本过滤——一帖一行；`v_post_pending_extract` 列与谓词见 §6.4）。**第五个视图 `v_course_skill_coverage`（v0.18 新增）不在此段**——它依赖 `course`/`knowledge_point`/`kp_skill_tag`，随 `V3` 建于 M3。`ti_analysis` 在本段拿到 `post_skill_tag` 与 `mth_demand` 的 DML，`course`/`annual_report` 的 DML 随 `V3`/`V4` 授予——**那两张表此时还不存在，不能提前授**（给空表授权会在 `mysql.tables_priv` 留假记录，`SHOW GRANTS` 显示已授而实际无对象）。**第六个视图 `v_skill_tag_type_for_resource` 随 `V3` 建**（P-69），与本段四个视图合计 6 个 |
+| `V9__ai_config_and_usage.sql`（**1.3.14**） | **1 张表 + 1 视图**：`ai_call_log`（`scene`/`model`/三个 token 列/`latency_ms`/`result`/`reason`/`task_id`/`occurred_at`，**只增不改不删、无 `is_deleted`**，token 列**允许 NULL 且 NULL≠0**，保留 180 天由 `ti_migrator` 清理）；`v_ai_config`（两列，`SQL SECURITY DEFINER`，行过滤写死 `param_key LIKE 'ai.llm.%'`，**不授 `ti_analysis` 对 `sys_param` 的表权限**）；**自带** `ti_analysis` 对 `ai_call_log` 的 `SELECT/INSERT` 与对 `v_ai_config` 的 `SELECT`。**不给运行账号 DELETE**（D-41 白名单不扩）。**无里程碑门禁**，但一经发布即冻结 |
+| `V10__grant_v_ai_config_to_collection.sql`（**v0.25 / tasks 5.5.9**） | **零 DDL、一条授权**：`GRANT SELECT ON v_ai_config TO 'ti_collection'`。T-05（导入字段映射建议）由采集域发起，读的是**同一份**模型配置。**不授** `sys_param` 表权限、**不授** `ai_call_log`（归属未裁，`tasks.md` P-91）、**不改** 视图 `DEFINER`、**不给** 运行账号 `DELETE`。`V9` 正文不回改（迁移只前进），差异在 `V10` 头部说明 |
+| `V11__grant_enterprise_write_to_collection.sql`（**v0.26 / tasks 3.1.14**） | **零 DDL、两条授权**：`GRANT INSERT ON ent_enterprise / job_title TO 'ti_collection'`。导入时对未建档企业/职位按「省份 + 城市」find-or-create（`tasks.md` P-42 裁决）。**只授 INSERT**：不授 `UPDATE`（导入不改写存量主数据）、不授 `DELETE`（D-41 白名单不扩）、不动既有 SELECT。`V2` 的「只由 governance 写」旧口径在 `V11` 头部与 §6.4 订正 |
+| `V12__grant_v_ai_config_to_governance.sql`（**v0.27 / tasks 5.5.10**） | **零 DDL、一条授权**：`GRANT SELECT ON v_ai_config TO 'ti_governance'`。T-02（标签映射建议）由治理域发起，读的是**同一份**模型配置。**不授** `sys_param` 表权限（边界同 §6.4）、**不授** `ai_call_log`（治理域的用量归属同 `tasks.md` P-91，尚未裁）、**不改** 视图 `DEFINER`、**不给** 运行账号 `DELETE`。`V9`/`V10` 正文不回改（迁移只前进），差异在 `V12` 头部说明。**触发**：真机上 `POST /governance/tags/suggest` 返回「模型不可用：未配置 `ti.llm.base-url`」，而 `GET /analysis/ai-config` 显示配置齐备且 `usable=true`（sources 全为「数据库」）——缺的不是配置，是治理域读它的通道 |
+| `V13__tagging_on_import.sql`（**v0.28 / tasks 5.3.14**） | **两列、两条授权、一组种子**：`ALTER TABLE imp_row_result ADD tag_names VARCHAR(500) NULL / tag_error VARCHAR(200) NULL`（打标结果摘要与失败原因，**两列分开**：`tag_names` 为空且 `tag_error` 为空＝未命中，`tag_error` 非空＝未打标，BI-09）；`GRANT SELECT ON skill_tag` / `GRANT INSERT ON post_skill_tag TO 'ti_collection'`（**只加 INSERT**，不授 `UPDATE`/`DELETE`，D-41 不扩）；`INSERT INTO skill_tag`（`tag_type='外部技能标签'`、`create_source='抽取产生'`）播种初始候选集，只覆盖软件 / 数据 / 人工智能 / 云计算四个方向，`mapped_to_id` 全为 NULL（等待人工映射，BI-10）。**为什么候选集要播种而不是让模型自由抽**：闭集才可能「未命中」——开放抽取永远能抽出词来，也就永远没有「不符合就不打」这个状态；闭集还顺带消掉了导入期动态建标的权限问题（BI-13） |
+| `V14__kp_skill_tag_soft_delete.sql`（**v0.29 / tasks 5.1.7**） | **一列、一条视图重写、零授权**：`ALTER TABLE kp_skill_tag ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0`；`CREATE OR REPLACE SQL SECURITY DEFINER VIEW v_course_skill_coverage`（`+ AND ks.is_deleted = 0`）。**为什么不加 `DELETE` 授权**：D-41 只给 `sys_user_role` 物理删除，业务表的「删除」一律是置位；给 `ti_resource` 开 `kp_skill_tag` 的 `DELETE` 会把这条边界从「一处例外」变成「按需可开」，下一次就没人记得原来为什么不开。**为什么不把 `is_deleted` 加进 `uk_kp_tag`**：加了之后「解除→再挂回」会在唯一键下变成两行（一行删一行活），同一对关系出现两条历史，`JOIN` 侧要额外去重才能不重复计数；复用一行只需一次 UPDATE。 |
+| `V15__allow_super_admin_self_approval.sql`（**v0.32 / tasks 1.3.14**） | **一条约束撤销**：`ALTER TABLE course_update_suggestion DROP CHECK ck_cus_57`。**为什么必须动库层**：`CHECK` 只看得见 `approver_id` 与 `proposer_id` 两个 id，看不见「谁是超管」，约束还在就必然拦住超管自批（业务层放不放行都没用）。**为什么不把超管 id 写成约束的一支**：把账号数据焊进 schema，换库或重建账号即失效，而且下一次要放宽只会在这个 `CHECK` 上继续加 `OR`。**为什么不直接改 `V3`**：已执行脚本受 Flyway checksum 保护，改一个空格存量库就启动失败；新库先按 `V3` 建、再按本条撤销，最终状态与存量库一致。**代价**：非超管自批不再有库层兜底，只剩领域层一道（`CK-54/55/56/58` 仍在库里）。 |
+| `V16__analysis_metric_sources.sql`（**v0.33 / tasks 1.3.16**） | **零 DDL、三个视图、三条授权**：`v_enterprise_for_analysis`（六列，`first_seen_at` 为 MET-04 季度新增基准）、`v_post_region_for_analysis`（六列，`work_city` 为 MET-08 城市维度）、`v_import_row_for_analysis`（两列，行过滤写死 `result = '成功'`，为 MET-10 提供分母）；三个均 `SQL SECURITY DEFINER`、均只授 `ti_analysis` SELECT。**为什么不授表权限**：`ent_enterprise` / `job_post` / `imp_row_result` 的表权限一旦给出，analysis 就能读全量 JD 正文与导入原文，而三个指标只需要聚合列——这与会话开头的「跨服务读只授视图」是同一条边界。**难处不在 SQL 而在口径**：`v_import_row_for_analysis` 的行过滤等价于「导入数据 = 成功入库的那批」，失败行不进分母（它属于导入质量，不属于数据覆盖）；这一句已回写 `spec.md` v3.14 的 MET-10 行。 |
 | 1.3.5 `DbPrivilegeTest` | 增断言：`sys_op_log` 无 `UPDATE/DELETE` 权限；全库无 `DELETE` 授权；`ti_analysis` 对 `v_post_pending_extract` SELECT 成功、对 `job_post` SELECT 被拒（§6.4 的边界必须由测试守住，不靠评审记忆）。**断言只使用 `V1` 的 17 张表**，不依赖 `V3`/`V4`，否则 M0 跑不起来 |
 
 ---
@@ -1349,3 +1439,14 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | **v0.20** | **2026-11-30** | **`condition_expr` 的受控语法收敛为「单字段三形态」，原 `AND` 举例作废（表结构、DDL、索引、视图零变更）**。① **触发**：tasks P-44（`condition_expr` 无正式语法，两个举例互相矛盾）经人类裁决取方案 ①——只支持 `字段 IS NULL` / `字段 = '值'` / `字段 != '值'`，其余 40001。② **改动**：§6.2.3 的安全边界段落重写，删去 `headcount IS NULL AND education='未标注'` 与 `CITY_NOT_IN_LIST` 两个举例（前者需 `AND`、后者是具名谓词，均在拒收范围内），改为单字段形态并说明四条求值语义（`IS NULL` 不认空串、`!=` 遇 `NULL` 不命中、语法外一律 40001 不静默放行、解析成参数化条件而非拼接 SQL）。③ **为什么必须改而不是留个「举例而已」**：举例是配置人的抄写模板，`AND` 示例会让第一条真实规则就被 40001 拒收，实施时最可能的反应是「把校验放宽」而不是「改规则」。④ **连带**：`R__seed.sql` §3 播出 5 条基线规则（缺失 4 + 重复 1），其中 `缺失检测·招聘人数`（`headcount IS NULL`）与 `缺失检测·学历要求`（`education = '未标注'`）正是原 `AND` 举例拆开后的两条——口径不变，只是不能写在一行（依据：tasks P-44/P-48 裁决 2026-11-30；`spec.md` v2.3 REQ-07、AC-10；本文件 §6.2.3、§6.2.5） |
 | **v0.21** | **2026-12-02** | **承 spec v2.4 / plan v0.32：`ent_enterprise.province` 值域由长三角四值放宽到全国 31 个省级行政区（DDL 变更 1 处，表数仍 24）**。① **实质变更**：`ck_ent_01` 由 `province IN ('江苏','浙江','上海','安徽')` 改为 31 个省级行政区的枚举，约束强度不降（仍是白名单，不是「任意字符串」）；已发布迁移 `V1` 不回改，新增 **`V6__widen_enterprise_province.sql`** 以 `DROP CHECK` + `ADD CONSTRAINT` 方式落地（`V1` 的 checksum 不破坏，历史库可平滑升级）。② §6.2.1 `province` 行与 §9 枚举汇总「省份」行同步改写；§1 定位去掉「长三角（苏浙沪皖）」。③ 索引 `ix_ent_prov_city` 不变——放宽值域不改查询形态，MET-08 仍按 (province, city) 过滤。**表结构其余部分、索引、视图、授权全部零变更**；本次不放宽任何其它枚举。 |
 | **v0.22** | **2026-12-04** | **承 spec v2.8 / plan v0.38：裁撤报告侧，表 24 → 23 张、视图 6 → 5 个（无其他表结构变更、无新列、无索引变更）**。① **实体表**：§5 ENTITY-34 行标裁撤，§6.1 分域总览「报告 1 → 0」，§6.2.6 整节标存档（保留原文供历史迁移 `V4` 对照）；② **计数**：覆盖范围与 §5 的「15 张支撑/关联表 = 24 张」改为「14 张 = 23 张」；§7.3 的 `uk_report_year`、§8.3 的相关逐列语义、§9 的报告业务码表**随表作废**，行保留并标裁撤；③ **迁移**：**不回改 `V1`~`V7`**（迁移只前进），新增 `V8__drop_report_schema.sql`——`DROP USER 'ti_report'`、`DROP VIEW v_enterprise_for_report`（该视图只授过 `ti_report`，账号没了即无人可读，留着等于给未来挖坑）、`DROP TABLE annual_report`；④ **视图数 6 → 5**：`v_enterprise_for_report` 是报告侧专用，随之删除；⑤ **未改动**：其余 23 张表的列、索引、外键、权限模型、分段建表策略（`V1` 仍 17 张）、D-41（`sys_user_role` 允许 DELETE）——那与报告侧无关。 |
+| **v0.23** | **2026-12-05** | **承 spec v3.0 / plan v0.40 / D-43：新增调用用量表 `ai_call_log`，表 23 → 24、视图 5 → 6（一张新表 + 一个只读视图 + 一组授权，既有 23 张表零改动）**。① **新增 `ai_call_log`**（§6.2.7）：`scene`/`model`/三个 token 列/`latency_ms`/`result`/`reason`/`task_id`/`occurred_at`，**只增不改不删**，无 `is_deleted`；token 列**允许 NULL 且 NULL≠0**（响应未带 `usage` 与「真的用了 0 token」是两件事）；保留 180 天，清理走 `ti_migrator` 而非运行账号。② **新增视图 `v_ai_config`**（§6.4）：两列 `param_key`/`param_value`，行过滤硬写 `param_key LIKE 'ai.llm.%'`——**不给 `ti_analysis` 授 `sys_param` 表权限**，否则等于放开整张参数表的读口子。③ **授权**（`V9__ai_config_and_usage.sql`）：`ti_analysis` 得 `ai_call_log` 的 SELECT/INSERT、`v_ai_config` 的 SELECT；`ti_system` 的既有 `sys_param` 权限不变。**不给任何运行账号 DELETE**。④ **顺带订正一处自相矛盾**：§6.1 原「系统 6 行 / 合计 24」分项相加实为 23（v2.8 删报告时合计未减），v0.23 新增一表后二者一致，统一钉为 **24**。⑤ **未改动**：其余 23 张表的列/索引/外键/约束，D-41 的 DELETE 白名单，分段建表策略。 |
+| **v0.24** | **2026-12-05** | **订正 v0.23 遗留的三处计数与分段表述（DDL 零改动，`V9__ai_config_and_usage.sql` 内容不变）**。① **§6.1 合计行自相矛盾**：v0.23 写「S1 17 · S3 6 · S4 1 · V9 1」，相加为 **25**，与本行「合计 24」冲突。根因是 S4 的 `annual_report` 早在 v0.22 已随报告侧裁撤、由 `V8` drop，分段列却一直留着 `S4 1`——v0.23 只加了 `V9 1` 而没有把 S4 归零。改为「S1 17 · S3 6 · V9 1」= 24，并在 §12.8 的 S4 行标 0 张、补 S5（`V9`）行与门禁行。② **§12.8 合计等式**：「17 + 6 + 1 = 24」同样把已 drop 的 S4 算作 1 张，改为「17 + 6 + 0 + 1 = 24」。③ **§6.4 视图计数**：`v_enterprise_for_report` 已由 `V8` drop，却仍以正常行留在「六个视图」表内——表格实际 7 行、正文说 6 个。改为划删并注明「账号已 `DROP USER`，无人可读」，把「前四个随 V2」订正为「前三个随 V2」（V2 原建 4 个，删 1 剩 3），并补 `v_ai_config` 随 `V9` 建。**未改动**：24 张表的列/索引/外键/约束、`ai_call_log` 与 `v_ai_config` 的 DDL、D-41 的 DELETE 白名单、`V1`~`V8` 历史脚本。（依据：`plan.md` v0.41、`tasks.md` v4.76 的 1.3.14） |
+| **v0.25** | **2026-12-06** | **承 spec v3.1 / plan v0.45：`v_ai_config` 的读名单由 1 个扩到 2 个（零 DDL、零表数变化，+1 条迁移的一行授权）**。① **新增 `V10__grant_v_ai_config_to_collection.sql`**：`GRANT SELECT ON v_ai_config TO 'ti_collection'`。T-05 导入字段映射建议由采集域发起，它读的是**同一份**配置与同一段密文，不是另配一套。② **§6.4 视图表**：`v_ai_config` 行的「消费者」由 `analysis` 改为 `analysis、collection`，授权列拆成 `ti_analysis`（`V9`）与 `ti_collection`（`V10`）两条，并补一段「读者扩到 2 个」的说明。③ **只补这一条**：不授 `sys_param` 表权限（边界同 v0.23）、不授 `ai_call_log`（归属未裁，`tasks.md` P-91）、不改视图 `DEFINER`、不给运行账号 `DELETE`。④ **`V9` 正文不回改**——迁移只前进，`V9` 注释里「不授 `ti_collection`」那句话描述的是 `V9` 执行时的名单，差异在 `V10` 头部一次性说明，否则后来者会据此删掉 `V10` 的授权。**未改动**：24 张表的列/索引/外键/约束、`V1`~`V9` 历史脚本、D-41 白名单。（依据：`spec.md` v3.1、`plan.md` v0.45、`tasks.md` v4.84 的 5.5.9） |
+| **v0.26** | **2026-12-06** | **承人类裁决「数据导入的语义就是导入库里没有的数据」：`V11` 给采集域补企业/职位的 INSERT，无表结构变更（仍 24 张表、24 张表的结构一字未动）**。① **起因**：`V2` 只给 `ti_collection` 授了 `ent_enterprise` / `job_title` 的 SELECT，而治理域**没有企业/职位控制器**——那 19 家企业是早期手工 SQL 灌的，用户没有任何渠道为新企业建档，于是导入对全新客户表完全不可用。② **为什么取「补 INSERT」而不是「扁平化」**：把企业名直接存进 `job_post` 要改表（`job_title_id` NOT NULL 也要放开），且 `MET-04` = `COUNT(DISTINCT enterprise_id)` 当场失效，分析域所有按企业分组的 SQL 都要跟着改——比补一条授权贵得多。③ **边界**：只授 INSERT，**不授 UPDATE / DELETE**；「唯一写入口」降级为「两个写入口、职责不同」（治理维护既有、采集只新建）。④ **查重口径**：`uk_ent_name_norm(name_norm, is_deleted)` 是既有的唯一键，所以 find-or-create 的查询键必须也是 `name_norm`（只做去首尾空白），否则会撞上「按 `name` 查不到 → 插入撞唯一键 → 重查还是查不到」的死循环。`job_title` 无业务唯一键（db-design 明确「同一企业同名职位可多条」），故只能是「先查再插」，极端并发可能建出两条——已登记为已知限制。⑤ **未改动**：表结构、索引、约束、`V1`~`V10` 历史脚本、`ai_call_log` 与 `v_ai_config` 的 DDL、D-41 白名单。（依据：`spec.md` v3.2、`plan.md` v0.46、`tasks.md` v4.85 的 3.1.14、`V11__grant_enterprise_write_to_collection.sql`） |
+| **v0.27** | **2026-12-07** | **承人类裁决「授权 + 开关」：`V12` 给治理域补 `v_ai_config` 的 SELECT，零 DDL、零表数变化（仍 24 张表）**。① **起因是真机证据，不是推演**：`POST /api/v1/governance/tags/suggest` 返回「模型不可用：未配置 `ti.llm.base-url`」，而同一时刻 `GET /api/v1/analysis/ai-config` 显示 `configured=true` / `usable=true`、五个键的 `sources` 全为「数据库」——**配置是好的，缺的是治理域读它的通道**。`TagMappingService` 已把 `prompts/T-02.md` 正文接进请求，所以降级原因也从「没提示词」变成了「没地址」：这两件事必须分开归因，否则会误以为提示词还没接。② **`V12__grant_v_ai_config_to_governance.sql`**：`GRANT SELECT ON v_ai_config TO 'ti_governance'`，只补这一条。③ **开关与授权必须成对**：部署层给 `ti-governance` 注入 `TI_LLM_CONFIG_SOURCE=db`（对应 `ti.llm.config-source`）与 `TI_SECRET_KEY`（解 `ai.llm.api_key_enc`，须与 analysis / collection / system 三个容器同值）。只给其一时**不会报错**——前者缺＝`LlmAutoConfiguration` 走 `StaticLlmConfigSource`，读不到库里的新值；后者缺＝读到密文解不开，按「密钥不可用」降级。④ **§6.4 补「读者由 2 个扩到 3 个」一段**，写明不授 `sys_param` 表权限、不授 `ai_call_log`（治理域用量归属同 P-91，未裁）、不改视图 `DEFINER`。⑤ **未改动**：24 张表的列/索引/外键/约束、`V1`~`V11` 历史脚本、D-41 白名单、`v_ai_config` 的行过滤与 `DEFINER`。（依据：`spec.md` v3.3、`plan.md` v0.51、`tasks.md` v4.90 的 5.5.10、`deploy/dev/docker-compose.yml`） |
+| **v0.28** | **2026-12-07** | **承用户裁决「导入时就打标、详情里看得见」：`V13` 给 `imp_row_result` 补 2 列、给采集域补 2 条授权、播种外部标签候选集（表数仍 24，只有列与授权变化）**。① **为什么结果落 `imp_row_result` 而不新建明细表**：打标结果要回答的是「这一行打了什么」，行号是天然主键；另建 `imp_row_tag` 只会多一次 join，且它在打标失败时还得再造一套错误载体。标签与帖的**多对多关系**已经由 `post_skill_tag` 承载，两处不重复。② **`tag_names` 与 `tag_error` 必须分列**：`tag_names` 空且 `tag_error` 空＝「判定为不相关」，`tag_error` 非空＝「没判成」，前者是结论、后者是故障；合成一列就只能用空串同时表达两种含义（BI-09、BI-12 要防的正是这个）。③ **两条授权都只加不扩**：`SELECT skill_tag`（读候选集）、`INSERT post_skill_tag`（写命中关系），**都不含 UPDATE / DELETE**；`skill_tag` 的写权限仍只在治理域，采集域连 INSERT 都没有——这也正是「候选集必须预置成闭集」的另一个理由（BI-13）：开放抽取要建新标签，就得给采集域开 `skill_tag` 写入，等于让导入线程可以扩统计口径。④ **种子只覆盖四个方向**：软件、数据、人工智能、云计算，`create_source='抽取产生'`、`mapped_to_id` 全 NULL。种子的作用是**把「不符合就不打」变成可验证的状态**：没有闭集时，模型的每次输出都「符合」，这个分支永远测不到。⑤ **未改动**：`skill_tag` / `post_skill_tag` 的列与约束、24 张表的其余结构、`V1`~`V12` 历史脚本、D-41 白名单、`imp_row_result` 既有 7 列。（依据：`spec.md` v3.4 的 REQ-50 / BI-13、`plan.md` v0.52 的 5.1、`tasks.md` v4.91 的 5.3.11~5.3.14） |
+| **v0.29** | **2026-12-08** | **承用户裁决「技能点勾了不能确定……库中没有的技能可以新建，有的应该可以直接选择」：`kp_skill_tag` 补 `is_deleted`（`V14`），覆盖率视图同步过滤（表数仍 24，视图仍 6，只加一列）**。① **原设计的「纯关联表」不成立**：注释写「只增删、不改，删除即物理删除」，但 `ti_resource` 对这张表只有 `SELECT/INSERT/UPDATE`（V3 §F），`D-41` 的物理删除白名单只有 `sys_user_role`——两边对不上，实现只能「只补不撤」，界面上取消勾选保存后什么也不会发生。② **为什么是软删而不是补 DELETE 授权**：补授权等于把「业务表不做物理删」这条从一处例外改成按需可开，且 `kp_skill_tag` 的行承载的是「这门课覆盖了这个标签」的事实，删掉就再也答不出「以前覆盖过没有」。③ **UK-15 保持不含 `is_deleted`**：`(knowledge_point_id, skill_tag_id)` 仍然唯一，恢复关联时 UPDATE 置 0 而不是插新行；把它加进唯一键会让同一对关系出现「一行已删 + 一行有效」的历史，视图还得额外去重。④ **视图口径必须跟着改**：`v_course_skill_coverage` 是 `ti_analysis` 读课程覆盖的唯一入口，不过滤软删会让 REQ-27 把已解除的覆盖算成覆盖；`V14` 用 `CREATE OR REPLACE` 重写、只加 `ks.is_deleted = 0`，列 / DEFINER / 授权都不动。⑤ **未改动**：`knowledge_point` 的编码规则与 `uk_kp_code`、`skill_tag`、覆盖率分子分母定义、其余 23 张表、`V1`~`V13` 历史脚本 |
+| **v0.30** | **2026-12-08** | **承用户裁决「这个课程应该可以删除」：`course` 章节补删除语义（软删 + 级联 `knowledge_point`），**零 DDL、零授权、零脚本**（表数仍 24，`V1`~`V14` 一字不改）**。① **不需要新列**：`course` / `knowledge_point` 早有通用列 `is_deleted`（§6.0），`uk_course_name` 也早就写成 `(name, is_deleted)`；缺的只是「谁来置位」，不是「往哪儿置位」。② **不需要新授权**：`ti_resource` 对两张表已有 `SELECT/INSERT/UPDATE`（`V3` §F），逻辑删除走的是 UPDATE——`D-41` 的物理删除白名单因此一个字都不用动。③ **级联是必须的**：`knowledge_point.course_id` 非空，只删课程行会留下一批「界面看不见、分母里还在」的技能点（`CoverageService` 取全表），而 `v_course_skill_coverage` 按 `c.is_deleted=0` 过滤，于是本地与 AI 侧报出两个分母。④ **`kp_skill_tag` 不动**：视图与 `tagsOf` 都经 `kp.is_deleted=0` 过滤，孤儿关联行既不参与统计也查不出来。⑤ **同名课名的边界经真机订正**：`(name, is_deleted)` 只容一条已删记录，但活行与已删行是两行——**删掉「X」能重建「X」**（初稿写反了），撞 1062 的是**再删那门重建的同名课程**；应用层须翻成「该课名已存在一条已删除记录，需先归档」（`409/40901`），清理旧行仍归 `ti_migrator`。⑥ **未改动**：§6.2 其余表结构、§6.3 索引（含 `uk_course_name` / `uk_kp_code`）、§6.4 视图、§7 外键与 TR-01、D-41 白名单、24 张表 / 6 个视图计数。（依据：`spec.md` v3.8 的 SCN-06 1c 与 AC-74/AC-75、`plan.md` v0.57 的 6.2 `DELETE` 行） |
+| **v0.31** | **2026-12-08** | **承实机反馈（删「1」被拒，提示「需由管理员归档那条旧记录后再删」）：把 v0.30 的「同一课名只能删一次」改为「软删时腾名」，删除不再可能因唯一键失败（表数仍 24、视图仍 6、`V1`~`V14` 一字不改、零授权变更）**。① **v0.30 记的是实情，但结论是死路**：`uk_course_name (name, is_deleted)` 只容一条已删记录，「删 X → 建 X → 再删 X」第二次必撞 1062，而 `ti_resource` 对 `course` 没有 `DELETE`、界面上也没有归档入口——第一门被卡住的课就永远删不掉，等于要使用者去替唯一键收拾。② **改的是写入值，不是结构**：软删时同一事务内先把 `name` 改成「原名（已删除#id）」（`VARCHAR(120)` 装不下则按码点截断原名、保留后缀），再置 `is_deleted=1`。`(原名（已删除#id）,1)` 与后续活行 `(X,0)` 互不阻塞，同一课名可以反复删；每条已删行的名字都带自己的 id，彼此也不会撞键。③ **为什么不改 DBD-04 的索引**：`(name, is_deleted)` 是 MySQL 下「只约束活行」的标准写法（没有部分索引），换 `is_deleted` 语义要改全库通用列口径；腾名只动一条 UPDATE，`D-41`、授权、索引全部原样。④ **`409/40901` 收窄**：不再表示「同一课名不能重复删除」，只剩「腾名后的课名与另一门**活**课程重名」这一极端边界。⑤ **同步改写两处口径**：§10 的 DBD-04 与 DB-R-02 原文写的是「二次删除需先归档（`ti_migrator`）」，现改为「删除时把业务键腾出」，并注明 `enterprise` / `job_title` / `skill_tag` 仍是老状态、归档仍是那三张表的出路。⑥ **未改动**：`uk_course_name` / `uk_kp_code` 定义、级联范围（`knowledge_point` 同事务置位）、`kp_skill_tag` 不置位、§6.4 视图、§7 外键与 TR-01、D-41 白名单、24 张表 / 6 个视图计数。（依据：`spec.md` v3.9 的 SCN-06 1c 与 AC-75、`plan.md` v0.58 的 6.2 `DELETE` 行） |
+| **v0.32** | **2026-12-08** | **承用户裁决「admin 是超级管理员，拥有最高权限，可以审批所有人的包括自己」：撤销 `course_update_suggestion` 的 `CK-57`（`V15`），自批判断退回领域层（表数仍 24、视图仍 6、零授权变更、零列变更）**。① **这条约束挡在超管前面**：`CK-57` 是 `CHECK (approver_id IS NULL OR approver_id <> proposer_id)`，只看得见两个 id；只要它在，超管审批自己提交的建议就撞库层报错，业务层放不放行都无意义——真机上表现成 500，而不是「不允许」。② **为什么不是「给约束开个口子」**：把 `admin` 的 id 写进 `CHECK` 等于把账号数据当 schema，换库即失效；`V15` 因此整条撤掉，判断回到 `CourseUpdateSuggestion.decide`，由接口层传 `isSuperAdmin()` 决定放不放——这也是领域层第一次引入「是否允许自批」这个入参，领域仍不解析角色。③ **代价要写清**：本表从此只剩 `CK-54/55/56/58` 四条库层约束，自批不再有数据库兜底；一旦有人绕过 Service 直接 `UPDATE` 表，可以写出 `approver_id = proposer_id` 的行。可接受的原因是本表写入路径只有一条（`CourseUpdateSuggestionRepositoryImpl`），且 `sys_op_log` 留痕仍在。④ **不改 `V3`**：已执行脚本受 Flyway checksum 保护；新库按 `V3` 建约束、再按 `V15` 撤，最终状态一致。⑤ **真机验收**：`V15` 执行后 `information_schema.check_constraints` 里 `ck_cus_57` 消失（只剩 `ck_cus_54/55/56`），超管 `POST /course-suggestions/9/review`（自提自批）返回 **200**。⑥ **未改动**：`approver_id` / `approved_at` 两列、`FK-46`、`CK-54/55/56/58`、`sys_approval` 的 `CK-76`（三员分立的双人复核，与本节无关也不得混用）、§6.2 其余表、§7 外键与 TR-01、D-41 白名单、24 张表 / 6 个视图计数。（依据：`spec.md` v3.12 的 4.4 第 4 条与 REQ-26、`plan.md` v0.61 的 7.1、`tasks.md` v5.02 的 1.3.14 与 2.3.9） |
+| **v0.33** | **2026-12-08** | **承用户裁决「先做 MET-09/MET-04/MET-08/MET-10 这四项」：新增 `V16`，三个指标数据源视图 + 三条 `ti_analysis` SELECT，零 DDL（表仍 24、视图 6 → 9、运行账号仍 6）**。① **根因不是算法缺，是通道缺**：`MetricCalculator.calcEnterpriseCount` / `calcRegionRange` / `calcDataQuality` 三个方法连同用例早就存在，缺的是 `ent_enterprise` / `job_post.work_city` / `imp_row_result` 的读通道——`ti_analysis` 对这三张表连 SELECT 都没有，于是三个指标在真机上长期返回 `value=null`。② **三项可选做法里取「一指标一视图」**：授表权限会让 analysis 读到全量 JD 正文（`job_post` 表权限一次给出全部列），给 `v_post_for_analysis` 加列则等于给所有持有它的账号一并扩权、还给四条既有聚合各加一个 `ent_enterprise` 的 join；新视图各自只授 `ti_analysis`，越权面最小。③ **`v_enterprise_for_analysis` 不复活 `v_enterprise_for_report`**：后者已由 `V8` 随报告侧裁撤 drop，读者已不存在；沿用旧名会让「报告侧」这个失效的消费目的留在 schema 里。列里带 `track` 是为 REQ-41 的赛道分布预留（本版不读），同属企业维度，不另开第二次越权评审。④ **MET-10 的口径在本轮才被钉死**：spec 原文只说「软件相关岗位占导入全部数据的占比」，没定义「软件相关」。人类裁决取「已归入三类之一」，已回写 `spec.md` v3.14——**这条不是实现细节，是业务口径**，所以进 spec 而不是只写在代码注释里。随之 `v_import_row_for_analysis` 的行过滤写死 `result = '成功'`：失败行属于导入质量，不属于数据覆盖，放进分母会把被拒收的行算成数据。⑤ **未改动**：`V1`~`V15` 一字不改（迁移只前进）、任何表的列与索引、`D-41` 零 DELETE 白名单、`sys_param` 与 `v_ai_config` 的授权链、§6.4 既有六个视图的列集合。（依据：`spec.md` v3.14 的 MET-10 行、`plan.md` v0.63 的 6.3、`tasks.md` v5.04 的 1.3.16 与 5.1.8） |

@@ -206,6 +206,11 @@ services:
       TI_DB_PASSWORD: ${TI_DB_PASSWORD}
       TI_MIGRATOR_USER: ti_migrator
       TI_MIGRATOR_PASSWORD: ${TI_MIGRATOR_PASSWORD}
+      # 与 ti-analysis 同一个密钥：两服务读同一份 `v_ai_config`，`ai.llm.api_key_enc`
+      # 是同一段密文，必须用同一把 TI_SECRET_KEY 才能解开。少给这个变量的表现不是启动失败，
+      # 而是「配置页显示已配置、T-05 每行都退回表头别名匹配」——因为解密失败按
+      # 「密钥不可用」降级（D-39），日志里只有一条 WARN。
+      TI_SECRET_KEY: ${TI_SECRET_KEY}
     volumes:
       - ./app/ti-collection-exec.jar:/app/app.jar:ro
       - ${LOG_ROOT:-../logs}:/app/logs
@@ -220,6 +225,13 @@ services:
       <<: *app-env
       JAVA_TOOL_OPTIONS: -Xmx256m -XX:MaxMetaspaceSize=96m
       SERVER_PORT: "8102"
+      # T-02（标签映射建议）要读**同一份**模型配置，而不是另配一套地址与密钥。
+      # 两个变量必须成对出现（tasks 5.5.10 / P-95）：
+      #   · 开关关着 → 走 StaticLlmConfigSource，读不到库里的新值；
+      #   · 开关开着但没被授 v_ai_config（V12）→ 每 30 秒一条 SELECT denied 后悄悄退回环境变量。
+      # 两种都不会报错，只是「配了不生效」。
+      TI_LLM_CONFIG_SOURCE: db
+      TI_SECRET_KEY: ${TI_SECRET_KEY}
     volumes:
       - ./app/ti-governance-exec.jar:/app/app.jar:ro
       - ${LOG_ROOT:-../logs}:/app/logs
@@ -234,6 +246,9 @@ services:
       <<: *app-env
       JAVA_TOOL_OPTIONS: -Xmx256m -XX:MaxMetaspaceSize=96m
       SERVER_PORT: "8103"
+      # 解密 ai.llm.api_key_enc 用的主密钥（NFR-12）。不配时进程照常启动，
+      # 只是 AesGcmCipher.isAvailable()=false，配置页会禁用密钥输入框。
+      TI_SECRET_KEY: ${TI_SECRET_KEY}
     volumes:
       - ./app/ti-analysis-exec.jar:/app/app.jar:ro
       - ${LOG_ROOT:-../logs}:/app/logs
@@ -264,6 +279,10 @@ services:
       <<: *app-env
       JAVA_TOOL_OPTIONS: -Xmx256m -XX:MaxMetaspaceSize=96m
       SERVER_PORT: "8106"
+      # 写入口 `PUT /system/ai-config` 在这里：它要把明文密钥加密成 ai.llm.api_key_enc，
+      # 因此也需要同一把主密钥。缺了它的表现是「保存密钥报『密钥不可用』」，
+      # 而读侧（analysis）当时仍是好的——看起来像写入端单独坏了。
+      TI_SECRET_KEY: ${TI_SECRET_KEY}
     volumes:
       - ./app/ti-system-exec.jar:/app/app.jar:ro
       - ${LOG_ROOT:-../logs}:/app/logs
