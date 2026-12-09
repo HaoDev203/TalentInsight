@@ -42,6 +42,15 @@ public class StandardPositionRepositoryImpl implements StandardPositionRepositor
     }
 
     @Override
+    public List<StandardPosition> findAllEnabled() {
+        return mapper.selectList(Wrappers.<StandardPositionPO>query()
+                        .eq("status", PositionStatus.ACTIVE.code())
+                        .eq("is_deleted", 0)
+                        .orderByAsc("category").orderByAsc("name"))
+                .stream().map(StandardPositionRepositoryImpl::toDomain).toList();
+    }
+
+    @Override
     public List<StandardPosition> findPendingAiJudge(int limit) {
         return mapper.selectList(Wrappers.<StandardPositionPO>query()
                         .isNull("is_ai_related").orderByAsc("id").last("LIMIT " + Math.max(1, limit)))

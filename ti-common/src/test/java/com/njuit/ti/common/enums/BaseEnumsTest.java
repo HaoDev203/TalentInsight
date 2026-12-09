@@ -77,6 +77,40 @@ class BaseEnumsTest {
         assertExplicit(ExperienceLevel.values(), ExperienceLevel::code, ExperienceLevel::name);
     }
 
+    /**
+     * 排版差异归一：连字符 / EN DASH / 全角连字符 / 波浪线、有无空格，都算同一个取值。
+     *
+     * <p><b>为什么这不是放宽校验</b>：真机导入实测发现，模板示例写 {@code 3-5年}、
+     * 客户表写 {@code 5年以上}，而库里的存储值是 {@code 3–5 年} / {@code 5 年以上}
+     * ——逐字比对会把它们全判「无法识别的经验取值」，整批行被逐行拒收，
+     * 而界面上只显示「取值无法识别」，没人能看出差的是一个空格。
+     * 这种差异是**排版噪声**，不是语义分歧，归一它不会引入错误数据。
+     *
+     * <p>同时钉住「不猜语义」：{@code 10年以上}、{@code 三年}、{@code 应届} 仍必须返回空，
+     * 由 3.1.6 拒收——把「5 年以上」猜成「10 年以上」属数据判断，不是格式归一。
+     */
+    @Test
+    @DisplayName("ExperienceLevel.of 归一排版差异（连字符/空格），但不猜语义")
+    void experienceLookupNormalizesFormattingOnly() {
+        assertThat(ExperienceLevel.of("5年以上")).contains(ExperienceLevel.OVER_FIVE_YEARS);
+        assertThat(ExperienceLevel.of("5 年以上")).contains(ExperienceLevel.OVER_FIVE_YEARS);
+        assertThat(ExperienceLevel.of("\u30005年以上\u3000"))
+                .contains(ExperienceLevel.OVER_FIVE_YEARS);
+        assertThat(ExperienceLevel.of("3-5年")).contains(ExperienceLevel.THREE_TO_FIVE_YEARS);
+        assertThat(ExperienceLevel.of("3\u20135年")).contains(ExperienceLevel.THREE_TO_FIVE_YEARS);
+        assertThat(ExperienceLevel.of("3 \u2013 5 年")).contains(ExperienceLevel.THREE_TO_FIVE_YEARS);
+        assertThat(ExperienceLevel.of("3—5年")).contains(ExperienceLevel.THREE_TO_FIVE_YEARS);
+        assertThat(ExperienceLevel.of("1~3年")).contains(ExperienceLevel.ONE_TO_THREE_YEARS);
+        assertThat(ExperienceLevel.of("不限")).contains(ExperienceLevel.UNLIMITED);
+
+        // 语义不同的写法一律不认（拒收而不是静默兜底成「未标注」）
+        assertThat(ExperienceLevel.of("10年以上")).isEmpty();
+        assertThat(ExperienceLevel.of("三年")).isEmpty();
+        assertThat(ExperienceLevel.of("应届")).isEmpty();
+        assertThat(ExperienceLevel.of("  ")).isEmpty();
+        assertThat(ExperienceLevel.of(null)).isEmpty();
+    }
+
     private static <E extends Enum<E>> List<String> codes(E[] values, Function<E, String> code) {
         return Arrays.stream(values).map(code).toList();
     }

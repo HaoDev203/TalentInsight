@@ -38,18 +38,49 @@ public enum ExperienceLevel {
      * 都要做「文本 → 枚举」，各写一份必然会出现「一边认『3–5 年』一边不认」的偏差
      * （注意 `–` 是 EN DASH，不是连字符）。
      *
+     * <p><b>2026-12-06：先归一排版差异再比对。</b>真机导入实测发现，模板与客户表里写的
+     * {@code 5年以上}、{@code 3-5年}、{@code 3 – 5 年} 与库里的 {@code 5 年以上}、{@code 3–5 年}
+     * **语义完全相同**，但逐字比对会全部判「无法识别的经验取值」——整批行因此被逐行拒收，
+     * 而用户在页面上看不出「只是少了个空格」。故比对前做两步无歧义归一：
+     * ① 去掉所有空白（半角/全角）；② 把连字符（{@code -}）、EN DASH（{@code –}）、
+     * EM DASH（{@code —}）、全角连字符（{@code －}）、波浪线（{@code ~}/{@code 〜}）
+     * 统一成 EN DASH。
+     *
+     * <p><b>只归一排版，不猜语义</b>：{@code 10年以上}、{@code 三年}、{@code 应届} 仍然返回空，
+     * 由调用方拒收（3.1.6 的「不静默兜底」不变）。把「5 年以上」猜成「10 年以上」这种事不能做，
+     * 那已经不是格式问题而是数据判断。
+     *
      * @return 未知取值返回空，由调用方决定是拒收还是落「未标注」——**不静默兜底**
      */
     public static java.util.Optional<ExperienceLevel> of(String code) {
-        if (code == null) {
+        String key = canonicalKey(code);
+        if (key == null) {
             return java.util.Optional.empty();
         }
-        String trimmed = code.trim();
         for (ExperienceLevel value : values()) {
-            if (value.code.equals(trimmed)) {
+            if (key.equals(canonicalKey(value.code))) {
                 return java.util.Optional.of(value);
             }
         }
         return java.util.Optional.empty();
+    }
+
+    /** 去空白 + 统一连接符后的比对键；空白或无内容的输入返回 {@code null}。 */
+    private static String canonicalKey(String text) {
+        if (text == null) {
+            return null;
+        }
+        StringBuilder key = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (Character.isWhitespace(ch) || ch == '\u3000') {
+                continue;
+            }
+            key.append(switch (ch) {
+                case '-', '\u2013', '\u2014', '\uFF0D', '~', '\u301C' -> '\u2013';
+                default -> ch;
+            });
+        }
+        return key.isEmpty() ? null : key.toString();
     }
 }

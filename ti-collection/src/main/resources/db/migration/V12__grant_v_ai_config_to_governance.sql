@@ -1,0 +1,53 @@
+-- =============================================================================
+-- V12__grant_v_ai_config_to_governance.sql — 让 ti_governance 读同一份模型配置
+--
+-- 归属：spec v3.3 / plan v0.51 / db-design v0.27 / tasks v4.90（5.5.10）
+-- 决策：D-39（配置落 sys_param、密钥加密）、D-42（热加载 30 秒）
+-- 上游：tasks v4.90 缺口 P-95「治理域没有模型配置通道，T-02 只能走降级分支」的处置
+--
+-- 为什么新开一段而不回改 V9 / V10：迁移只前进不修改（plan 4.5）。V9 已授
+-- `ti_analysis`、V10 已授 `ti_collection`，两份脚本都在多台机器上执行过；
+-- 改它们的正文等于让同一个版本号在「新库」和「老库」里代表不同的授权。
+-- 授权是幂等的 GRANT，多一段不影响已执行过的库。
+--
+-- 为什么现在才授：V9 当时只有 `ti-analysis` 会调模型，V10 加上了 `ti-collection`
+-- （T-05）。T-02（外部技能标签 → 课程技能标签的映射建议）由 `ti-governance` 发起，
+-- 它要读的是**同一份**配置——不是让它另配一套地址与密钥。
+--
+-- 真机证据（tasks v4.90 的 ②③）：本段落地前，
+--   POST /api/v1/governance/tags/suggest → {"suggestions":[], "reason":"模型不可用：未配置 ti.llm.base-url"}
+--   而同一时刻 GET /api/v1/analysis/ai-config → {"configured":true,"usable":true,"sources":{...全是"数据库"}}
+-- 两边读的不是同一个源：analysis 开了 `ti.llm.config-source=db` 走本视图，
+-- governance 既没开开关、也没被授过本视图。
+--
+-- 只授 SELECT，不授 UPDATE/DELETE/INSERT：
+--   · 五个键的唯一写入口是 `PUT /api/v1/system/ai-config`（`ti_system` 写 sys_param 表），
+--     运行账号绕过接口直接改库，等于让「配置改动的审计线索」凭空消失；
+--   · V9 的 ③ 段已把这条边界写死，本段只是把读者名单从两个扩到三个。
+--
+-- 不做什么（刻意的）：
+--   · 不授 sys_param 的表权限。视图存在的意义就是把可读范围钉死在 `ai.llm.%`；
+--     授表权限会同时放开预测周期、有效期、热度权重等业务口径的读口子（db-design §6.4）。
+--   · 不给 ti_governance 授 ai_call_log 的任何权限。治理域的 token 用量归属与
+--     ti_collection 同属未裁事项（tasks P-91），先授会让「按场景统计」出现第三种口径。
+--   · 不改 v_ai_config 的 DEFINER。它必须继续以 ti_migrator 身份读 sys_param，
+--     否则 ti_governance 拿到 SELECT 之后仍会因无表权限报错——而最常见的「修复」
+--     就是顺手给它授表权限，边界当场失守（plan 4.1 规则 2 的同一个坑）。
+--
+-- 配套：本段只给权限，开关由部署层负责——`deploy/dev/docker-compose.yml` 给
+-- `ti-governance` 注入 `TI_LLM_CONFIG_SOURCE=db` 与 `TI_SECRET_KEY`。
+-- 两者必须成对：只开开关不授权＝每次取配置吃一条 `SELECT command denied` 后
+-- 悄悄退回环境变量（不报错、不生效）；只授权不开开关＝走 StaticLlmConfigSource，
+-- 同样读不到库里的新值（LlmAutoConfiguration 的注释里写着这个坑）。
+-- =============================================================================
+
+SET NAMES utf8mb4;
+
+-- -----------------------------------------------------------------------------
+-- ti_governance：只读 v_ai_config（T-02 标签映射建议的模型调用需要地址/模型/密钥）
+-- -----------------------------------------------------------------------------
+GRANT SELECT ON `${ti.db.name}`.`v_ai_config` TO 'ti_governance'@'%';
+
+-- 订正 V9 / V10 注释里「读者名单」的口径：那两句话描述的是各自执行时的名单，
+-- 现在名单变成三个账号。V9 / V10 正文不回改（迁移只前进），差异在这里一次性说明——
+-- 后来者读 V9 时若只看到旧注释，会据此删掉本段授权，T-02 就静默退回降级分支。

@@ -45,7 +45,8 @@ public class ImportRowResultRepositoryImpl implements ImportRowResultRepository 
         RowResult result = RowResult.of(po.result)
                 .orElseThrow(() -> new IllegalStateException("imp_row_result.result 非法：" + po.result));
         return new ImportRowResult(po.id, po.taskId, po.rowNo, result,
-                po.errorCode, po.errorField, po.errorMessage, po.postId);
+                po.errorCode, po.errorField, po.errorMessage, po.postId,
+                po.tagNames, po.tagError);
     }
 
     private static ImpRowResultPO toPo(ImportRowResult row) {
@@ -58,6 +59,8 @@ public class ImportRowResultRepositoryImpl implements ImportRowResultRepository 
         po.errorField = row.errorField();
         po.errorMessage = row.errorMessage();
         po.postId = row.postId();
+        po.tagNames = row.tagNames();
+        po.tagError = row.tagError();
         return po;
     }
 }

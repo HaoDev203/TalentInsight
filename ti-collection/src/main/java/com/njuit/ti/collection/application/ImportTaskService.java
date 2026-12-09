@@ -80,6 +80,18 @@ public final class ImportTaskService {
     }
 
     /**
+     * 解析完成后落总行数（AC-01 的分母，进度百分比的分母）。
+     *
+     * <p>与 {@link #completeValidation} 分开调用：解析一结束就知道总行数，
+     * 而校验要逐行跑完才知道成功/失败——中间这段时间界面能显示真实的分母。
+     */
+    public ImportTask recordTotal(long taskId, int totalRows) {
+        ImportTask task = load(taskId);
+        task.recordTotal(totalRows);
+        return taskRepository.save(task);
+    }
+
+    /**
      * 校验结束，进入待入库。
      *
      * <p><b>有拒收行也走这条路</b>——AC-02 的「3 拒 17 过」里那 3 行只是行级拒收，

@@ -5,6 +5,7 @@ import com.njuit.ti.collection.domain.ImportTask;
 import com.njuit.ti.collection.domain.JobPost;
 import com.njuit.ti.common.enums.EducationLevel;
 import com.njuit.ti.common.enums.ExperienceLevel;
+import com.njuit.ti.common.enums.ImportTaskState;
 import com.njuit.ti.common.enums.RowResult;
 import com.njuit.ti.common.enums.SkillExtractState;
 import com.njuit.ti.common.enums.SourceChannel;
@@ -57,7 +58,8 @@ class RepositoryContractIT {
             assertThat(port.getPackageName()).isEqualTo("com.njuit.ti.collection.domain.repository");
         });
 
-        assertThat(methodNames(ImportTaskRepository.class)).containsExactly("findById", "save");
+        assertThat(methodNames(ImportTaskRepository.class))
+                .containsExactly("findById", "save", "saveIfState");
         assertThat(methodNames(ImportRowResultRepository.class)).containsExactly("findByTask", "saveAll");
         assertThat(methodNames(JobPostRepository.class))
                 .containsExactly("findById", "findBySourceKey", "save", "saveAll");
@@ -87,7 +89,7 @@ class RepositoryContractIT {
     }
 
     @Test
-    @DisplayName("④ ImportTaskRepository 行为：回填 id、按 id 查回、任务单号重复报 40901")
+    @DisplayName("④ ImportTaskRepository 行为：回填 id、按 id 查回、任务单号重复报 40901、条件回写")
     void taskFakeKeepsContractBehaviour() {
         InMemoryImportTaskRepository repository = new InMemoryImportTaskRepository();
 
@@ -99,6 +101,17 @@ class RepositoryContractIT {
                 .isInstanceOf(BusinessException.class)
                 .satisfies(e -> assertThat(((BusinessException) e).getErrorCode())
                         .isEqualTo(ErrorCode.STATE_CONFLICT));
+
+        // 条件回写（P-93 的并发闸门）：期望状态成立时写成功，状态已变时返回 false 且不动库
+        ImportTask pending = repository.findById(saved.id()).orElseThrow();
+        assertThat(repository.saveIfState(pending.advancedTo(ImportTaskState.VALIDATING),
+                ImportTaskState.PENDING_VALIDATION)).isTrue();
+        assertThat(repository.findById(saved.id()).orElseThrow().state())
+                .isEqualTo(ImportTaskState.VALIDATING);
+        assertThat(repository.saveIfState(pending.advancedTo(ImportTaskState.VALIDATING),
+                ImportTaskState.PENDING_VALIDATION)).isFalse();
+        assertThat(repository.findById(saved.id()).orElseThrow().state())
+                .isEqualTo(ImportTaskState.VALIDATING);
     }
 
     @Test

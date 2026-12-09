@@ -66,6 +66,9 @@ class ProjectCaseControllerTest {
     private static final String TEACHER_ID = "9";
     private static final String TEACHER_ROLES = "TEACHER";
     private static final String TEACHER_SCOPE = "CAMPUS_DETAIL_OUTSIDE_AGGREGATE";
+    private static final String ADMIN_ID = "1";
+    private static final String ADMIN_ROLES = "SYS_ADMIN";
+    private static final String ADMIN_SCOPE = "ALL";
 
     @Autowired
     private MockMvc mockMvc;
@@ -187,6 +190,27 @@ class ProjectCaseControllerTest {
                         .header("X-User-Data-Scope", TEACHER_SCOPE))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    @Test
+    @DisplayName("上传：系统管理员可写——矩阵的「—」是职责分工，闸门按 D-37 对超管短路（spec 4.4 第 4 条）")
+    void uploadAllowedForSuperAdmin() throws Exception {
+        long courseId = course("Java 程序设计");
+        long pointId = point(courseId, "KP-SE-01");
+
+        // 这条锁的是「界面与接口看到同一个事实」：`AuthContext.requireAnyRole` 对 SYS_ADMIN
+        // 短路放行（真机用 admin 令牌实测 200）。若这里变成 40301，前端那个「+ 新增案例」
+        // 就是个必然失败的摆设；若前端藏了按钮而这里 200，超管就只能手写 multipart 建案例
+        mockMvc.perform(multipart("/api/v1/resource/project-cases/upload")
+                        .file(new MockMultipartFile("file", "admin.pdf", "application/pdf", new byte[]{1}))
+                        .param("name", "管理员上传")
+                        .param("resourceType", "案例文档")
+                        .param("kpIds", String.valueOf(pointId))
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.caseId").value("1"));
     }
 
     @Test

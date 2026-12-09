@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.njuit.ti.common.enums.TagCreatedSource;
 import com.njuit.ti.common.enums.TagDimension;
 import com.njuit.ti.common.enums.TagType;
+import com.njuit.ti.common.exception.BusinessException;
+import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.governance.domain.SkillTag;
 import com.njuit.ti.governance.domain.repository.PageSlice;
 import com.njuit.ti.governance.domain.repository.SkillTagRepository;
@@ -12,6 +14,7 @@ import com.njuit.ti.governance.infra.mapper.SkillTagMapper;
 import com.njuit.ti.governance.infra.po.SkillTagPO;
 import com.njuit.ti.governance.infra.po.TagPostCountPO;
 import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,11 +27,14 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * {@link SkillTagRepository} 的 MySQL 实现（tasks 5.1.2）。
+ * {@link SkillTagRepository} 的 MySQL 实现（tasks 5.1.2 / 4.3.10）。
  *
  * <p><b>映射方向由数据库触发器再守一次</b>（{@code trg_tag_no_self_map_upd}）：
  * 本类不做「目标 ≠ 自身」的校验，因为那条不变量在 V1 已落到触发器上，
  * 应用层再写一遍只会出现两份规则、改一处漏一处。
+ *
+ * <p><b>所有读都带 `is_deleted = 0`</b>（v4.89）：停用的课程标签不再进模型候选、
+ * 下拉与映射校验，但历史行仍在表里，`mapped_to_id` 指向它的数据继续可查。
  */
 @Profile("!test")
 @Repository
@@ -46,6 +52,7 @@ public class SkillTagRepositoryImpl implements SkillTagRepository {
     public PageSlice<SkillTag> findUnmappedExternal(int offset, int limit) {
         var query = Wrappers.<SkillTagPO>query()
                 .eq("tag_type", TagType.EXTERNAL.code())
+                .eq("is_deleted", 0)
                 .isNull("mapped_to_id");
         long total = tags.selectCount(query);
         if (total == 0) {
@@ -71,7 +78,11 @@ public class SkillTagRepositoryImpl implements SkillTagRepository {
 
     @Override
     public Optional<SkillTag> findById(long tagId) {
-        return Optional.ofNullable(tags.selectById(tagId)).map(SkillTagRepositoryImpl::toDomain);
+        SkillTagPO po = tags.selectOne(Wrappers.<SkillTagPO>query()
+                .eq("id", tagId)
+                .eq("is_deleted", 0)
+                .last("LIMIT 1"));
+        return Optional.ofNullable(po).map(SkillTagRepositoryImpl::toDomain);
     }
 
     @Override
@@ -82,6 +93,7 @@ public class SkillTagRepositoryImpl implements SkillTagRepository {
                 .set("map_confirmed_by", confirmedBy)
                 .set("map_confirmed_at", at)
                 .eq("id", tagId)
+                .eq("is_deleted", 0)
                 .isNull("mapped_to_id"));
         return affected > 0;
     }
@@ -90,6 +102,7 @@ public class SkillTagRepositoryImpl implements SkillTagRepository {
     public List<SkillTag> findCourseTags(int limit) {
         return tags.selectList(Wrappers.<SkillTagPO>query()
                         .eq("tag_type", TagType.COURSE.code())
+                        .eq("is_deleted", 0)
                         .orderByAsc("id").last("LIMIT " + Math.max(1, limit)))
                 .stream().map(SkillTagRepositoryImpl::toDomain).toList();
     }
@@ -99,7 +112,8 @@ public class SkillTagRepositoryImpl implements SkillTagRepository {
         tags.update(null, Wrappers.<SkillTagPO>update()
                 .set("map_suggested_id", targetTagId)
                 .set("map_suggested_score", BigDecimal.valueOf(confidence))
-                .eq("id", tagId));
+                .eq("id", tagId)
+                .eq("is_deleted", 0));
     }
 
     @Override
@@ -113,6 +127,32 @@ public class SkillTagRepositoryImpl implements SkillTagRepository {
                 tags.updateById(po);
             }
         }
+    }
+
+    @Override
+    public SkillTag insertCourseTag(SkillTag tag) {
+        if (tag == null || tag.tagType() != TagType.COURSE) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "基线维护只能新建课程技能标签（DC-06）");
+        }
+        SkillTagPO po = toPo(tag);
+        try {
+            tags.insert(po);
+        } catch (DuplicateKeyException e) {
+            // 唯一键 uk_tag_name_norm(name_norm, is_deleted) 撞了：显式 40901，不吞成 500
+            throw new BusinessException(ErrorCode.STATE_CONFLICT,
+                    "同名技能标签已存在（UK-27）：" + tag.name());
+        }
+        return new SkillTag(po.id, tag.name(), TagType.COURSE, tag.tagDimension(), tag.createdSource());
+    }
+
+    @Override
+    public boolean disableCourseTag(long tagId) {
+        int affected = tags.update(null, Wrappers.<SkillTagPO>update()
+                .set("is_deleted", 1)
+                .eq("id", tagId)
+                .eq("tag_type", TagType.COURSE.code())
+                .eq("is_deleted", 0));
+        return affected > 0;
     }
 
     private static SkillTag toDomain(SkillTagPO po) {
@@ -131,6 +171,11 @@ public class SkillTagRepositoryImpl implements SkillTagRepository {
                     TagDimension.SKILL, TagCreatedSource.COURSE_MAINTAINED);
             tag.mapTo(placeholder, po.mapConfirmedBy, po.mapConfirmedAt);
         }
+        // 建议列随未映射列表读回：这是「已落库建议」，不是本次模型响应的 reason/decision。
+        if (type == TagType.EXTERNAL && po.mapSuggestedId != null) {
+            tag.applySuggestion(po.mapSuggestedId,
+                    po.mapSuggestedScore == null ? 0d : po.mapSuggestedScore.doubleValue());
+        }
         return tag;
     }
 
@@ -142,6 +187,9 @@ public class SkillTagRepositoryImpl implements SkillTagRepository {
         po.tagType = tag.tagType().code();
         po.category = tag.tagDimension().code();
         po.mappedToId = tag.mappedToId();
+        po.mapSuggestedId = tag.mapSuggestedId();
+        po.mapSuggestedScore = tag.mapSuggestedScore() == null
+                ? null : BigDecimal.valueOf(tag.mapSuggestedScore());
         po.mapConfirmedBy = tag.mapConfirmedBy();
         po.mapConfirmedAt = tag.mapConfirmedAt();
         po.createSource = tag.createdSource().code();

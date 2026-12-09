@@ -3,6 +3,7 @@ package com.njuit.ti.system.application;
 import com.njuit.ti.common.enums.RoleCode;
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
+import com.njuit.ti.system.domain.PasswordPolicy;
 import com.njuit.ti.system.domain.SysUser;
 import com.njuit.ti.system.domain.repository.SysUserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,10 +29,7 @@ import org.springframework.stereotype.Service;
 @Service
 public final class UserService {
 
-    /** `sys_user.password_hash` 能存 BCrypt 串；明文长度上限防止有人把整段 JSON 当口令传进来。 */
-    private static final int MIN_PASSWORD = 8;
-    private static final int MAX_PASSWORD = 64;
-
+    /** `sys_user.password_hash` 能存 BCrypt 串；明文长度口径见 {@link PasswordPolicy}（与改密共用）。 */
     private final SysUserRepository users;
     private final PasswordEncoder encoder;
 
@@ -65,18 +63,16 @@ public final class UserService {
         return users.saveWithRoles(build(username, displayName, rawPassword, dept, city), roles);
     }
 
-    /** 口径校验 + 口令编码只此一处（CK-69 / UK-33）：入参是明文，落库是 BCrypt 串。 */
+    /**
+     * 口径校验 + 口令编码只此一处（CK-69 / UK-33）：入参是明文，落库是 BCrypt 串。
+     *
+     * <p>明文长度口径取自 {@link PasswordPolicy}，**与本人改密共用同一组常量**（tasks 3.9.12）：
+     * 建号与改密各写一遍，就会出现「建号能设 6 位、改密报太短」这种没人能解释的分叉。
+     */
     private SysUser build(String username, String displayName, String rawPassword,
                           String dept, String city) {
-        if (rawPassword == null || rawPassword.isBlank()) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "初始口令必填");
-        }
-        String password = rawPassword.trim();
-        if (password.length() < MIN_PASSWORD || password.length() > MAX_PASSWORD) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID,
-                    "初始口令长度需在 %d~%d 之间", MIN_PASSWORD, MAX_PASSWORD);
-        }
         try {
+            String password = PasswordPolicy.require(rawPassword, "初始口令");
             return new SysUser(null, username, displayName, encoder.encode(password), dept, city);
         } catch (IllegalArgumentException e) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "%s", e.getMessage());

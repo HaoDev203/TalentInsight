@@ -3,6 +3,7 @@ package com.njuit.ti.analysis.interfaces;
 import com.njuit.ti.analysis.domain.metric.MetricCalculator;
 import com.njuit.ti.analysis.domain.metric.MonthPeriod;
 import com.njuit.ti.analysis.domain.metric.PositionDetailRanker;
+import com.njuit.ti.analysis.domain.port.FakeFilterOptionReader;
 import com.njuit.ti.analysis.domain.repository.InMemoryMetricQueryRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -62,9 +63,13 @@ class QueryControllerTest {
     @Autowired
     private InMemoryMetricQueryRepository repository;
 
+    @Autowired
+    private FakeFilterOptionReader filterOptions;
+
     @BeforeEach
     void reset() {
         repository.reset();
+        filterOptions.reset();
     }
 
     // --- 4.4.3 汇总：五维组合 ---
@@ -123,8 +128,10 @@ class QueryControllerTest {
     @DisplayName("汇总：时间 + 技能 → 技能维度生效，明细按 topN 截断")
     void summaryWithSkillTag() throws Exception {
         repository.withPositionDetails(List.of(
-                new PositionDetailRanker.PositionDetail("Java 开发工程师", 12, 20.0, null, List.of("Java")),
-                new PositionDetailRanker.PositionDetail("前端开发工程师", 8, null, "基数为0", List.of("Vue"))));
+                new PositionDetailRanker.PositionDetail("Java 开发工程师", 12, 20.0, null,
+                        List.of("Java"), List.of("南京")),
+                new PositionDetailRanker.PositionDetail("前端开发工程师", 8, null, "基数为0",
+                        List.of("Vue"), List.of("苏州"))));
 
         mockMvc.perform(get("/api/v1/analysis/query/summary?tagId=9&topN=1&" + WINDOW)
                         .header("X-User-Id", ANALYST_ID)
@@ -323,5 +330,57 @@ class QueryControllerTest {
                         .header("X-User-Roles", "SYS_ADMIN")
                         .header("X-User-Data-Scope", "ALL"))
                 .andExpect(status().isOk());
+    }
+
+    // --- 4.4.20 筛选选项（REQ-10 / AC-13 / BI-08） ---
+
+    @Test
+    @DisplayName("筛选选项：三组原样透传，id 为字符串（数字会让前端选中值与请求值静默不匹配）")
+    void filterOptionsReturnsThreeGroupsWithStringIds() throws Exception {
+        mockMvc.perform(get("/api/v1/analysis/filter-options")
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.positions.length()").value(2))
+                .andExpect(jsonPath("$.data.positions[0].id").value("1"))
+                .andExpect(jsonPath("$.data.positions[0].name").value("Java 开发工程师"))
+                .andExpect(jsonPath("$.data.positions[0].category").value("软件研发"))
+                .andExpect(jsonPath("$.data.tags.length()").value(2))
+                .andExpect(jsonPath("$.data.tags[0].id").value("301"))
+                .andExpect(jsonPath("$.data.tags[0].category").value("工具"))
+                .andExpect(jsonPath("$.data.enterprises.length()").value(2))
+                .andExpect(jsonPath("$.data.enterprises[0].enterpriseId").value("11"))
+                .andExpect(jsonPath("$.data.enterpriseReason").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("筛选选项：教师不返回企业组，且企业查询一次都不执行（BI-08 明细边界）")
+    void filterOptionsHidesEnterprisesFromTeacher() throws Exception {
+        mockMvc.perform(get("/api/v1/analysis/filter-options")
+                        .header("X-User-Id", "9")
+                        .header("X-User-Roles", "TEACHER")
+                        .header("X-User-Data-Scope", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enterprises.length()").value(0))
+                .andExpect(jsonPath("$.data.enterpriseReason").value(notNullValue()))
+                .andExpect(jsonPath("$.data.positions.length()").value(2))
+                .andExpect(jsonPath("$.data.tags.length()").value(2));
+
+        assertThat(filterOptions.enterpriseCalls())
+                .as("教师请求不得查询企业表：查完再丢是事后遮掩，换一个出口就会漏")
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("筛选选项：无业务角色 40301（超管仍按 D-37 短路放行）")
+    void filterOptionsRejectsNonBusinessRoles() throws Exception {
+        mockMvc.perform(get("/api/v1/analysis/filter-options")
+                        .header("X-User-Id", "2")
+                        .header("X-User-Roles", "SEC_ADMIN")
+                        .header("X-User-Data-Scope", "ALL"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
     }
 }

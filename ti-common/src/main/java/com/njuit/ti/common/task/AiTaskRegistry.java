@@ -142,6 +142,9 @@ public final class AiTaskRegistry implements AutoCloseable {
         String traceId = TraceContext.current();
         TraceContext.put(traceId == null || traceId.isBlank()
                 ? TraceContext.getOrCreate() : traceId);
+        // 任务号同理：用量记录要写 ai_call_log.task_id，但 LLM 客户端不认识本类，
+        // 只能靠 ThreadLocal 透传（见 AiTaskContext 的类注释）。
+        AiTaskContext.put(taskId);
         update(taskId, s -> s.withStatus(AiTaskStatus.RUNNING, clock.instant()));
         try {
             Object result = work.run(new TaskProgress(taskId));
@@ -158,6 +161,9 @@ public final class AiTaskRegistry implements AutoCloseable {
                     + (e.getMessage() == null ? "" : "：" + e.getMessage());
             update(taskId, s -> s.failed(reason, clock.instant()));
         } finally {
+            // 两条必须一起清：线程池线程是复用的，漏一个是「上一条用量挂到无关任务上」
+            // 或「日志串错 traceId」，都比缺值难查。
+            AiTaskContext.clear();
             TraceContext.clear();
         }
     }

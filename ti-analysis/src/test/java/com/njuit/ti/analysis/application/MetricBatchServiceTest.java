@@ -60,7 +60,7 @@ class MetricBatchServiceTest {
                 .withIndustry(PositionCategory.TEST_OPS,
                         new MetricCalculator.MonthlyIndustryCounts(10, 10))
                 .withPositionDetails(List.of(new PositionDetailRanker.PositionDetail(
-                        "Java 开发工程师", 120, 25.0, null, List.of("Java"))));
+                        "Java 开发工程师", 120, 25.0, null, List.of("Java"), List.of("南京"))));
         service = new MetricBatchService(repository);
     }
 
@@ -144,6 +144,76 @@ class MetricBatchServiceTest {
                     .isInstanceOf(BusinessException.class)
                     .extracting(e -> ((BusinessException) e).getErrorCode())
                     .isEqualTo(ErrorCode.PARAM_INVALID);
+        }
+    }
+
+    /**
+     * plan v0.68 / tasks 4.4.23：「全库口径」指标带维度切片时的行为。
+     *
+     * <p>MET-04 的「季度新增企业数」与 MET-10 的「数据质量」都不是按某个企业 / 岗位 / 技能
+     * 聚合出来的：前者的取值是「全库企业主体本季度比上季度多了几家」，后者按导入批次统计
+     * （`imp_row_result` 里根本没有企业 / 岗位 / 技能列）。带维度时沿用上一次取到的数字，
+     * 就是拿陈旧值冒充筛选结果——与造 0 同罪（BI-12）。故显式置空并给原因。
+     *
+     * <p>MET-02「技能标签数」同理但原因不同：它统计的是标签词表（OI-14 的计数对象尚未裁决），
+     * 与这批帖子没有关系，带维度给全库数会被读成「这家企业涉及 81 个标签」。
+     */
+    @Nested
+    @DisplayName("全库口径指标按维度切片")
+    class GlobalOnlyMetrics {
+
+        private static MetricFilter slice(Long enterpriseId, Long positionId, Long tagId) {
+            return new MetricFilter(FROM, TO, null, null, enterpriseId, positionId, tagId);
+        }
+
+        @Test
+        @DisplayName("带企业筛选：MET-04 / MET-10 置空并给原因，MET-01 照常出数")
+        void enterpriseSliceMakesGlobalMetricsUncomputable() {
+            MetricBatchService.MetricBatch batch = service.batch(
+                    List.of(MetricCode.MET_01, MetricCode.MET_04, MetricCode.MET_10),
+                    slice(4L, null, null));
+
+            assertThat(batch.metrics().get(MetricCode.MET_01).value()).isEqualTo(100.0);
+            assertThat(batch.metrics().get(MetricCode.MET_04).value()).isNull();
+            assertThat(batch.metrics().get(MetricCode.MET_04).reason()).contains("全库口径");
+            assertThat(batch.metrics().get(MetricCode.MET_10).value()).isNull();
+            assertThat(batch.metrics().get(MetricCode.MET_10).reason()).contains("全库口径");
+        }
+
+        @Test
+        @DisplayName("MET-02 也置空：词表规模与这批帖子无关，理由不与「全库口径」混写")
+        void skillTagCountIsUncomputableUnderSlice() {
+            MetricValue value = service.batch(List.of(MetricCode.MET_02), slice(4L, null, null))
+                    .metrics().get(MetricCode.MET_02);
+
+            assertThat(value.value()).isNull();
+            assertThat(value.reason()).contains("标签词表");
+            // 理由会原样显示在业务界面上：不得出现文档编号 / 表名（tasks 4.4.22 的判据）
+            assertThat(value.reason()).doesNotContain("OI-14").doesNotContain("skill_tag");
+            // 理由必须说「计数对象待裁决」，不能照抄 MET-04 的「全库口径」——
+            // 那会让人以为补一个视图就能算出来，而实际是要先定口径。
+            assertThat(value.reason()).doesNotContain("季度新增企业数");
+        }
+
+        @Test
+        @DisplayName("岗位 / 技能切片同样置空：取数没有按这两个维度聚合")
+        void positionOrTagSliceAlsoUncomputable() {
+            assertThat(service.batch(List.of(MetricCode.MET_04), slice(null, 6L, null))
+                    .metrics().get(MetricCode.MET_04).value()).isNull();
+            assertThat(service.batch(List.of(MetricCode.MET_10), slice(null, null, 39L))
+                    .metrics().get(MetricCode.MET_10).value()).isNull();
+        }
+
+        @Test
+        @DisplayName("不带维度时三项照常算：守卫不得把常态也判成不可计算")
+        void noSliceKeepsThemComputable() {
+            MetricBatchService.MetricBatch batch = service.batch(
+                    List.of(MetricCode.MET_02, MetricCode.MET_04, MetricCode.MET_10),
+                    MetricFilter.within(FROM, TO));
+
+            assertThat(batch.metrics().get(MetricCode.MET_02).value()).isNotNull();
+            assertThat(batch.metrics().get(MetricCode.MET_04).value()).isNotNull();
+            assertThat(batch.metrics().get(MetricCode.MET_10).value()).isNotNull();
         }
     }
 }

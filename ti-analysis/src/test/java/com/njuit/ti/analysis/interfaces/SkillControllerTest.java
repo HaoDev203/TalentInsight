@@ -133,6 +133,34 @@ class SkillControllerTest {
                 .andExpect(jsonPath("$.code").value(40001));
     }
 
+    /**
+     * tasks 6.8.7：**缺时间窗必须 40001**，不得退化为全量查询（AC-13）。
+     *
+     * <p>这一条是前端契约的锚点：`SkillAnalysisView` / `ShortageView` 曾只传 `topN`，
+     * 于是每次查询都撞在这条上。用例把「不带 from/to 会被拒」钉死，前端新增调用方
+     * 一旦忘传区间，最先看到的应当是这里红，而不是页面上那句红字。
+     */
+    @Test
+    @DisplayName("共现：缺 from/to → 40001（AC-13，不退化为全量）")
+    void cooccurrenceRequiresTimeWindow() throws Exception {
+        skillTagReader.withTag(1);
+
+        mockMvc.perform(get("/api/v1/analysis/skills/1/cooccurrence?topN=10")
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        // 只给一端也不行
+        mockMvc.perform(get("/api/v1/analysis/skills/1/cooccurrence?from=2026-01&topN=10")
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
     // --- 4.4.5 补抽 ---
 
     @Test

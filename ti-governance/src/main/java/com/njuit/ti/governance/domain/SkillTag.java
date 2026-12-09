@@ -37,6 +37,9 @@ public final class SkillTag {
     private Long mappedToId;
     private Long mapConfirmedBy;
     private LocalDateTime mapConfirmedAt;
+    /** 系统映射建议（未确认不生效，BI-10）；与 mappedToId 严格分两列，绝不互相顶替。 */
+    private Long mapSuggestedId;
+    private Double mapSuggestedScore;
 
     public SkillTag(Long id, String name, TagType tagType, TagDimension tagDimension,
                     TagCreatedSource createdSource) {
@@ -124,6 +127,31 @@ public final class SkillTag {
 
     public LocalDateTime mapConfirmedAt() {
         return mapConfirmedAt;
+    }
+
+    /**
+     * 写入系统映射建议：只落建议列，`mapped_to_id` 保持 NULL（AC-55 / BI-10）。
+     *
+     * <p>置信度为 null 不是「零分」而是「没算过」，故这里只接非 null 的 0~1 值；
+     * 模型判为无匹配 / 非技能词 / 需拆分时，服务层不调用本方法，建议列保持 NULL。
+     */
+    public void applySuggestion(long targetTagId, double confidence) {
+        if (tagType != TagType.EXTERNAL) {
+            throw new IllegalArgumentException("只有外部技能标签能保存映射建议（DC-06）");
+        }
+        if (confidence < 0 || confidence > 1 || Double.isNaN(confidence)) {
+            throw new IllegalArgumentException("置信度必须在 0~1：" + confidence);
+        }
+        this.mapSuggestedId = targetTagId;
+        this.mapSuggestedScore = confidence;
+    }
+
+    public Long mapSuggestedId() {
+        return mapSuggestedId;
+    }
+
+    public Double mapSuggestedScore() {
+        return mapSuggestedScore;
     }
 
     /** 未映射的外部标签计入紧缺（BI-10）。 */

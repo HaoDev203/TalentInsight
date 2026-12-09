@@ -2,6 +2,7 @@ package com.njuit.ti.collection.application;
 
 import com.njuit.ti.collection.domain.FieldMapping;
 import com.njuit.ti.collection.domain.ImportTask;
+import com.njuit.ti.collection.domain.repository.ImportTaskRepository;
 import com.njuit.ti.collection.domain.repository.InMemoryImportTaskRepository;
 import com.njuit.ti.common.enums.ImportTaskState;
 import com.njuit.ti.common.enums.SourceChannel;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -215,6 +217,42 @@ class FieldMappingServiceTest {
                     .satisfies(e -> assertThat(((BusinessException) e).getErrorCode())
                             .isEqualTo(ErrorCode.PARAM_INVALID));
         }
+
+        /**
+         * 真机故障回归（2026-12-06，缺口 P-93）：三个 `/field-map` 请求并发到达时，
+         * 它们各自读到「待校验」，各自的内存判定都合法，于是同一条管道被启动三次。
+         * 后果是后两个线程写同一批 `imp_row_result` 撞唯一键，再走 `markFailed`
+         * 把**已经正常入库的任务**打成「失败」。
+         *
+         * <p><b>为什么用「旧快照」替身</b>：真并发在这里不可复现（内存仓储是串行的），
+         * 而缺陷的充分条件只有一个——「我读到的状态」与「库里的状态」不一致。
+         * 构造这个不一致，就能把闸门（条件回写）与转移表（内存判定）分开验证：
+         * 若只靠转移表，这条用例会因为「读到的仍是待校验」而**通过**，闸门就等于没测。
+         */
+        @Test
+        @DisplayName("并发重复提交被闸门拦下（40901），任务不被二次推进")
+        void rejectsConcurrentDuplicateConfirm() {
+            ImportTask created = newTask();
+            FieldMapping complete = service.autoMap(List.of("职位名称", "企业名称", "城市")).mapping();
+            service.confirm(created.id(), complete);   // 第一个请求拿到推进权
+
+            // 第二个线程手里的快照仍是「待校验」
+            ImportTask staleSnapshot = ImportTask.reconstitute(created.id(), created.taskNo(),
+                    created.taskType(), created.sourceChannel(), created.fileName(),
+                    created.storagePath(), created.totalRows(), created.createdBy(),
+                    ImportTaskState.PENDING_VALIDATION, 0, 0, null, null, null);
+            FieldMappingService racing = new FieldMappingService(
+                    new StaleSnapshotRepository(taskRepository, staleSnapshot), ALIASES, REQUIRED);
+
+            assertThatThrownBy(() -> racing.confirm(created.id(), complete))
+                    .isInstanceOf(BusinessException.class)
+                    .satisfies(e -> {
+                        assertThat(((BusinessException) e).getErrorCode())
+                                .isEqualTo(ErrorCode.STATE_CONFLICT);
+                        assertThat(e.getMessage()).contains("请勿重复提交映射");
+                    });
+            assertThat(stateOf(created.id())).isEqualTo(ImportTaskState.VALIDATING);
+        }
     }
 
     private ImportTaskState stateOf(long taskId) {
@@ -224,6 +262,32 @@ class FieldMappingServiceTest {
     private ImportTask newTask() {
         return taskRepository.save(new ImportTask(null, "IMP-TEST-0001", TaskType.TEMPLATE_IMPORT,
                 SourceChannel.TEMPLATE_IMPORT, "招聘信息模板.xlsx", "2026/11/30/t.xlsx", 20, 7L));
+    }
+
+    /**
+     * 「第二个线程的旧快照」替身：{@code findById} 恒返回调用方给定的那个实例（状态已过期），
+     * 其余方法原样转给真实的内存仓储。
+     *
+     * <p>它存在的唯一目的，是让「读到的状态 ≠ 库里的状态」这个并发条件可构造——
+     * 内存仓储自己是串行的，永远造不出这个窗口。
+     */
+    private record StaleSnapshotRepository(InMemoryImportTaskRepository delegate, ImportTask stale)
+            implements ImportTaskRepository {
+
+        @Override
+        public ImportTask save(ImportTask task) {
+            return delegate.save(task);
+        }
+
+        @Override
+        public Optional<ImportTask> findById(long taskId) {
+            return Optional.of(stale);
+        }
+
+        @Override
+        public boolean saveIfState(ImportTask task, ImportTaskState expected) {
+            return delegate.saveIfState(task, expected);
+        }
     }
 
     /** 测试侧的映射构造器：FieldMapping 的 {@code withMapping} 是链式不可变的，写起来太长。 */

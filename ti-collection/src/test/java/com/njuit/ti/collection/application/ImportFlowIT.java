@@ -58,7 +58,7 @@ class ImportFlowIT {
         rowRepository = new InMemoryImportRowResultRepository();
         postRepository = new InMemoryJobPostRepository();
         tasks = new ImportTaskService(taskRepository, rowRepository);
-        PostPersistService persist = new PostPersistService(taskRepository, postRepository, rowRepository);
+        PostPersistService persist = new PostPersistService(taskRepository, postRepository, rowRepository, tagRows -> 0);
         RowValidator validator = new RowValidator();
 
         List<RowValidator.Row> rows = twentyRows();

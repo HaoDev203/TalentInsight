@@ -1,6 +1,7 @@
 package com.njuit.ti.analysis.application;
 
 import com.njuit.ti.analysis.domain.metric.MetricCalculator;
+import com.njuit.ti.analysis.domain.metric.GlobalOnlyMetrics;
 import com.njuit.ti.analysis.domain.metric.MetricCode;
 import com.njuit.ti.analysis.domain.metric.MetricValue;
 import com.njuit.ti.analysis.domain.metric.PositionDetailRanker;
@@ -61,6 +62,13 @@ public final class MetricQueryService {
         if (filter == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID,
                     "筛选条件不能为空：时间窗必填，不得退化为全量查询（AC-13）");
+        }
+        // 全库口径的指标带维度切片时算不出来（plan v0.68）。这里回 value=null + reason，
+        // 而不是抛 40001：批量端点在同样的条件下也是 value=null + reason（BI-11 两个入口逐字段相等），
+        // 一个抛错一个给值会让「这个指标到底能不能算」取决于调了哪个端点。
+        String globalOnly = GlobalOnlyMetrics.unsupportedReason(code, filter);
+        if (globalOnly != null) {
+            return MetricValue.uncomputable(globalOnly);
         }
         return switch (code) {
             case MET_01 -> calculator.calcPositionCount(repository.countPositions(filter));

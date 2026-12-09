@@ -22,6 +22,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -142,7 +143,8 @@ class ImportTaskControllerTest {
 
         mockMvc.perform(withAnalyst(put("/api/v1/collection/import-tasks/" + taskId + "/field-map"))
                         .contentType("application/json")
-                        .content("{\"mappings\":[{\"sourceColumn\":\"职位名称\",\"targetField\":\"titleNameRaw\"}]}"))
+                        .content("{\"mappings\":[{\"sourceColumn\":\"职位名称\",\"targetField\":\"titleNameRaw\"}],"
+                                + "\"enterpriseProvince\":\"江苏\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("必填列未映射")));
@@ -154,9 +156,44 @@ class ImportTaskControllerTest {
                                   {"sourceColumn":"职位名称","targetField":"titleNameRaw"},
                                   {"sourceColumn":"企业名称","targetField":"enterpriseNameRaw"},
                                   {"sourceColumn":"工作城市","targetField":"workCity"}
-                                ]}"""))
+                                ],"enterpriseProvince":"江苏"}"""))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("校验中"));
+    }
+
+    /**
+     * 省份是建档的前置常量（P-42 裁决），必须在提交映射这一步就被拦住。
+     *
+     * <p>放它进后台线程才失败，用户已经离开映射页，只会看到满屏「建档失败」而不知道是自己省份没选。
+     * 「江苏省」这类带后缀的写法也必须拒——`ent_enterprise.province` 只接受 31 省简称（D-36）。
+     */
+    @Test
+    @DisplayName("提交字段映射：省份为空 / 带「省」后缀 → 40001，任务不进入校验中")
+    void fieldMapRequiresValidProvince() throws Exception {
+        String taskId = createTask();
+        String mappings = "{\"mappings\":["
+                + "{\"sourceColumn\":\"职位名称\",\"targetField\":\"titleNameRaw\"},"
+                + "{\"sourceColumn\":\"企业名称\",\"targetField\":\"enterpriseNameRaw\"},"
+                + "{\"sourceColumn\":\"工作城市\",\"targetField\":\"workCity\"}],";
+        String url = "/api/v1/collection/import-tasks/" + taskId + "/field-map";
+
+        mockMvc.perform(withAnalyst(put(url))
+                        .contentType("application/json")
+                        .content(mappings + "\"enterpriseProvince\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("请选择企业所在省份")));
+
+        mockMvc.perform(withAnalyst(put(url))
+                        .contentType("application/json")
+                        .content(mappings + "\"enterpriseProvince\":\"江苏省\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("31 省简称")));
+
+        // 两次都被拦在闸门前：任务仍停在「待校验」，不能出现「已进解析但省份是空的」
+        mockMvc.perform(withAnalyst(get("/api/v1/collection/import-tasks/" + taskId)))
+                .andExpect(jsonPath("$.data.status").value("待校验"));
     }
 
     @Test
@@ -209,6 +246,47 @@ class ImportTaskControllerTest {
                 .andExpect(status().isOk());
     }
 
+    /**
+     * 字段映射建议（T-05）：标准模板全部命中别名 → 建议齐全、无法识别为空、不必调模型。
+     *
+     * <p><b>为什么是「别名表条数」而不是「模板列数」</b>：模板有 14 列，但
+     * {@code 来源渠道} 与 {@code 采集时间} 由服务端补齐（BI-01）、不参与映射
+     * （{@link com.njuit.ti.collection.infra.excel.ImportTemplateColumns#SERVER_FILLED_FIELDS}），
+     * 所以可映射的只有 12 列。若把它们算进「无法识别」，每次出建议都会白调一次模型，
+     * 下面 {@code unrecognized} 为空这条断言正是钉住这一点。
+     */
+    @Test
+    @DisplayName("映射建议：标准模板的可映射列全部命中别名，无需模型、无未识别表头")
+    void suggestFieldMapOnStandardTemplate() throws Exception {
+        String body = mockMvc.perform(withAnalyst(multipart("/api/v1/collection/import-tasks"))
+                        .file(standardTemplateFile())
+                        .param("sourceChannel", "模板导入"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String taskId = com.jayway.jsonpath.JsonPath.read(body, "$.data.taskId");
+
+        mockMvc.perform(withAnalyst(
+                        post("/api/v1/collection/import-tasks/" + taskId + "/field-map/suggest")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.suggestions.length()")
+                        .value(com.njuit.ti.collection.config.CollectionConfig
+                                .defaultHeaderAliases().size()))
+                .andExpect(jsonPath("$.data.suggestions[0].matchType").value("完全匹配"))
+                .andExpect(jsonPath("$.data.suggestions[0].confidence").value(1.0))
+                .andExpect(jsonPath("$.data.unrecognized").isEmpty());
+    }
+
+    /** 建议端点的错误码：任务不存在 40401（不是 500，也不是空建议列表装作成功了）。 */
+    @Test
+    @DisplayName("映射建议：任务不存在 → 404 + 40401")
+    void suggestFieldMapOnUnknownTask() throws Exception {
+        mockMvc.perform(withAnalyst(
+                        post("/api/v1/collection/import-tasks/999999/field-map/suggest")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+    }
+
     private String createTask() throws Exception {
         String body = mockMvc.perform(withAnalyst(multipart("/api/v1/collection/import-tasks"))
                         .file(templateFile())
@@ -222,6 +300,13 @@ class ImportTaskControllerTest {
         return new MockMultipartFile("file", "岗位模板.xlsx",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "fake-xlsx".getBytes());
+    }
+
+    /** 真 xlsx（导出器生成）：建议端点要读表头，字节是假的不可能通过。 */
+    private static MockMultipartFile standardTemplateFile() {
+        return new MockMultipartFile("file", "岗位模板.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                new com.njuit.ti.collection.infra.excel.ImportTemplateExporter().export());
     }
 
     /** 统一带上数据分析员身份的三个头（缺任一头会被解析器拒成 40301）。 */

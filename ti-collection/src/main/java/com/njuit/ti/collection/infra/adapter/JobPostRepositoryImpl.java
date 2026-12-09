@@ -64,7 +64,11 @@ public class JobPostRepositoryImpl implements JobPostRepository {
         JobPostPO po = toPo(post);
         if (post.id() == null) {
             posts.insert(po);
-            return post;
+            // 自增主键由 MyBatis-Plus 回填到 po.id。**必须把 id 带回**：`PostPersistService`
+            // 用返回值的 id 写 `imp_row_result.post_id`，原实现直接 `return post`（id 还是 null），
+            // 于是「新建成功」的每一行在逐行结果里都指向空帖子（2026-12-06 真机发现）。
+            // 已被判重命中的旧帖走下面的 update 分支，id 本来就有，两条路径不能混。
+            return toDomain(po);
         }
         posts.updateById(po);
         return post;

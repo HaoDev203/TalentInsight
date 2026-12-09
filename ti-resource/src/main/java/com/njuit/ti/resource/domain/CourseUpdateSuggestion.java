@@ -13,8 +13,9 @@ import java.time.LocalDateTime;
  * <ol>
  *   <li><b>依据不可为空</b>（{@code CK-55}）——REQ-25 原话「须附依据」。没有依据的建议无法评审，
  *       事后也无法解释课程为什么这么改；</li>
- *   <li><b>教师不可自批</b>（{@code CK-57}）——领域层先拦一次，库层再拦一次。只靠库层的话，
- *       前端拿到的是一条 500 而不是「你不能审批自己的建议」。</li>
+ *   <li><b>审批人不得是提交人</b>（{@code CK-57}）——**v3.12 起超管例外**：调用方可以通过
+ *       {@code selfApprovalAllowed=true} 放行（人类裁决「admin 是超级管理员，可审批所有人的
+ *       包括自己」），专业负责人仍不可。领域只接收这个标记、不解析角色，角色知识留在接口层。</li>
  * </ol>
  *
  * <p>状态按 {@link SuggestionState} 的三值转移表走：{@code 待审批 → 已通过/已驳回}，两个终态
@@ -58,10 +59,13 @@ public final class CourseUpdateSuggestion {
     /**
      * 通过。
      *
-     * @throws BusinessException {@code 40301} 审批人 = 提交人；{@code 40901} 已结案
+     * @param selfApprovalAllowed 是否允许「审批人 = 提交人」。**由调用方按权限决定**
+     *                            （v3.12：超管可自批，专业负责人不可）；领域只表达
+     *                            「本次操作是否被允许自批」，不引入角色知识
+     * @throws BusinessException {@code 40301} 审批人 = 提交人且未获自批许可；{@code 40901} 已结案
      */
-    public void approve(long approverId) {
-        decide(approverId, SuggestionState.APPROVED);
+    public void approve(long approverId, boolean selfApprovalAllowed) {
+        decide(approverId, SuggestionState.APPROVED, selfApprovalAllowed);
         this.rejectReason = null;
     }
 
@@ -69,18 +73,19 @@ public final class CourseUpdateSuggestion {
      * 驳回。
      *
      * @param reason 驳回理由，必填（{@code CK-58}、SCN-06）
-     * @throws BusinessException {@code 40301} 审批人 = 提交人；{@code 40901} 已结案
+     * @param selfApprovalAllowed 语义同 {@link #approve}
+     * @throws BusinessException {@code 40301} 审批人 = 提交人且未获自批许可；{@code 40901} 已结案
      */
-    public void reject(long approverId, String reason) {
+    public void reject(long approverId, String reason, boolean selfApprovalAllowed) {
         String text = requireText(reason, "驳回必须说明理由（CK-58）");
-        decide(approverId, SuggestionState.REJECTED);
+        decide(approverId, SuggestionState.REJECTED, selfApprovalAllowed);
         this.rejectReason = text;
     }
 
-    private void decide(long approverId, SuggestionState target) {
-        if (approverId == proposerId) {
+    private void decide(long approverId, SuggestionState target, boolean selfApprovalAllowed) {
+        if (!selfApprovalAllowed && approverId == proposerId) {
             throw new BusinessException(ErrorCode.NO_PERMISSION,
-                    "教师不得审批自己提交的建议（CK-57）：proposer=%s", proposerId);
+                    "不得审批自己提交的建议（CK-57）：proposer=%s", proposerId);
         }
         this.status = status.transitTo(target);
         this.approverId = approverId;

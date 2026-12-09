@@ -58,7 +58,7 @@ class PostPersistServiceTest {
         taskRepository = new InMemoryImportTaskRepository();
         postRepository = new InMemoryJobPostRepository();
         rowRepository = new InMemoryImportRowResultRepository();
-        service = new PostPersistService(taskRepository, postRepository, rowRepository);
+        service = new PostPersistService(taskRepository, postRepository, rowRepository, tagRows -> 0);
     }
 
     @Nested

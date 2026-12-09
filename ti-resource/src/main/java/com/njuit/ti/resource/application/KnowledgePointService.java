@@ -30,6 +30,33 @@ public final class KnowledgePointService {
         return repository.save(point);
     }
 
+    /**
+     * 编辑前读取（tasks 4.5.7）。
+     *
+     * <p>不存在时抛 `40401` 而不是 `40001`：这两件事在前端要给的下一步不一样——
+     * 「你填错了」该改字段，「这条没了」该刷新列表。`describe` 沿用 `40001` 是历史行为，
+     * 本方法不再跟着它错。
+     */
+    public KnowledgePoint load(long knowledgePointId) {
+        return repository.findById(knowledgePointId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND,
+                        "技能点不存在：%s", knowledgePointId));
+    }
+
+    /**
+     * 改名称与标签关联（tasks 4.5.7）。
+     *
+     * <p>标签按**目标集合**落库，由仓储对齐（多者软删、缺者插入、已删者恢复）；
+     * 本服务不再写第二套「该删哪些」的判断——那种判断一旦与仓储不一致，
+     * 覆盖率分子分母就会各说各话。
+     */
+    public KnowledgePoint update(KnowledgePoint point) {
+        if (point.id() == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "修改技能点必须带标识");
+        }
+        return repository.save(point);
+    }
+
     public List<KnowledgePoint> listByCourse(long courseId) {
         return repository.findByCourse(courseId);
     }

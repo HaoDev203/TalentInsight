@@ -96,10 +96,10 @@ public final class TagMappingService {
             return new SuggestionBatch(List.copyOf(suggestions), null);
         }
 
-        // 正文传空串 = 本模板尚未把 prompts/T-02.md 接入请求（plan 5.3.1 的已知偏差）。
-        // 客户端会因此显式降级，而不是只发一个 templateId 让模型瞎猜——猜出来的建议
-        // 与「抽取值」看起来一样，事后无法区分，比没有建议更危险。
-        ExtractResult result = llm.call(new LlmRequest(TEMPLATE_ID, "",
+        // 正文必须随请求发出：只给 templateId 时模型手里没有这份模板，客户端会显式
+        // 降级 unavailable（plan 5.3.1）。猜出来的建议与「抽取值」看起来一样，
+        // 事后无法区分，比没有建议更危险；T-05 已按同一形态落地。
+        ExtractResult result = llm.call(new LlmRequest(TEMPLATE_ID, PROMPT,
                 requestJson(courses, pending)));
         if (result.isUnavailable()) {
             return new SuggestionBatch(List.copyOf(suggestions), "模型不可用：" + result.reason());

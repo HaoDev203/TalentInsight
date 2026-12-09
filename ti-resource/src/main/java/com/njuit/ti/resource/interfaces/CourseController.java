@@ -13,6 +13,7 @@ import com.njuit.ti.resource.interfaces.dto.CoursePageVO;
 import com.njuit.ti.resource.interfaces.dto.CourseRequest;
 import com.njuit.ti.resource.interfaces.dto.CourseVO;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,9 +31,11 @@ import java.util.Map;
 /**
  * 课程维护接口（tasks 4.5.2；SCN-06、REQ-23、AC-29、plan 6.2）。
  *
- * <p><b>没有 `DELETE`</b>（4.5.2 判据「停开课用状态接口，不提供物理删除」）：物理删除会让
- * 引用该课程的历史报告与知识技能点失去锚点，且覆盖率的分母会随删除而抖动。
- * 停开是一次状态变更（{@code PUT} 带 `status=停开`），历史数据仍可查。
+ * <p><b>删除是软删（v4.96 起）</b>：`DELETE /{id}` 把课程与它下面全部知识技能点一起置
+ * `is_deleted = 1`——行保留、列表与覆盖率的分母同时缩小。原 4.5.2 判据写的是「停开课用
+ * 状态接口，不提供物理删除」，那句只否掉**物理**删除，却被读成「不许删」，于是误建的课
+ * （真机上就有一门名叫「1」的课）在界面上没有任何出路。**停开与删除并存**：停开是
+ * `PUT` 带 `status=停开`（课程还在，历史可查），删除是「整门课退出课程体系」。
  *
  * <p><b>`PUT` 目前只能改状态。</b>领域 {@code Course} 不提供「改名称/学分/学时」的出口
  * （除状态外全部字段 final），接口层若自己拼一个新实例就等于绕过领域不变量。
@@ -113,6 +116,26 @@ public class CourseController {
                 .orElseThrow(() -> new BusinessException(ErrorCode.PARAM_INVALID,
                         "未知课程状态：%s（可选 在用/停开/拟新增）", request.status()));
         service.changeStatus(id, status);
+        return ApiResponse.ok(null);
+    }
+
+    /**
+     * 删除课程（tasks 4.5.9；AC-74 / AC-75）。
+     *
+     * <p>**软删 + 级联**：课程与其全部知识技能点一起从列表与覆盖率分母里消失，数据行保留
+     * （`D-41` 的零 `DELETE` 不变）。不存在或已删过 → `404/40401`，不返回成功——
+     * 否则界面会提示「已删除」而实际什么都没发生。
+     *
+     * <p><b>同名课程可以反复建、反复删</b>：软删时仓储层把课名改成「原名（已删除#id）」
+     * （`Course.tombstoneName`），已删行因此不再占着课名（`uk_course_name (name, is_deleted)`，
+     * DBD-04）。`409/40901` 只剩「腾名后与另一门在用课程重名」这一极端边界——不再出现
+     * 「该课名已删除、请先归档」这类要使用者去处理唯一键的提示（那种提示没有对应功能，
+     * 等于把课变成永远删不掉）。
+     */
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(AuthContext auth, @PathVariable long id) {
+        auth.requireAnyRole(WRITERS);
+        service.delete(id);
         return ApiResponse.ok(null);
     }
 

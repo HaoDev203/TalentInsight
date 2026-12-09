@@ -127,16 +127,32 @@ class DbPrivilegeTest {
     }
 
     // ------------------------------------------------------------------
-    // 三类：ti_collection 不能写企业主数据（归 governance）
+    // 三类：ti_collection 能建企业、仍不能删（v4.85 起；P-42 裁决）
+    //
+    // v4.85 之前这里断言的是「不能 INSERT」——采集侧只授了 SELECT，导入遇到未建档企业
+    // 只能逐行拒收，于是「导入」只对存量库有效。裁决后 V11 补了 INSERT（仍不授 UPDATE/DELETE），
+    // 断言随之反转。这不是放宽了规矩：**能新建 ≠ 能改写 ≠ 能删除**，
+    // 后两条仍由下面第五条（全库零 DELETE）与本条的下半段守着。
     // ------------------------------------------------------------------
 
     @Test
-    @DisplayName("ti_collection 不能 INSERT ent_enterprise（企业写权限在 governance）")
-    void collectionCannotInsertEnterprise() {
-        assertDenied("ti_collection", """
-                INSERT INTO ent_enterprise (name, name_norm, province, city, first_seen_at, source_channel)
-                VALUES ('某企业', '某企业', '江苏', '南京', '2026-01-01 00:00:00', '行业资料')
-                """);
+    @DisplayName("ti_collection 可 INSERT ent_enterprise（导入建档），但仍不能 DELETE")
+    void collectionMayInsertEnterpriseButNotDelete() {
+        // 不真插：采集账号没有 DELETE，插进去就清理不掉（D-41）。
+        // 改成「故意漏掉 NOT NULL 的 name_norm」探测权限：有 INSERT 权限时 MySQL 报 1364
+        // （列不能为空），没有权限时先报 1142。两个错误码分得清，且一行都不会落库。
+        // 前提是 sql_mode 含 STRICT_TRANS_TABLES（MySQL 8.0 默认，本项目 compose 未改动）。
+        assertThatThrownBy(() -> execute("ti_collection", """
+                INSERT INTO ent_enterprise (name, province, city, first_seen_at, source_channel)
+                VALUES ('权限探测-不落库', '江苏', '南京', '2026-01-01 00:00:00', '行业资料')
+                """))
+                .as("ti_collection 应有 INSERT 权限：错误码应为约束类 1364，而不是权限类 1142")
+                .isInstanceOf(SQLException.class)
+                .satisfies(e -> assertThat(((SQLException) e).getErrorCode())
+                        .as("实际 %d：%s", ((SQLException) e).getErrorCode(), e.getMessage())
+                        .isEqualTo(1364));
+
+        assertDenied("ti_collection", "DELETE FROM ent_enterprise WHERE id = -1");
     }
 
     // ------------------------------------------------------------------

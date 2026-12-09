@@ -61,13 +61,15 @@ public class CourseUpdateSuggestionRepositoryImpl implements CourseUpdateSuggest
         CourseUpdateSuggestion domain = new CourseUpdateSuggestion(po.id, po.courseId, po.proposerId,
                 po.content, po.basis, po.relatedSkillTagId, po.relatedMetricCode);
         // 审批态不是构造参数（构造出来的必然是「待审批」），只能按状态重放：
-        // 已通过 → approve（会校验 approver ≠ proposer，与 CK-57 同口径），已驳回 → reject。
+        // 已通过 → approve，已驳回 → reject。**重放不是审批**，因此传 selfApprovalAllowed=true：
+        // 库里可能已经存在超管自批的行（v3.12 允许），回读时再校验一次会让列表整页 500。
+        // 自批的裁决只在写入路径（Controller → Service → 领域）做一次。
         SuggestionState state = SuggestionState.of(po.status)
                 .orElseThrow(() -> new IllegalStateException("course_update_suggestion.status 取值非法：" + po.status));
         if (state == SuggestionState.APPROVED) {
-            domain.approve(po.approverId);
+            domain.approve(po.approverId, true);
         } else if (state == SuggestionState.REJECTED) {
-            domain.reject(po.approverId, po.rejectReason);
+            domain.reject(po.approverId, po.rejectReason, true);
         }
         return domain;
     }

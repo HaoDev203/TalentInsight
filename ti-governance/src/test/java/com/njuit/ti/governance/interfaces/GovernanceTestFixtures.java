@@ -113,12 +113,15 @@ public class GovernanceTestFixtures {
     public NormalizeService normalizeService(JobTitleRepository jobTitles,
                                              StandardPositionRepository positions,
                                              NormalizeMatcher matcher) {
-        return new NormalizeService(jobTitles, positions, matcher, candidates());
+        // 候选集由服务现查 standardPositionRepository（v4.88），与此处种下的岗位同源。
+        // 不给第 4 个参数是有意的：外部注入候选正是「建议恒为空」那个缺陷的入口（P-72）。
+        return new NormalizeService(jobTitles, positions, matcher);
     }
 
     @Bean
-    public LlmClient llmClient() {
-        // 本段不验证映射建议的生成（那是 3.4.5 的用例），给一个空结果即可；被调用即说明走错了路径
+    public FakeLlmClient llmClient() {
+        // 本段不验证映射建议的生成（那是 3.4.5 的用例），给一个空结果即可；被调用即说明走错了路径。
+        // 返回具体类型而非接口，Controller 测试才能直接注入替身改返回值（4.3.9 的 suggest 用例）。
         return new FakeLlmClient().returning("{\"items\":[]}");
     }
 
@@ -135,18 +138,4 @@ public class GovernanceTestFixtures {
         return new AiCollabJudgeService(positions, samples, llm, 3);
     }
 
-    /**
-     * 归一候选集（别名与关键词没有表，DB-CUT-03 裁掉别名表，由调用方提供基线词表）。
-     *
-     * <p>三个候选覆盖三条匹配路径：精确名 / 别名 / 关键词，与 2.4.3 的用例同一套词。
-     */
-    private static List<NormalizeMatcher.Candidate> candidates() {
-        return List.of(
-                new NormalizeMatcher.Candidate(1L, "Java 开发工程师",
-                        List.of("Java 开发"), List.of("java")),
-                new NormalizeMatcher.Candidate(2L, "前端开发工程师",
-                        List.of("Web 前端"), List.of("前端")),
-                new NormalizeMatcher.Candidate(3L, "数据分析师",
-                        List.of(), List.of("数据分析")));
-    }
 }

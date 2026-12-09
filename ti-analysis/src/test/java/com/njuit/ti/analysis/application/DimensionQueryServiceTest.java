@@ -43,9 +43,9 @@ class DimensionQueryServiceTest {
                 .withPositions(new MetricCalculator.PositionCounts(120, 100, 110))
                 .withPositionDetails(List.of(
                         new PositionDetailRanker.PositionDetail("Java 开发工程师", 60, 20.0, null,
-                                List.of("Java")),
+                                List.of("Java"), List.of("南京", "苏州")),
                         new PositionDetailRanker.PositionDetail("数据分析师", 40, 10.0, null,
-                                List.of("SQL"))));
+                                List.of("SQL"), List.of("南京"))));
         service = new DimensionQueryService(repository);
     }
 

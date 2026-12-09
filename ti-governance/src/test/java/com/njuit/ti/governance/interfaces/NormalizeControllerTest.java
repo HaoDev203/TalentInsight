@@ -76,7 +76,7 @@ class NormalizeControllerTest {
     @Test
     @DisplayName("列表：命中给建议 + 理由，未命中给原因，两者必居其一")
     void pendingCarriesReasonOrSuggestion() throws Exception {
-        jobTitles.insert("Java 开发", 1L);
+        jobTitles.insert("Java 开发工程师", 1L);
         jobTitles.insert("行政专员", 2L);
 
         mockMvc.perform(get("/api/v1/governance/job-titles/pending")
@@ -86,11 +86,15 @@ class NormalizeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.total").value(2))
-                // 第 1 条：别名「Java 开发」命中，理由与目标岗位名都要给
-                .andExpect(jsonPath("$.data.list[0].rawName").value("Java 开发"))
+                // 第 1 条：与库里的标准岗位精确同名，理由与目标岗位名都要给。
+                // 这里刻意不用「Java 开发」这类别名写法：别名/关键词没有列（DB-CUT-03），
+                // 本期只有精确名一级能自动命中；用别名写法断言「有建议」会让本用例
+                // 依赖一份真实运行时不存在的候选（v4.88 订正，见 P-72）。
+                .andExpect(jsonPath("$.data.list[0].rawName").value("Java 开发工程师"))
                 .andExpect(jsonPath("$.data.list[0].suggestions[0].stdPositionId").value("1"))
                 .andExpect(jsonPath("$.data.list[0].suggestions[0].positionName").value("Java 开发工程师"))
-                .andExpect(jsonPath("$.data.list[0].suggestions[0].reason").value("别名「Java 开发」"))
+                .andExpect(jsonPath("$.data.list[0].suggestions[0].reason")
+                        .value(org.hamcrest.Matchers.containsString("精确名")))
                 .andExpect(jsonPath("$.data.list[0].suggestionReason").doesNotExist())
                 // 第 2 条：三级都没命中 → 空建议 + 明确原因，不得硬凑最近项
                 .andExpect(jsonPath("$.data.list[1].suggestions").isEmpty())
@@ -123,7 +127,7 @@ class NormalizeControllerTest {
     @Test
     @DisplayName("确认：写目标岗位与三个留痕字段，方式记「系统建议采纳」")
     void confirmWritesTargetAndTrace() throws Exception {
-        JobTitle pending = jobTitles.insert("Java 开发", 1L);
+        JobTitle pending = jobTitles.insert("Java 开发工程师", 1L);
 
         mockMvc.perform(post("/api/v1/governance/job-titles/" + pending.id() + "/normalize")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -183,6 +187,39 @@ class NormalizeControllerTest {
                         .header("X-User-Data-Scope", ANALYST_SCOPE))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    /**
+     * 下拉数据源（tasks 4.3.7）。这是本轮「页面能否真正操作」的关键一环：
+     * 没有它，建议为空的条目在界面上连一个可选项都渲染不出来。
+     *
+     * <p>同时钉住「只列启用」与「只给三个展示字段」：停用岗不该出现在下拉里
+     * （归过去等于把职位挂到一个不会出现在任何报表中的目标上）。
+     */
+    @Test
+    @DisplayName("标准岗位下拉：只列启用项、带分类，非数据分析员 40301")
+    void listsEnabledStandardPositions() throws Exception {
+        positions.insert(new StandardPosition(null, "停用岗位", PositionCategory.SOFTWARE, null,
+                PositionStatus.DISABLED, PositionCreatedSource.SYSTEM_BASELINE));
+
+        mockMvc.perform(get("/api/v1/governance/std-positions")
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                // setUp 里种了三条启用岗位；停用的那条不得出现
+                .andExpect(jsonPath("$.data.length()").value(3))
+                .andExpect(jsonPath("$.data[?(@.name=='停用岗位')]").isEmpty())
+                .andExpect(jsonPath("$.data[0].id").isNotEmpty())
+                .andExpect(jsonPath("$.data[0].category").value("软件研发"));
+
+        mockMvc.perform(get("/api/v1/governance/std-positions")
+                        .header("X-User-Id", "9")
+                        .header("X-User-Roles", "TEACHER")
+                        .header("X-User-Data-Scope", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
     }
 
     @Test

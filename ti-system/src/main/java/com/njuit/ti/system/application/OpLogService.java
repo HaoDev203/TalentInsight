@@ -40,8 +40,23 @@ public final class OpLogService {
     /** 业务操作留痕（五要素齐备，缺操作人/业务对象由聚合拒绝）。 */
     public void logOperation(Long userId, String username, String bizType, String bizId,
                              String action, String traceId, LogResult result) {
+        logOperation(userId, username, bizType, bizId, action, null, traceId, result);
+    }
+
+    /**
+     * 带变更前后的业务操作留痕（tasks 4.4.18：`detail_json` 存前后值）。
+     *
+     * <p><b>为什么需要这一版。</b>参数变更的审计只有「谁改了哪个键」回答不了「改成了什么」——
+     * 事后追查一次错误配置时，没有 before/after 就只能靠猜。而密钥类字段的 before/after
+     * 必须由调用方**先掩码**再传进来：本方法不认得哪个字段敏感，也不该认得。
+     *
+     * @param detailJson 变更明细（JSON 字符串）；null 表示无明细
+     */
+    public void logOperation(Long userId, String username, String bizType, String bizId,
+                             String action, String detailJson, String traceId, LogResult result) {
         repository.append(new SysOpLog(null, LogEventType.BIZ_OPERATION, userId, username,
-                action, null, bizType, bizId, null, null, null, traceId, result, LocalDateTime.now()));
+                action, null, bizType, bizId, detailJson, null, null, traceId, result,
+                LocalDateTime.now()));
     }
 
     /** 审计员只读查询：最近 N 条，按发生时间倒序（仓储保证）。 */

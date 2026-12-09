@@ -27,8 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li><b>缺依据 → 40001</b>——REQ-25 原话「须附依据」。领域构造器用 IAE 表达，
  *       `CourseUpdateSuggestionService` 把它翻成 40001；**不翻的话全局兜底会报 50000**，
  *       用户填错却看到「服务异常」；</li>
- *   <li><b>自批 → 40301</b>——`CK-57`，领域先拦、库层再拦。接口层不重复判，
- *       否则同一件事会有两个错误码，前端分流随机走错分支；</li>
+ *   <li><b>自批 → 40301</b>——`CK-57`，领域先拦。**v3.12 起超管例外**：超管可审批
+ *       包括自己提交的建议（人类裁决），负责人仍不可；接口层把 `auth.isSuperAdmin()`
+ *       作为「是否允许自批」传给领域，不在这里重复判；</li>
  *   <li><b>审批记录审批人与时间</b>——两者都取自服务端（`AuthContext` 与领域状态转移时刻），
  *       报文里没有这两个字段；前端能传就能伪造「谁在什么时候批的」，留痕（AC-32）随之失效。</li>
  * </ol>
@@ -52,6 +53,9 @@ class CourseUpdateSuggestionControllerTest {
     private static final String LEADER_ID = "5";
     private static final String LEADER_ROLES = "MAJOR_LEADER";
     private static final String LEADER_SCOPE = "ALL";
+    private static final String ADMIN_ID = "1";
+    private static final String ADMIN_ROLES = "SYS_ADMIN";
+    private static final String ADMIN_SCOPE = "ALL";
 
     @Autowired
     private MockMvc mockMvc;
@@ -103,7 +107,7 @@ class CourseUpdateSuggestionControllerTest {
     }
 
     @Test
-    @DisplayName("审批：自批 40301（CK-57），不写审批人")
+    @DisplayName("审批：负责人自批仍 40301（v3.12 只放超管），不写审批人")
     void rejectsSelfApproval() throws Exception {
         long suggestionId = submit("教师自己的建议", "依据：本学期实验课反馈");
 
@@ -124,6 +128,39 @@ class CourseUpdateSuggestionControllerTest {
                 .andExpect(jsonPath("$.data[0].status").value("待审批"))
                 // 审批被拒时不留半个审批痕迹：approverId 仍为 null（字段保留，不剔除）
                 .andExpect(jsonPath("$.data[0].approverId").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("审批：超管可审批自己提交的建议（v3.12），审批人=提交人也要留痕")
+    void allowsSuperAdminSelfApproval() throws Exception {
+        mockMvc.perform(post("/api/v1/resource/course-suggestions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"courseId":1,"content":"超管自己的建议","basis":"v3.12 人类裁决"}
+                                """)
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk());
+
+        long suggestionId = repository.find(null, null).get(0).id();
+
+        mockMvc.perform(post("/api/v1/resource/course-suggestions/" + suggestionId + "/review")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"approve\"}")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(status().isOk());
+
+        // 留痕照旧：approverId 与 proposerId 都是 1，不因为「同一个人」就抹掉审批记录
+        mockMvc.perform(get("/api/v1/resource/course-suggestions")
+                        .header("X-User-Id", ADMIN_ID)
+                        .header("X-User-Roles", ADMIN_ROLES)
+                        .header("X-User-Data-Scope", ADMIN_SCOPE))
+                .andExpect(jsonPath("$.data[0].status").value("已通过"))
+                .andExpect(jsonPath("$.data[0].proposerId").value(1))
+                .andExpect(jsonPath("$.data[0].approverId").value(1));
     }
 
     @Test

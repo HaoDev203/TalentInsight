@@ -42,4 +42,19 @@ public interface KnowledgePointRepository {
      * <p>调用方：tasks 3.6.4 `KnowledgePointService`。
      */
     KnowledgePoint save(KnowledgePoint knowledgePoint);
+
+    /**
+     * 把某课程下的技能点全部软删（tasks 4.5.9；AC-74）。
+     *
+     * <p>**必须是软删**：`knowledge_point` 是历史课程更新建议与案例关联的锚点，
+     * 且运行账号对它只有 `SELECT / INSERT / UPDATE`（`V3` §F、`D-41`）。
+     *
+     * <p>**必须是级联**：删了课程却留着技能点，它们会继续被 {@link #findAll()} 算进
+     * 覆盖率的分母，而界面上已经没有入口能维护它们——覆盖率于是永远到不了 100%，
+     * 且没人找得到原因。`kp_skill_tag` 不用跟着置位：视图与实现侧的标签读取都按
+     * 「技能点未删」过滤，孤儿关联行查不出来。
+     *
+     * @return 受影响的技能点数（调用方据此可判断是否留下孤儿，也可只做日志）
+     */
+    int softDeleteByCourse(long courseId);
 }

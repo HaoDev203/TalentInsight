@@ -30,6 +30,8 @@ public final class ImportTemplateColumns {
      * <p>标准表头自己也列进来：模板里直接写「职位名称」时就该命中，
      * 不能因为「那是标准写法所以不用配」而落到人工映射。
      * 三处刻意安排了别名，供 5.3.1 的「三类表头别名各一例」验证。
+     * 2026-12-06 补 `experience` 的「经验」：这是模板里最常见的短写法，缺了会让
+     * 整整一列落到「待人工」——字段映射建议的价值正是把这些列一次性认出来。
      */
     public static final Map<String, List<String>> HEADER_ALIASES = Map.ofEntries(
             Map.entry("titleNameRaw", List.of("职位名称", "岗位名称", "招聘职位")),
@@ -41,13 +43,25 @@ public final class ImportTemplateColumns {
             Map.entry("salaryMin", List.of("薪资下限", "最低薪资")),
             Map.entry("salaryMax", List.of("薪资上限", "最高薪资")),
             Map.entry("education", List.of("学历要求", "学历")),
-            Map.entry("experience", List.of("经验要求", "工作经验")),
+            Map.entry("experience", List.of("经验要求", "工作经验", "经验")),
             Map.entry("jdText", List.of("职位描述", "岗位职责", "JD")),
             Map.entry("originalPublishTime", List.of("发布时间", "发布日期")));
 
     /** 模板必填列：缺任何一列，整批在格式级就失败（与逐行缺失区分）。 */
     public static final Set<String> REQUIRED_FIELDS =
             Set.of("titleNameRaw", "enterpriseNameRaw", "workCity");
+
+    /**
+     * 由**服务端补齐**、不参与字段映射的系统列。
+     *
+     * <p>{@code 来源渠道} 与 {@code 采集时间} 是来源三要素（BI-01）的一部分，由受理接口
+     * 与解析编排统一写入（{@code ImportJobRunner#withProvenance}），**不采信表里的值**——
+     * 否则用户随手写个渠道就能改写数据血缘。模板里保留这两列只为「导出后可原样回填」。
+     *
+     * <p>所以它们不是「无法识别的表头」：{@code FieldMappingSuggestService} 若把它们当未识别，
+     * 每次对标准模板出建议都会白调一次模型。映射面板也不该让用户配它们。
+     */
+    public static final Set<String> SERVER_FILLED_FIELDS = Set.of("sourceChannel", "collectTime");
 
     /** 模板列的展示顺序（LinkedHashMap 的 key 顺序即列序）。 */
     public static final List<String> ORDER = List.of(
@@ -74,8 +88,8 @@ public final class ImportTemplateColumns {
             Map.entry("salaryMin", "薪资下限，整数；与上限必须成对填写"),
             Map.entry("salaryMax", "薪资上限，整数；不得小于下限"),
             Map.entry("education", "学历要求；无法识别的取值会被拒收，缺失留空"),
-            Map.entry("experience", "经验要求；无法识别的取值会被拒收，缺失留空"),
-            Map.entry("jdText", "岗位描述正文"));
+            Map.entry("experience", "经验要求；取值 不限 / 1 年以下 / 1–3 年 / 3–5 年 / 5 年以上（连字符与空格写法会自动归一，如 3-5年、5年以上）；其余取值拒收，缺失留空"),
+            Map.entry("jdText", "岗位描述正文；入库必需——缺失的行会被逐行拒收（原因「原始 JD 文本不能为空」）"));
 
     /** 系统列 → 示例值（模板示例行，且能被解析器原样读回）。 */
     public static final Map<String, String> EXAMPLES = Map.ofEntries(
@@ -91,7 +105,7 @@ public final class ImportTemplateColumns {
             Map.entry("salaryMin", "12000"),
             Map.entry("salaryMax", "18000"),
             Map.entry("education", "本科"),
-            Map.entry("experience", "3-5年"),
+            Map.entry("experience", "3–5 年"),
             Map.entry("jdText", "负责后端服务开发与维护"));
 
     /** 系统列 → 标准表头（说明 sheet 与模板表头行共用）。 */

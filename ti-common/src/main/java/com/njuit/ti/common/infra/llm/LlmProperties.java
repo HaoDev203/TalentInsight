@@ -16,6 +16,15 @@ public class LlmProperties {
     private String baseUrl = "";
 
     /**
+     * 总开关（v3.0 新增，REQ-47）。默认 {@code true}：老部署没有这个键时行为不变。
+     *
+     * <p>{@code false} 时客户端**在发请求前**直接降级——不是「配了但慢」，是「明确不该调」。
+     * 页面上的「停用」必须真的停机，不能用清空地址来模拟：清空地址的表达是「没配」，
+     * 与「配好了但暂时停用」是两件事，运维排障时要能分辨。
+     */
+    private boolean enabled = true;
+
+    /**
      * 模型名（如 {@code deepseek-chat}、{@code qwen2.5:7b}）。
      *
      * <p>OpenAI 兼容接口的 {@code model} 是必填项，缺了连请求都构造不出来。
@@ -53,6 +62,8 @@ public class LlmProperties {
 
     public String getBaseUrl() { return baseUrl; }
     public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
     public String getModel() { return model; }
     public void setModel(String model) { this.model = model; }
     public String getApiKey() { return apiKey; }

@@ -30,6 +30,7 @@ import com.njuit.ti.analysis.domain.port.FakeCourseCoverageReader;
 import com.njuit.ti.analysis.domain.port.FakeCooccurrenceReader;
 import com.njuit.ti.analysis.domain.port.FakeCurriculumGapCache;
 import com.njuit.ti.analysis.domain.port.FakeDemandTagSource;
+import com.njuit.ti.analysis.domain.port.FakeFilterOptionReader;
 import com.njuit.ti.analysis.domain.port.FakePendingExtractReader;
 import com.njuit.ti.analysis.domain.port.FakeSkillExtractStateWriter;
 import com.njuit.ti.analysis.domain.port.FakeSkillTagReader;
@@ -68,6 +69,12 @@ public class AnalysisTestFixtures {
     @Bean
     public InMemoryMetricQueryRepository metricQueryRepository() {
         return new InMemoryMetricQueryRepository();
+    }
+
+    /** 4.4.20/4.4.21：看板筛选栏三组下拉的数据源替身（生产实现是 `@Profile("!test")`）。 */
+    @Bean
+    public FakeFilterOptionReader filterOptionReader() {
+        return new FakeFilterOptionReader();
     }
 
     // --- 4.4.3/4.4.4 多维查询、区域下钻、趋势：三个服务共用同一个取数端口 ---

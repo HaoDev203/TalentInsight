@@ -72,7 +72,7 @@ class CourseUpdateSuggestionServiceTest {
     void approveRecordsApproverAndTime() {
         long id = submit("建议增加云原生课程", "MET-02 缺口").id();
 
-        CourseUpdateSuggestion reviewed = service.approve(id, 9L);
+        CourseUpdateSuggestion reviewed = service.approve(id, 9L, false);
 
         assertThat(reviewed.status()).isEqualTo(SuggestionState.APPROVED);
         assertThat(reviewed.approverId()).isEqualTo(9L);
@@ -87,13 +87,13 @@ class CourseUpdateSuggestionServiceTest {
     void rejectRequiresReasonAndPersists() {
         long id = submit("建议增加云原生课程", "MET-02 缺口").id();
 
-        assertThatThrownBy(() -> service.reject(id, 9L, "  "))
+        assertThatThrownBy(() -> service.reject(id, 9L, "  ", false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PARAM_INVALID)
                 .hasMessageContaining("理由");
         assertThat(repository.findById(id).orElseThrow().status()).isEqualTo(SuggestionState.PENDING);
 
-        CourseUpdateSuggestion rejected = service.reject(id, 9L, "与现有课程重复");
+        CourseUpdateSuggestion rejected = service.reject(id, 9L, "与现有课程重复", false);
         assertThat(rejected.status()).isEqualTo(SuggestionState.REJECTED);
         assertThat(rejected.rejectReason()).isEqualTo("与现有课程重复");
         assertThat(repository.findById(id)).get()
@@ -106,10 +106,10 @@ class CourseUpdateSuggestionServiceTest {
     void selfApprovalRejected() {
         long id = submit("建议增加云原生课程", "MET-02 缺口").id();
 
-        assertThatThrownBy(() -> service.approve(id, 88L))
+        assertThatThrownBy(() -> service.approve(id, 88L, false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NO_PERMISSION);
-        assertThatThrownBy(() -> service.reject(id, 88L, "不同意"))
+        assertThatThrownBy(() -> service.reject(id, 88L, "不同意", false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NO_PERMISSION);
         // 被拒后仍是待审批，且没有写入半个审批人
@@ -119,12 +119,26 @@ class CourseUpdateSuggestionServiceTest {
     }
 
     @Test
+    @DisplayName("超管自批：selfApprovalAllowed=true 时通过并记录审批人（v3.12）")
+    void selfApprovalAllowedForSuperAdmin() {
+        long id = submit("建议增加云原生课程", "MET-02 缺口").id();
+
+        CourseUpdateSuggestion approved = service.approve(id, 88L, true);
+        assertThat(approved.status()).isEqualTo(SuggestionState.APPROVED);
+        assertThat(approved.approverId()).isEqualTo(88L);
+        // 审批留痕照旧（AC-32）：审批人与提交人相同这件事本身要记下来
+        assertThat(repository.findById(id)).get()
+                .extracting(CourseUpdateSuggestion::proposerId, CourseUpdateSuggestion::approverId)
+                .containsExactly(88L, 88L);
+    }
+
+    @Test
     @DisplayName("终态不可改判：重复审批 40901")
     void terminalStateCannotBeRedecided() {
         long id = submit("建议增加云原生课程", "MET-02 缺口").id();
-        service.approve(id, 9L);
+        service.approve(id, 9L, false);
 
-        assertThatThrownBy(() -> service.reject(id, 10L, "改主意了"))
+        assertThatThrownBy(() -> service.reject(id, 10L, "改主意了", false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STATE_CONFLICT);
         assertThat(repository.findById(id).orElseThrow().status()).isEqualTo(SuggestionState.APPROVED);
@@ -133,10 +147,10 @@ class CourseUpdateSuggestionServiceTest {
     @Test
     @DisplayName("建议不存在：40401，不静默当成审批成功")
     void unknownSuggestionRejected() {
-        assertThatThrownBy(() -> service.approve(9999L, 9L))
+        assertThatThrownBy(() -> service.approve(9999L, 9L, false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);
-        assertThatThrownBy(() -> service.reject(9999L, 9L, "理由"))
+        assertThatThrownBy(() -> service.reject(9999L, 9L, "理由", false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);
     }

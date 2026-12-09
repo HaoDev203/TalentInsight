@@ -120,7 +120,7 @@ class InMemoryRepositoryContractTest {
                     new InMemoryCourseUpdateSuggestionRepository();
             CourseUpdateSuggestion saved = repository.save(suggestion());
 
-            saved.approve(99L);
+            saved.approve(99L, false);
             repository.save(saved);
 
             CourseUpdateSuggestion reloaded = repository.findById(saved.id()).orElseThrow();

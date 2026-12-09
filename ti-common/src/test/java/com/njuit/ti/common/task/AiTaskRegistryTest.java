@@ -7,7 +7,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -169,6 +171,40 @@ class AiTaskRegistryTest {
             clock.plus(Duration.ofMinutes(11));
             assertThat(registry.snapshot(taskId)).isEmpty();
             assertThat(registry.result(taskId)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("用量埋点的任务号：任务线程内可见，成功与失败都带号，复用线程不带旧号")
+    void taskIdIsScopedToWorkerThread() {
+        // 1 线程 = 三个任务必然复用同一线程，这正是「finally 漏 clear」会暴露的场景
+        try (AiTaskRegistry registry = registry(1, 2)) {
+            List<String[]> seen = new CopyOnWriteArrayList<>();
+
+            String first = registry.submit("CURRICULUM_GAP", progress -> {
+                seen.add(new String[]{"first", AiTaskContext.current()});
+                return "a";
+            });
+            awaitTerminal(registry, first);
+
+            // 失败路径同样要带号：降级记录（如 ConnectException）正是最需要任务号的那类行
+            String failing = registry.submit("CURRICULUM_GAP", progress -> {
+                seen.add(new String[]{"failing", AiTaskContext.current()});
+                throw new IllegalStateException("模型调用失败");
+            });
+            awaitTerminal(registry, failing);
+
+            String second = registry.submit("EXTRACT", progress -> {
+                seen.add(new String[]{"second", AiTaskContext.current()});
+                return "b";
+            });
+            awaitTerminal(registry, second);
+
+            assertThat(seen).hasSize(3);
+            assertThat(seen.get(0)[1]).isEqualTo(first);
+            assertThat(seen.get(1)[1]).isEqualTo(failing);
+            // 若 finally 只清 TraceContext 不清 AiTaskContext，这里会读到 failing 的号
+            assertThat(seen.get(2)[1]).isEqualTo(second);
         }
     }
 

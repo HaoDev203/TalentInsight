@@ -4,16 +4,20 @@ import com.njuit.ti.common.enums.RoleCode;
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.security.AuthContext;
 import com.njuit.ti.common.security.AuthHeaders;
+import com.njuit.ti.common.trace.TraceContext;
 import com.njuit.ti.common.web.ApiResponse;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.system.application.AuthService;
 import com.njuit.ti.system.application.AuthService.LoginResult;
+import com.njuit.ti.system.application.PasswordChangeService;
+import com.njuit.ti.system.interfaces.dto.ChangePasswordRequest;
 import com.njuit.ti.system.interfaces.dto.LoginRequest;
 import com.njuit.ti.system.interfaces.dto.LoginResponse;
 import com.njuit.ti.system.interfaces.dto.MeResponse;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,9 +46,11 @@ import java.util.Set;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordChangeService passwordService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, PasswordChangeService passwordService) {
         this.authService = authService;
+        this.passwordService = passwordService;
     }
 
     /**
@@ -74,6 +80,31 @@ public class AuthController {
                 context.userId(),
                 codes(context.roles()),
                 context.dataScope().code()));
+    }
+
+    /**
+     * 本人改密（REQ-51、AC-76/77、plan 6.2）。
+     *
+     * <p><b>身份只从 {@link AuthContext} 取</b>：网关注入的 {@code X-User-Id} 是唯一来源，
+     * 报文里即便带了 {@code userId} 也无处落脚（{@link ChangePasswordRequest} 没有这个字段）。
+     * 少这一个字段，「改别人密码」这条越权路径就不存在——而不是靠实现里记得多判一次。
+     *
+     * <p><b>为什么不设角色闸门</b>：六类角色都要能改自己的密码（plan 7.4 的 `/profile` 六角色可达）。
+     * 这里唯一的前置条件是「有身份」——缺身份头时 {@link AuthContext} 的解析器已抛 {@code 40301}，
+     * 请求进不到本方法。
+     *
+     * <p><b>成功后不回令牌</b>：改密不改变角色与数据范围，签一个新令牌既无必要，
+     * 又会让人误以为「旧令牌已被吊销」——本系统没有吊销表（P-99）。
+     */
+    @PutMapping("/password")
+    public ApiResponse<Void> changePassword(AuthContext auth,
+                                            @RequestBody(required = false) ChangePasswordRequest request) {
+        if (request == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "改密报文不能为空（原密码与新口令必填）");
+        }
+        passwordService.change(auth.userId(), request.oldPassword(), request.newPassword(),
+                TraceContext.current());
+        return ApiResponse.ok();
     }
 
     /** 契约里的角色是英文常量（进 {@code @PreAuthorize} 与前端分支），不写中文名。 */

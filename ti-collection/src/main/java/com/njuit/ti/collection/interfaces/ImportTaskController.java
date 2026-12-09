@@ -1,6 +1,8 @@
 package com.njuit.ti.collection.interfaces;
 
 import com.njuit.ti.collection.application.FieldMappingService;
+import com.njuit.ti.collection.application.FieldMappingSuggestService;
+import com.njuit.ti.collection.application.ImportJobLauncher;
 import com.njuit.ti.collection.application.ImportTaskService;
 import com.njuit.ti.collection.application.ImportUploadService;
 import com.njuit.ti.collection.domain.FieldMapping;
@@ -8,9 +10,11 @@ import com.njuit.ti.collection.domain.ImportRowResult;
 import com.njuit.ti.collection.domain.ImportTask;
 import com.njuit.ti.collection.domain.repository.ImportRowResultRepository;
 import com.njuit.ti.collection.interfaces.dto.FieldMappingRequest;
+import com.njuit.ti.collection.interfaces.dto.FieldMappingSuggestionVO;
 import com.njuit.ti.collection.interfaces.dto.ImportRowResultVO;
 import com.njuit.ti.collection.interfaces.dto.ImportTaskCreateResponse;
 import com.njuit.ti.collection.interfaces.dto.ImportTaskVO;
+import com.njuit.ti.common.enums.Province;
 import com.njuit.ti.common.enums.RoleCode;
 import com.njuit.ti.common.enums.RowResult;
 import com.njuit.ti.common.enums.SourceChannel;
@@ -20,6 +24,7 @@ import com.njuit.ti.common.web.ApiResponse;
 import com.njuit.ti.common.web.ErrorCode;
 import com.njuit.ti.common.web.PageQuery;
 import com.njuit.ti.common.web.PageResult;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -55,15 +60,21 @@ public class ImportTaskController {
     private final ImportUploadService uploadService;
     private final FieldMappingService fieldMappingService;
     private final ImportRowResultRepository rowResults;
+    private final ObjectProvider<ImportJobLauncher> jobLauncher;
+    private final FieldMappingSuggestService suggestService;
 
     public ImportTaskController(ImportTaskService taskService,
                                 ImportUploadService uploadService,
                                 FieldMappingService fieldMappingService,
-                                ImportRowResultRepository rowResults) {
+                                ImportRowResultRepository rowResults,
+                                ObjectProvider<ImportJobLauncher> jobLauncher,
+                                FieldMappingSuggestService suggestService) {
         this.taskService = taskService;
         this.uploadService = uploadService;
         this.fieldMappingService = fieldMappingService;
         this.rowResults = rowResults;
+        this.jobLauncher = jobLauncher;
+        this.suggestService = suggestService;
     }
 
     /**
@@ -108,6 +119,33 @@ public class ImportTaskController {
     }
 
     /**
+     * 给出字段映射建议（**T-05**，ai-prompts §5；tasks 6.5.4）。
+     *
+     * <p><b>为什么是 POST 而不是 GET</b>：这一次调用会真的发一次模型请求、消耗额度，
+     * 且结果不是幂等资源（同一个文件两次调用，模型给出的理由可能不同）。用 GET 会被
+     * 浏览器/网关缓存、也会被任何一次页面刷新重复触发——额度就这么花掉了。
+     *
+     * <p><b>建议不推进状态</b>：本端点不改变任务状态、不写 `imp_row_result`。
+     * 映射是人工确认项，用户不点「确认映射」（{@link #fieldMap}）就什么都不发生，
+     * 因此它可以在向导里被反复调用。
+     *
+     * <p><b>权限与另外四个端点一致</b>：spec 4.4 矩阵里「数据导入与批次受理」只有数据分析员为 ●。
+     */
+    @PostMapping("/{id}/field-map/suggest")
+    public ApiResponse<FieldMappingSuggestionVO> suggestFieldMap(AuthContext auth, @PathVariable long id) {
+        auth.requireAnyRole(RoleCode.DATA_ANALYST);
+        FieldMappingSuggestService.SuggestionBatch batch = suggestService.suggest(id);
+        List<FieldMappingSuggestionVO.Suggestion> suggestions = new ArrayList<>();
+        for (FieldMappingSuggestService.Suggestion suggestion : batch.suggestions()) {
+            suggestions.add(new FieldMappingSuggestionVO.Suggestion(
+                    suggestion.sourceColumn(), suggestion.targetField(), suggestion.matchType(),
+                    suggestion.confidence(), suggestion.reason()));
+        }
+        return ApiResponse.ok(new FieldMappingSuggestionVO(
+                suggestions, batch.unrecognized(), batch.modelReason(), batch.cities()));
+    }
+
+    /**
      * 提交字段映射（人工确认项）。
      *
      * <p>`imp_field_map` 已裁撤（DB-CUT-02），映射不落库、只用于本次流程并推进状态；
@@ -120,6 +158,7 @@ public class ImportTaskController {
         if (request == null || request.mappings() == null || request.mappings().isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "请提交字段映射");
         }
+        String enterpriseProvince = requireProvince(request.enterpriseProvince());
         Map<String, String> view = new LinkedHashMap<>();
         for (FieldMappingRequest.Mapping mapping : request.mappings()) {
             if (mapping == null || mapping.targetField() == null || mapping.targetField().isBlank()) {
@@ -141,6 +180,12 @@ public class ImportTaskController {
             }
         }
         ImportTask advanced = fieldMappingService.confirm(id, mapping);
+        // 确认映射即启动解析（plan 5.1 六步的第 2 步之后全在后台跑）。
+        // 取不到实现时（契约测试上下文没有文件存储）只推进状态，不假装解析过。
+        ImportJobLauncher launcher = jobLauncher.getIfAvailable();
+        if (launcher != null) {
+            launcher.launch(advanced.id(), enterpriseProvince);
+        }
         return ApiResponse.ok(toVO(taskService.progress(advanced.id()), advanced.id()));
     }
 
@@ -167,7 +212,7 @@ public class ImportTaskController {
                 continue;
             }
             all.add(new ImportRowResultVO(row.rowNo(), row.result().code(),
-                    row.errorField(), row.errorMessage()));
+                    row.errorField(), row.errorMessage(), row.tagNames(), row.tagError()));
         }
         int from = (int) Math.min(query.offset(), all.size());
         int to = Math.min(from + query.size(), all.size());
@@ -181,6 +226,29 @@ public class ImportTaskController {
             }
         }
         throw new BusinessException(ErrorCode.PARAM_INVALID, "未知行结果状态：%s", status);
+    }
+
+    /**
+     * 校验「企业省份」并回填成标准简称。
+     *
+     * <p><b>为什么在这里拦</b>：省份是建档的前置常量（P-42 裁决），一旦为空或写成「江苏省」
+     * 就会在后台线程里逐行失败——那时用户已经离开映射页面，只看到满屏「建档失败」，
+     * 却不知道是自己省份选错了。前移到提交映射这一步，错误与操作在同一屏。
+     *
+     * <p>**不用 `Province.of` 的异常直接上抛**：它的消息是给日志看的（「不是中国大陆省级行政区」），
+     * 界面需要的是「该怎么改」。
+     */
+    private static String requireProvince(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID,
+                    "请选择企业所在省份：导入时对未建档企业要按「省份 + 城市」建档，省份不能为空");
+        }
+        try {
+            return Province.of(raw.trim()).code();
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID,
+                    "企业省份「%s」不是省级行政区：请选 31 省简称（如「江苏」），不要带「省/市」", raw.trim());
+        }
     }
 
     private static ImportTaskVO toVO(ImportTaskService.Progress progress, long taskId) {

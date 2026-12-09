@@ -1,5 +1,6 @@
 package com.njuit.ti.analysis.interfaces;
 
+import com.njuit.ti.analysis.domain.metric.MetricCalculator;
 import com.njuit.ti.analysis.domain.metric.MetricCode;
 import com.njuit.ti.analysis.domain.repository.InMemoryMetricQueryRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,6 +12,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -195,5 +198,57 @@ class MetricControllerTest {
                         .header("X-User-Roles", "SYS_ADMIN")
                         .header("X-User-Data-Scope", "ALL"))
                 .andExpect(status().isOk());
+    }
+
+    /**
+     * plan v0.68 / tasks 4.4.22：看板筛选栏补上企业 / 技能选项后立刻暴露的第二处欠账。
+     *
+     * <p>{@code batch} 原先只声明 {@code region} / {@code positionId}，前端也没传企业与技能。
+     * Spring 对**未声明的 query 参数静默忽略**，于是「选了企业、六张卡还是全库数字」——
+     * 接口 200、页面不报错，只有数字对不上，比空下拉更难发现。
+     *
+     * <p>断言的是「筛选对象带上了两个条件」，而不是数值随条件变化：这个替身**不解析筛选**
+     * （见 {@code InMemoryMetricQueryRepository} 类注释），拿它的固定返回值反推筛选生效，
+     * 等于让用例证明一个它没有实现的行为。真正的按维度取数在 SQL 侧，由 5.8 集成回归对拍。
+     */
+    @Test
+    @DisplayName("batch 带 enterpriseId / tagId：条件透传，MET-04 / MET-10 显式不可计算")
+    void carriesEnterpriseAndTagFilters() throws Exception {
+        repository.withPositions(new MetricCalculator.PositionCounts(9, 0, 9));
+
+        mockMvc.perform(get("/api/v1/analysis/metrics/batch?" + WINDOW + "&enterpriseId=4&tagId=39")
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isOk())
+                // 有意义的指标照常出数
+                .andExpect(jsonPath("$.data.metrics['MET-01'].value").value(9.0))
+                // 两项全库口径指标：不用上一维度的旧数字冒充筛选结果
+                .andExpect(jsonPath("$.data.metrics['MET-04'].value").value(nullValue()))
+                .andExpect(jsonPath("$.data.metrics['MET-04'].reason").value(containsString("全库口径")))
+                .andExpect(jsonPath("$.data.metrics['MET-10'].value").value(nullValue()))
+                .andExpect(jsonPath("$.data.metrics['MET-10'].reason").value(containsString("全库口径")));
+
+        assertThat(repository.lastFilter().enterpriseId()).isEqualTo(4L);
+        assertThat(repository.lastFilter().skillTagId()).isEqualTo(39L);
+    }
+
+    /**
+     * 单项端点也要接：一个端点筛了、另一个静默丢参数，是最坏的一种分叉——
+     * 两个入口读同一份数据却给出不同结论，谁也不知道该信哪个。
+     */
+    @Test
+    @DisplayName("单项端点同样接受 enterpriseId，与 batch 同一套筛选装配")
+    void singleMetricCarriesEnterpriseFilter() throws Exception {
+        repository.withPositions(new MetricCalculator.PositionCounts(9, 0, 9));
+
+        mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?" + WINDOW + "&enterpriseId=4")
+                        .header("X-User-Id", ANALYST_ID)
+                        .header("X-User-Roles", ANALYST_ROLES)
+                        .header("X-User-Data-Scope", ANALYST_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.value").value(9.0));
+
+        assertThat(repository.lastFilter().enterpriseId()).isEqualTo(4L);
     }
 }

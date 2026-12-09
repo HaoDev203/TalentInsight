@@ -38,24 +38,38 @@ class CourseUpdateSuggestionTest {
     @DisplayName("审批人不得等于提交人，通过与驳回都拦（CK-57）")
     void selfApprovalRejected() {
         CourseUpdateSuggestion selfApprove = suggestion("建议增加云原生课程", "依据");
-        assertThatThrownBy(() -> selfApprove.approve(88L))
+        assertThatThrownBy(() -> selfApprove.approve(88L, false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NO_PERMISSION);
         assertThat(selfApprove.status()).isEqualTo(SuggestionState.PENDING);
 
         CourseUpdateSuggestion selfReject = suggestion("建议增加云原生课程", "依据");
-        assertThatThrownBy(() -> selfReject.reject(88L, "不同意"))
+        assertThatThrownBy(() -> selfReject.reject(88L, "不同意", false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NO_PERMISSION);
+    }
+
+    @Test
+    @DisplayName("超管可审批自己提交的建议（v3.12：自批许可由调用方给出）")
+    void selfApprovalAllowedWhenPermitted() {
+        CourseUpdateSuggestion approved = suggestion("建议增加云原生课程", "依据");
+        approved.approve(88L, true);
+        assertThat(approved.status()).isEqualTo(SuggestionState.APPROVED);
+        assertThat(approved.approverId()).isEqualTo(88L);
+
+        CourseUpdateSuggestion rejected = suggestion("建议增加云原生课程", "依据");
+        rejected.reject(88L, "自己撤回", true);
+        assertThat(rejected.status()).isEqualTo(SuggestionState.REJECTED);
+        assertThat(rejected.approverId()).isEqualTo(88L);
     }
 
     @Test
     @DisplayName("状态只能前进：已通过不可改判、待审批不可跳过审批人")
     void stateOnlyMovesForward() {
         CourseUpdateSuggestion approved = suggestion("建议增加云原生课程", "依据");
-        approved.approve(9L);
+        approved.approve(9L, false);
 
-        assertThatThrownBy(() -> approved.reject(9L, "改主意了"))
+        assertThatThrownBy(() -> approved.reject(9L, "改主意了", false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STATE_CONFLICT);
         assertThat(approved.status()).isEqualTo(SuggestionState.APPROVED);
@@ -65,15 +79,15 @@ class CourseUpdateSuggestionTest {
     @DisplayName("通过写审批人与时间、不写驳回理由；驳回必须给理由（CK-58）")
     void approvalTrail() {
         CourseUpdateSuggestion approved = suggestion("建议增加云原生课程", "依据");
-        approved.approve(9L);
+        approved.approve(9L, false);
         assertThat(approved.approverId()).isEqualTo(9L);
         assertThat(approved.approvedAt()).isNotNull();
         assertThat(approved.rejectReason()).isNull();
 
         CourseUpdateSuggestion rejected = suggestion("建议增加云原生课程", "依据");
-        assertThatThrownBy(() -> rejected.reject(9L, "  "))
+        assertThatThrownBy(() -> rejected.reject(9L, "  ", false))
                 .isInstanceOf(IllegalArgumentException.class);
-        rejected.reject(9L, "与现有课程重复");
+        rejected.reject(9L, "与现有课程重复", false);
         assertThat(rejected.status()).isEqualTo(SuggestionState.REJECTED);
         assertThat(rejected.rejectReason()).isEqualTo("与现有课程重复");
     }
@@ -82,8 +96,8 @@ class CourseUpdateSuggestionTest {
     @DisplayName("同一建议不可重复审批")
     void doubleDecisionRejected() {
         CourseUpdateSuggestion suggestion = suggestion("建议增加云原生课程", "依据");
-        suggestion.approve(9L);
-        assertThatThrownBy(() -> suggestion.approve(10L))
+        suggestion.approve(9L, false);
+        assertThatThrownBy(() -> suggestion.approve(10L, false))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STATE_CONFLICT);
     }

@@ -227,6 +227,6 @@ class InMemoryRepositoryContractTest {
 
     private static com.njuit.ti.analysis.domain.metric.PositionDetailRanker.PositionDetail detail(String name) {
         return new com.njuit.ti.analysis.domain.metric.PositionDetailRanker.PositionDetail(
-                name, 10, 5.0, null, List.of("Java"));
+                name, 10, 5.0, null, List.of("Java"), List.of("南京"));
     }
 }

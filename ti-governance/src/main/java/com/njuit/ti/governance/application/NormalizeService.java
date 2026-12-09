@@ -35,8 +35,13 @@ import java.util.List;
  * <p><b>不校验目标岗位是否启用。</b>spec 附录 B.2 写着停用岗「不参与排行，但历史数据仍可查」，
  * 归一正是让历史帖子挂上岗位的动作；拒绝停用岗会让停用前采集的职位永远归不了类。
  *
- * <p><b>候选集由构造注入。</b>别名与关键词没有表（db-design DB-CUT-03 裁掉别名表），
- * 本期按 {@link NormalizeMatcher} 的约定由调用方提供基线词表；本类不假定它落在哪张表。
+ * <p><b>候选集在每次取建议时从标准岗位库现查</b>（v4.88，P-72 部分关闭）。此前由装配处
+ * 注入 {@code List.of()}，于是三级匹配的输入恒为空、建议恒为空，界面又在「无建议」时
+ * 不渲染任何选择控件——待归一队列从「给不出建议」退化成「一条也确认不了」。现改为
+ * 读 {@link StandardPositionRepository#findAllEnabled()}：标准岗位在运行期新增或停用后
+ * 立刻反映到下拉与建议里，不需要重启（快照式注入的失效方式最容易被当成 bug：
+ * 「刚建的岗位下拉里没有」）。别名与关键词仍无列（DB-CUT-03 裁掉别名表），故本期只有
+ * **精确名**一级能自动命中，其余仍需人工在下拉里指定——这恰好是 D-11 要求的形态。
  *
  * <p>对应 tasks 3.2.2。
  */
@@ -48,14 +53,12 @@ public final class NormalizeService {
     private final JobTitleRepository jobTitles;
     private final StandardPositionRepository positions;
     private final NormalizeMatcher matcher;
-    private final List<NormalizeMatcher.Candidate> candidates;
 
     public NormalizeService(JobTitleRepository jobTitles, StandardPositionRepository positions,
-                            NormalizeMatcher matcher, List<NormalizeMatcher.Candidate> candidates) {
+                            NormalizeMatcher matcher) {
         this.jobTitles = requireArg(jobTitles, "企业职位仓储不能为空");
         this.positions = requireArg(positions, "标准岗位仓储不能为空");
         this.matcher = requireArg(matcher, "归一匹配器不能为空");
-        this.candidates = List.copyOf(requireArg(candidates, "候选岗位集不能为空（无候选请给空列表）"));
     }
 
     /**
@@ -75,6 +78,9 @@ public final class NormalizeService {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "待归一取数条数必须为正：" + limit);
         }
         PageSlice<JobTitle> page = jobTitles.findPendingNormalize(keyword, offset, limit);
+        // 候选集每页取一次，不在循环里查：一页 20 条职位 × 11 个岗位会变成 20 次同一条 SQL，
+        // 而这里要的只是「本页共用一个候选快照」——同一页内换了岗位也没有意义。
+        List<NormalizeMatcher.Candidate> candidates = candidates();
         List<PendingSuggestion> result = new ArrayList<>(page.items().size());
         for (JobTitle title : page.items()) {
             List<NormalizeMatcher.Match> matches = matcher.suggest(title.rawName(), candidates);
@@ -115,8 +121,21 @@ public final class NormalizeService {
     }
 
     private boolean takesTopSuggestion(JobTitle title, long stdPositionId) {
-        List<NormalizeMatcher.Match> matches = matcher.suggest(title.rawName(), candidates);
+        List<NormalizeMatcher.Match> matches = matcher.suggest(title.rawName(), candidates());
         return !matches.isEmpty() && matches.get(0).positionId() == stdPositionId;
+    }
+
+    /**
+     * 把启用中的标准岗位折成匹配器要的候选。
+     *
+     * <p>别名与关键词给空集合而不是空构造：{@link NormalizeMatcher.Candidate} 的
+     * 「无别名请给空集合」就是为这种「只有名称可匹配」的情形留的，不能传 null
+     * （构造期会拒，因为 null 与「没有」在语义上不是一回事）。
+     */
+    private List<NormalizeMatcher.Candidate> candidates() {
+        return positions.findAllEnabled().stream()
+                .map(position -> new NormalizeMatcher.Candidate(position.id(), position.name()))
+                .toList();
     }
 
     private static <T> T requireArg(T value, String message) {

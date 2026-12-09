@@ -15,8 +15,9 @@ import java.util.Objects;
  * 模板正文以文档为准，代码里不得内联）。
  *
  * <p><b>允许正文为空串，但这个值是「没有正文」的显式表达</b>：客户端见到空正文会直接
- * 降级为 {@code unavailable}，不会把编号当提示词发出去。T-02~T-05 目前就是这种状态
- * （尚未接正文，见 plan 5.3.1 的偏差登记）。
+ * 降级为 {@code unavailable}，不会把编号当提示词发出去。v0.50 起 T-02 / T-05 已接入
+ * {@code prompts/T-0x.md} 正文；其余模板若仍未接入，仍按「显式不可用」处理，
+ * 不得伪造正文（见 plan 5.3.1 的偏差登记）。
  */
 public record LlmRequest(String templateId, String promptText, String inputJson) {
 

@@ -82,7 +82,7 @@ public class CollectionConfig {
                 Map.entry("salaryMin", List.of("薪资下限", "最低薪资")),
                 Map.entry("salaryMax", List.of("薪资上限", "最高薪资")),
                 Map.entry("education", List.of("学历要求", "学历")),
-                Map.entry("experience", List.of("经验要求", "工作经验")),
+                Map.entry("experience", List.of("经验要求", "工作经验", "经验")),
                 Map.entry("jdText", List.of("职位描述", "岗位职责", "JD")),
                 Map.entry("originalPublishTime", List.of("发布时间", "发布日期")));
     }

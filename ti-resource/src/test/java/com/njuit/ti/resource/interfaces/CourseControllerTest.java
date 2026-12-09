@@ -14,8 +14,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -31,8 +35,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *       覆盖率分子会凭空变小，而界面上看不出「少存了」；</li>
  *   <li><b>未关联时 `tagState=未关联标签`</b>——「未关联」是独立状态而不是空数组（DC-10），
  *       它不进覆盖率分母，因此必须与「已清空」在响应上可区分；</li>
- *   <li><b>没有物理删除</b>——停开走 `PUT` 状态（4.5.2 判据），`DELETE` 在整个
- *       `/resource/**` 上没有处理器（本类反向断言 404）。</li>
+ *   <li><b>没有物理删除</b>——停开走 `PUT` 状态（4.5.2 判据），**删除走 `DELETE` 的软删**
+ *       （4.5.9 / AC-74）：课程与其技能点一起从列表消失，但两处数据行都保留
+ *       （`is_deleted=1`）。「软删」这一层是 v4.96 补的——原判据只否掉物理删，
+ *       却被读成「不许删」，于是误建的课在界面上没有任何出路。</li>
  * </ol>
  *
  * <p>另加两条超出字面判据但必须有的：**外部标签被拒**（DC-06 —— 若接口层给每个 id 硬填
@@ -137,7 +143,7 @@ class CourseControllerTest {
     }
 
     @Test
-    @DisplayName("课程：停开走状态变更，不提供物理删除")
+    @DisplayName("课程：停开是状态变更，课程仍留在列表里（与删除是两件事）")
     void suspendsInsteadOfDeleting() throws Exception {
         long courseId = createCourse("Java 程序设计");
 
@@ -149,28 +155,113 @@ class CourseControllerTest {
                         .header("X-User-Data-Scope", LEADER_SCOPE))
                 .andExpect(status().isOk());
 
+        // 停开之后课程必须还在——这是「停开 ≠ 删除」的直接证据（v4.96 之前这条靠
+        // 「DELETE → 405 且课程仍在」证明，现在 DELETE 真能删了，改由本断言守）
         mockMvc.perform(get("/api/v1/resource/courses")
                         .header("X-User-Id", LEADER_ID)
                         .header("X-User-Roles", LEADER_ROLES)
                         .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.list[0].status").value("停开"));
+    }
 
-        // 停开不是删除：`/courses/{id}` 上只有 PUT，没有 DELETE 处理器。
-        // 路径存在而方法不存在 → 405（不是 404：404 只说明「连这个资源都没有」，
-        // 反而证明不了「课程还在、只是不给删」）。405 由框架默认处理，未编造新错误码。
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .delete("/api/v1/resource/courses/" + courseId)
+    // --- 删除（AC-74 / AC-75，tasks 4.5.8） ---
+
+    @Test
+    @DisplayName("AC-74：删课程后列表不含它、其技能点也没了；重复删 40401")
+    void deletesCourseWithItsPoints() throws Exception {
+        long courseId = createCourse("Java 程序设计");
+        createPoint(courseId, "KP-JAVA-01", "面向对象与基础语法", "[]");
+        createPoint(courseId, "KP-JAVA-02", "集合、异常与 IO", "[]");
+
+        mockMvc.perform(delete("/api/v1/resource/courses/" + courseId)
                         .header("X-User-Id", LEADER_ID)
                         .header("X-User-Roles", LEADER_ROLES)
                         .header("X-User-Data-Scope", LEADER_SCOPE))
-                .andExpect(status().isMethodNotAllowed());
+                .andExpect(status().isOk());
 
-        // 删除请求之后课程仍在（停开状态），这是「没有物理删除」的直接证据
+        // 只断言「接口返回 200」等于什么都没证明：得回读，看它是不是真的从列表消失了
         mockMvc.perform(get("/api/v1/resource/courses")
                         .header("X-User-Id", LEADER_ID)
                         .header("X-User-Roles", LEADER_ROLES)
                         .header("X-User-Data-Scope", LEADER_SCOPE))
-                .andExpect(jsonPath("$.data.total").value(1));
+                .andExpect(jsonPath("$.data.total").value(0))
+                .andExpect(jsonPath("$.data.list.length()").value(0));
+        // 技能点跟着消失（AC-74「覆盖率分母减少 2」在接口层的落点）
+        mockMvc.perform(get("/api/v1/resource/knowledge-points?courseId=" + courseId)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+
+        // 幂等：第二次删同一 id 必须 40401。若也回 200，界面会显示「又删了一次」，
+        // 而实际上什么都没发生——失败被吞掉的典型形态
+        mockMvc.perform(delete("/api/v1/resource/courses/" + courseId)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+    }
+
+    @Test
+    @DisplayName("AC-75：同一课名可以反复建、反复删——再删重建的同名课也是 200，课名已腾出")
+    void sameNameCanBeDeletedAgainAndAgain() throws Exception {
+        long courseId = createCourse("Java 程序设计");
+        mockMvc.perform(delete("/api/v1/resource/courses/" + courseId)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk());
+
+        // 重建同名允许：活行 (name,0) 与已删行 (name,1) 在唯一键上是两行
+        // （真机 2026-12-08 实测，v3.9 前已确认）
+        mockMvc.perform(post("/api/v1/resource/courses")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Java 程序设计","major":"软件工程","credit":3,"hours":48}
+                                """)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk());
+        long rebuiltId = courseRepository.findAll().get(0).id();
+
+        // 再删必须成功。v4.96 这里断的是「40901 + 需先归档」——那条判据把唯一键的作业
+        // 丢给了使用者，可界面上没有归档入口、运行账号也没有 DELETE（D-41），
+        // 这门课会永远删不掉（真机 2026-12-08：Duplicate entry '1-1'）。
+        // v3.9 起删除时把课名改成「原名（已删除#id）」，占位行不再挡住同名课程
+        mockMvc.perform(delete("/api/v1/resource/courses/" + rebuiltId)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk());
+
+        // 回读：列表空，且两条软删行的课名都被腾出——「删成功」不等于「腾了名」，
+        // 只看 200 的话，下一轮同名删除还会撞回去
+        mockMvc.perform(get("/api/v1/resource/courses")
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(jsonPath("$.data.total").value(0));
+        assertThat(courseRepository.storedName(courseId)).startsWith("Java 程序设计（已删除#");
+        assertThat(courseRepository.storedName(rebuiltId)).startsWith("Java 程序设计（已删除#");
+        assertThat(courseRepository.storedName(courseId))
+                .isNotEqualTo(courseRepository.storedName(rebuiltId));
+    }
+
+    @Test
+    @DisplayName("AC-74：删除是专业负责人的动作；教师删课 40301")
+    void rejectsTeacherDelete() throws Exception {
+        long courseId = createCourse("Java 程序设计");
+
+        mockMvc.perform(delete("/api/v1/resource/courses/" + courseId)
+                        .header("X-User-Id", TEACHER_ID)
+                        .header("X-User-Roles", TEACHER_ROLES)
+                        .header("X-User-Data-Scope", TEACHER_SCOPE))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
     }
 
     @Test
@@ -293,6 +384,94 @@ class CourseControllerTest {
                         .header("X-User-Data-Scope", LEADER_SCOPE))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    @DisplayName("技能点：PUT 按目标集合改标签——解除的不再出现、新挂的出现（4.5.7）")
+    void updatesTagsAsTargetSet() throws Exception {
+        long courseId = createCourse("Java 程序设计");
+        tagTypes.withTag(11, TagType.COURSE).withTag(12, TagType.COURSE).withTag(13, TagType.COURSE);
+        createPoint(courseId, "KP-SE-04", "面向对象设计", "[11,12]");
+
+        // 目标集合是 [12,13]：11 该被解除、13 该被挂上、12 保持
+        mockMvc.perform(put("/api/v1/resource/knowledge-points/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"KP-SE-04","name":"面向对象设计","tagIds":[12,13]}
+                                """)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.kpId").value("1"));
+
+        mockMvc.perform(get("/api/v1/resource/knowledge-points?courseId=" + courseId)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].tagCount").value(2))
+                // 正向：新挂的 13 在里面；反向：解除的 11 不在里面。
+                // 只断言 tagCount=2 是不够的——「没删 11、重复挂了 13」同样得到 2
+                .andExpect(jsonPath("$.data[0].tagIds", hasItem("13")))
+                .andExpect(jsonPath("$.data[0].tagIds", hasItem("12")))
+                .andExpect(jsonPath("$.data[0].tagIds", not(hasItem("11"))));
+    }
+
+    @Test
+    @DisplayName("技能点：PUT 提交空 tagIds → 回到「未关联标签」（4.5.7 / AC-59 / DC-10）")
+    void clearsTagsBackToUntagged() throws Exception {
+        long courseId = createCourse("Java 程序设计");
+        tagTypes.withTag(11, TagType.COURSE);
+        createPoint(courseId, "KP-SE-05", "垃圾回收", "[11]");
+
+        mockMvc.perform(put("/api/v1/resource/knowledge-points/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"KP-SE-05","name":"垃圾回收","tagIds":[]}
+                                """)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/resource/knowledge-points?courseId=" + courseId)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].tagCount").value(0))
+                // 解除到 0 不是「已覆盖」，也不能是空串——它必须回到那个独立状态
+                .andExpect(jsonPath("$.data[0].tagState").value("未关联标签"));
+    }
+
+    @Test
+    @DisplayName("技能点：PUT 不存在的 id → 40401（不是 40001，前端该刷新而不是改字段）")
+    void rejectsUnknownPoint() throws Exception {
+        mockMvc.perform(put("/api/v1/resource/knowledge-points/9999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"KP-SE-06","name":"不存在","tagIds":[]}
+                                """)
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+    }
+
+    /** 建一个技能点，返回体忽略；id 由内存仓储自增（从 1 开始，每个用例前清空）。 */
+    private void createPoint(long courseId, String code, String name, String tagIdsJson) throws Exception {
+        mockMvc.perform(post("/api/v1/resource/knowledge-points")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"courseId":%d,"code":"%s","name":"%s","tagIds":%s}
+                                """.formatted(courseId, code, name, tagIdsJson))
+                        .header("X-User-Id", LEADER_ID)
+                        .header("X-User-Roles", LEADER_ROLES)
+                        .header("X-User-Data-Scope", LEADER_SCOPE))
+                .andExpect(status().isOk());
     }
 
     // --- 权限 ---

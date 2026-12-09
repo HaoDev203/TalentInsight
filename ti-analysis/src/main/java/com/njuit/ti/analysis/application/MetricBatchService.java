@@ -1,6 +1,7 @@
 package com.njuit.ti.analysis.application;
 
 import com.njuit.ti.analysis.domain.metric.MetricCalculator;
+import com.njuit.ti.analysis.domain.metric.GlobalOnlyMetrics;
 import com.njuit.ti.analysis.domain.metric.MetricCode;
 import com.njuit.ti.analysis.domain.metric.MetricValue;
 import com.njuit.ti.analysis.domain.metric.PositionDetailRanker;
@@ -106,10 +107,13 @@ public final class MetricBatchService {
                     metrics.put(code, compute(code, filter, cache));
                 }
             } catch (RuntimeException e) {
-                if (code == MetricCode.MET_07 || code == MetricCode.MET_09) {
-                    // 列表类指标没有 MetricValue 可降级，只能整体置空——但仍不打断其余项
+                if (code == MetricCode.MET_09) {
+                    // MET-09 的数值本就在明细排行里（query/summary），批量置空不是缺陷
                     continue;
                 }
+                // MET-07 也落这一支：热度算不出来时**必须留下真实原因**（薪资列未接入 /
+                // 三项权重未定）。留空会让接口层用「列表类指标：走明细接口取」把它盖掉，
+                // 而热度榜根本没有入口——那时「去明细表取」就是一句假指路。
                 metrics.put(code, MetricValue.uncomputable(
                         code.code() + " 不可计算：" + messageOf(e)));
             }
@@ -121,6 +125,13 @@ public final class MetricBatchService {
     private static final int DEFAULT_TOP_N = 10;
 
     private MetricValue compute(MetricCode code, MetricFilter filter, Map<String, Object> cache) {
+        // 全库口径的指标（MET-04 / MET-10）带维度切片时算不出来（plan v0.68）。
+        // 直接回 uncomputable：与单项端点走同一句原因（BI-11 逐字段相等），
+        // 「算不出」和「取数失败」对使用者是同一种含义，不需要在代码里也分成两条路。
+        String globalOnly = GlobalOnlyMetrics.unsupportedReason(code, filter);
+        if (globalOnly != null) {
+            return MetricValue.uncomputable(globalOnly);
+        }
         return switch (code) {
             case MET_01 -> calculator.calcPositionCount(
                     load("positions", () -> repository.countPositions(filter), cache));

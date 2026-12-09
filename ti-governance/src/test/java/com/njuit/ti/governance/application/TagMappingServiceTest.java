@@ -154,6 +154,21 @@ class TagMappingServiceTest {
     }
 
     @Test
+    @DisplayName("T-02 请求携带 prompts/T-02.md 正文，不再传空串（plan 5.3.1 偏差关闭）")
+    void promptBodyIsSentToModel() {
+        repository.insert(tag("SpringBoot", TagType.EXTERNAL));
+        course(301L, "Spring Boot");
+        llm.returning("{\"items\":[]}");
+
+        service.suggest(10);
+
+        assertThat(llm.callCount()).isEqualTo(1);
+        assertThat(llm.promptTexts()).singleElement()
+                .as("空正文会让客户端直接降级，模型等于没收到这份模板")
+                .satisfies(text -> assertThat(text).isNotBlank().contains("courseTags"));
+    }
+
+    @Test
     @DisplayName("人工确认外部→课程：写 mapped_to_id 与确认人，之后不再进未映射队列")
     void confirmWritesMapping() {
         SkillTag external = repository.insert(tag("SpringBoot2.x", TagType.EXTERNAL));

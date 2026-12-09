@@ -61,18 +61,25 @@ public final class CourseUpdateSuggestionService {
         return repository.save(suggestion);
     }
 
-    /** 专业负责人通过；自批与终态改判由领域抛 40301 / 40901，本类不做状态判断。 */
-    public CourseUpdateSuggestion approve(long suggestionId, long approverId) {
+    /**
+     * 审批通过；自批与终态改判由领域抛 40301 / 40901，本类不做状态判断。
+     *
+     * @param selfApprovalAllowed 是否允许审批自己提交的建议。**由接口层按角色给出**
+     *                            （v3.12：超管可自批，专业负责人不可）——本层不解析角色，
+     *                            只把权限层的结论原样传给领域
+     */
+    public CourseUpdateSuggestion approve(long suggestionId, long approverId, boolean selfApprovalAllowed) {
         CourseUpdateSuggestion suggestion = requireSuggestion(suggestionId);
-        suggestion.approve(approverId);
+        suggestion.approve(approverId, selfApprovalAllowed);
         return repository.save(suggestion);
     }
 
-    /** 专业负责人驳回；理由为空映射 40001，其余规则同 {@link #approve}。 */
-    public CourseUpdateSuggestion reject(long suggestionId, long approverId, String reason) {
+    /** 驳回；理由为空映射 40001，其余规则同 {@link #approve}。 */
+    public CourseUpdateSuggestion reject(long suggestionId, long approverId, String reason,
+                                         boolean selfApprovalAllowed) {
         CourseUpdateSuggestion suggestion = requireSuggestion(suggestionId);
         try {
-            suggestion.reject(approverId, reason);
+            suggestion.reject(approverId, reason, selfApprovalAllowed);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, ex.getMessage());
         }

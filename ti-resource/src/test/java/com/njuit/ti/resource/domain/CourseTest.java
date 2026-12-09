@@ -68,4 +68,33 @@ class CourseTest {
         assertThat(Arrays.stream(CourseStatus.values()).map(CourseStatus::code).toList())
                 .containsExactly("在用", "停开", "拟新增");
     }
+
+    @Test
+    @DisplayName("软删腾名：后缀带 id，同一课名删两次得到的名字不同（否则第二次仍撞 uk_course_name）")
+    void tombstoneNameFreesTheOldName() {
+        assertThat(Course.tombstoneName("Java 程序设计", 9)).isEqualTo("Java 程序设计（已删除#9）");
+        // 两个人删了同名课程，各留一条已删行——名字必须互不相同，否则第二行撞 (name,1)
+        assertThat(Course.tombstoneName("Java 程序设计", 9))
+                .isNotEqualTo(Course.tombstoneName("Java 程序设计", 11));
+    }
+
+    @Test
+    @DisplayName("软删腾名：VARCHAR(120) 装不下时截断原名、后缀完整（按码点，不从 emoji 中间切开）")
+    void tombstoneNameFitsColumn() {
+        String longName = "课".repeat(118);
+        String tombstone = Course.tombstoneName(longName, 12345);
+
+        // 列宽是 120 个字符：超了会被 MySQL 拒（1406 Data too long），删除就变成 50000
+        assertThat(tombstone.codePointCount(0, tombstone.length())).isLessThanOrEqualTo(120);
+        assertThat(tombstone).endsWith("（已删除#12345）");
+        assertThat(tombstone).startsWith("课");
+
+        // 4 字节字符（emoji）按 String.length() 算 2 个，按码点算 1 个：
+        // 用 length() 截断会把代理对从中间切开，存进库变成乱码
+        String emojiName = "😀".repeat(118);
+        String emojiTombstone = Course.tombstoneName(emojiName, 1);
+        assertThat(emojiTombstone.codePointCount(0, emojiTombstone.length())).isLessThanOrEqualTo(120);
+        assertThat(emojiTombstone).doesNotContain("\uFFFD");
+        assertThat(Character.isHighSurrogate(emojiTombstone.charAt(emojiTombstone.length() - 1))).isFalse();
+    }
 }

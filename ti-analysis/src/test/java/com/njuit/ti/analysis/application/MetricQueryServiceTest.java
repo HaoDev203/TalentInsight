@@ -193,7 +193,7 @@ class MetricQueryServiceTest {
         void positionRankingHasNoShortageField() {
             repository.withPositionDetails(List.of(
                     new PositionDetailRanker.PositionDetail("Java 开发工程师", 120, 25.0, null,
-                            List.of("Java", "Spring"))));
+                            List.of("Java", "Spring"), List.of("南京"))));
 
             List<PositionDetailRanker.PositionDetail> rows =
                     service.positionRanking(MetricFilter.within(FROM, TO), 10);

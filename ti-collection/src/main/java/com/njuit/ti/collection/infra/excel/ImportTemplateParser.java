@@ -63,6 +63,21 @@ public final class ImportTemplateParser {
         return listener.result();
     }
 
+    /**
+     * 只取表头（T-05 字段映射建议的输入）。
+     *
+     * <p>仍然走 {@link #parse}：EasyExcel 的表头回调只在下发数据行之前触发，
+     * 「只读表头」的省事写法要靠 `AnalysisContext#interrupt()` 中断读取，
+     * 那是把异常流当控制流用。这里改为扫一遍再取 {@code headers}——
+     * 文件上限 20MB（5.4.2），且该端点每次导入只调一次，代价可接受。
+     */
+    public List<String> readHeaders(InputStream input) {
+        Objects.requireNonNull(input, "模板输入流不能为空");
+        Listener listener = new Listener(row -> { }, maxCellLength);
+        EasyExcel.read(input, listener).sheet().doRead();
+        return listener.result().headers();
+    }
+
     /** 一条已解析的数据行：{@code rowNo} 从 1 起（表头不计），与 {@code imp_row_result.row_no} 同口径。 */
     public record ParsedRow(int rowNo, Map<String, String> values) {
         public ParsedRow {

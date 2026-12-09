@@ -171,14 +171,16 @@ class LlmClientTest {
         LlmAutoConfiguration config = new LlmAutoConfiguration();
 
         // 生产实例存在即可；不配 base-url 的实例用于验证「未接通即显式降级」，避免真发网络请求
-        LlmClient production = config.llmClient(p, new MockEnvironment());
+        LlmClient production = config.llmClient(new StaticLlmConfigSource(p), p,
+                LlmUsageSink.NOOP, new MockEnvironment());
         assertThat(production).isInstanceOf(HttpLlmClient.class);
         LlmProperties unconfigured = new LlmProperties();
         assertThat(new HttpLlmClient(unconfigured).call(REQUEST).isUnavailable()).isTrue();
 
         MockEnvironment fakeEnv = new MockEnvironment();
         fakeEnv.setActiveProfiles("fake-llm");
-        LlmClient fake = config.llmClient(p, fakeEnv);
+        LlmClient fake = config.llmClient(new StaticLlmConfigSource(p), p,
+                LlmUsageSink.NOOP, fakeEnv);
         assertThat(fake).isInstanceOf(FakeLlmClient.class);
         assertThat(fake.call(REQUEST).content()).isEqualTo("{\"items\":[]}");
     }

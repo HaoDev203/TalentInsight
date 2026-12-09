@@ -11,6 +11,7 @@ import java.util.List;
 public final class FakeLlmClient implements LlmClient {
 
     private final List<String> templateIds = new ArrayList<>();
+    private final List<String> promptTexts = new ArrayList<>();
     private ExtractResult next = ExtractResult.unavailable("未配置 Fake 返回值");
 
     public FakeLlmClient returning(String json) {
@@ -26,11 +27,17 @@ public final class FakeLlmClient implements LlmClient {
     @Override
     public ExtractResult call(LlmRequest request) {
         templateIds.add(request.templateId());
+        promptTexts.add(request.promptText());
         return next;
     }
 
     public List<String> templateIds() {
         return List.copyOf(templateIds);
+    }
+
+    /** 每次请求的 system 正文；空串即「模板没接进去」，生产客户端会据此降级 unavailable。 */
+    public List<String> promptTexts() {
+        return List.copyOf(promptTexts);
     }
 
     public int callCount() {

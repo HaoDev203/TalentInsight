@@ -5,8 +5,11 @@ import com.njuit.ti.analysis.application.RegionDrilldownService;
 import com.njuit.ti.analysis.domain.metric.MetricCalculator;
 import com.njuit.ti.analysis.domain.metric.PositionDetailRanker;
 import com.njuit.ti.analysis.domain.repository.MetricFilter;
+import com.njuit.ti.analysis.domain.port.FilterOptionReader;
 import com.njuit.ti.analysis.interfaces.dto.DimensionSummaryVO;
+import com.njuit.ti.analysis.interfaces.dto.FilterOptionsVO;
 import com.njuit.ti.analysis.interfaces.dto.RegionDrilldownVO;
+import com.njuit.ti.common.enums.DataScope;
 import com.njuit.ti.common.enums.RoleCode;
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.security.AuthContext;
@@ -50,13 +53,61 @@ public class QueryController {
     /** 明细条数默认值：spec / plan 未规定，本层取 20；要改只改这一个常量。 */
     static final int DEFAULT_TOP_N = 20;
 
+    /**
+     * 教师看不到企业下拉的原因（人话，不含表名与任务号）。
+     *
+     * <p>这句话要能被使用者直接读懂：写成「BI-08 字段级脱敏」只会让人去搜代码。
+     * 它同时是「为什么企业下拉是灰的」的唯一解释——没有它，用户只会看到一个空下拉，
+     * 分不清是「没权限」还是「库里没有企业」。
+     */
+    static final String ENTERPRISE_HIDDEN_REASON =
+            "教师账号的数据范围是「校内明细 + 校外聚合」，按企业筛选会定位到具体校外企业，故不提供企业选项";
+
     private final DimensionQueryService dimensionQueryService;
     private final RegionDrilldownService regionDrilldownService;
+    private final FilterOptionReader filterOptionReader;
 
     public QueryController(DimensionQueryService dimensionQueryService,
-                           RegionDrilldownService regionDrilldownService) {
+                           RegionDrilldownService regionDrilldownService,
+                           FilterOptionReader filterOptionReader) {
         this.dimensionQueryService = dimensionQueryService;
         this.regionDrilldownService = regionDrilldownService;
+        this.filterOptionReader = filterOptionReader;
+    }
+
+    /**
+     * 筛选栏的三组下拉（tasks 4.4.21；plan v0.67）。
+     *
+     * <p><b>为什么不按时间窗裁剪</b>：这个端点回答的是「系统里有哪些岗位 / 技能 / 企业」，
+     * 不是「这段时间里有哪些」。收窄到窗口内会让同一个下拉在每次查询后换一批值——
+     * 某岗位 1 月有、2 月无时就从列表里消失，用户会以为岗位被删了；而「选了但本窗无数据」
+     * 本就有 AC-17 的空态出口，不影响选择本身。
+     *
+     * <p><b>教师分支必须挡在查询之前</b>：`enabledEnterprises()` 对教师一次都不调。
+     * 查完再丢只是事后遮掩——今天这个出口过滤了，明天新加一个带企业名的出口就会漏。
+     */
+    @GetMapping("/filter-options")
+    public ApiResponse<FilterOptionsVO> filterOptions(AuthContext auth) {
+        auth.requireAnyRole(VIEWERS);
+        List<FilterOptionsVO.PositionOption> positions = new ArrayList<>();
+        for (FilterOptionReader.Option option : filterOptionReader.enabledPositions()) {
+            positions.add(new FilterOptionsVO.PositionOption(
+                    option.id(), option.name(), option.category()));
+        }
+        List<FilterOptionsVO.TagOption> tags = new ArrayList<>();
+        for (FilterOptionReader.Option option : filterOptionReader.externalTags()) {
+            tags.add(new FilterOptionsVO.TagOption(option.id(), option.name(), option.category()));
+        }
+        boolean campusOnly = auth.dataScope() == DataScope.CAMPUS_DETAIL_OUTSIDE_AGGREGATE;
+        List<FilterOptionsVO.EnterpriseOption> enterprises = new ArrayList<>();
+        if (!campusOnly) {
+            for (FilterOptionReader.Enterprise enterprise : filterOptionReader.enabledEnterprises()) {
+                enterprises.add(new FilterOptionsVO.EnterpriseOption(
+                        enterprise.enterpriseId(), enterprise.enterpriseName()));
+            }
+        }
+        return ApiResponse.ok(new FilterOptionsVO(positions, tags, enterprises,
+                campusOnly ? ENTERPRISE_HIDDEN_REASON : null));
     }
 
     /**
@@ -108,7 +159,7 @@ public class QueryController {
         List<DimensionSummaryVO.PositionVO> ranking = new ArrayList<>(summary.ranking().size());
         for (PositionDetailRanker.PositionDetail detail : summary.ranking()) {
             ranking.add(new DimensionSummaryVO.PositionVO(detail.positionName(), detail.demandCount(),
-                    detail.yoy(), detail.yoyReason(), detail.coreSkills()));
+                    detail.yoy(), detail.yoyReason(), detail.coreSkills(), detail.cities()));
         }
         return new DimensionSummaryVO(MetricController.toVO(summary.positionCount()), ranking,
                 summary.activeDimensions());

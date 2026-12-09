@@ -5,6 +5,7 @@ import com.njuit.ti.common.enums.RoleClass;
 import com.njuit.ti.common.enums.RoleCode;
 import com.njuit.ti.common.security.JwtUtils;
 import com.njuit.ti.system.application.AuthService;
+import com.njuit.ti.system.application.PasswordChangeService;
 import com.njuit.ti.system.domain.SysRole;
 import com.njuit.ti.system.domain.SysUser;
 import com.njuit.ti.system.domain.repository.InMemorySysRoleRepository;
@@ -31,6 +32,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.context.ActiveProfiles;
@@ -69,6 +71,16 @@ class AuthControllerTest {
     private static final String MULTI_GRANTED_USERNAME = "multigrant01";
     private static final String BROKEN_SOD_USERNAME = "brokensod01";
 
+    /**
+     * 改密用例的专用账号。
+     *
+     * <p>**不复用 `teacher01`**：{@code @SpringBootTest} 的上下文在同一个类里只起一次，
+     * 内存仓储是单例——改密用例把 `teacher01` 的口令改掉后，其余登录用例会集体变红，
+     * 而报错是「登录返回 40001」，看起来像登录坏了。专用账号 + 每个用例先把口令复位，
+     * 才能既验「旧口令失效」又不污染邻居。
+     */
+    private static final String PWD_USERNAME = "pwd01";
+
     private static final PasswordEncoder ENCODER = new BCryptPasswordEncoder();
 
     @Autowired
@@ -84,6 +96,7 @@ class AuthControllerTest {
     void seedOnce() {
         // 每个用例都从同一份固定夹具出发：登录不应改写账号状态（记录登录时间属审计，不在 4.1.1）
         if (users.findByUsername(TEACHER_USERNAME).isPresent()) {
+            resetPasswordAccount();
             return;
         }
         SysUser teacher = users.save(new SysUser(null, TEACHER_USERNAME, "张老师",
@@ -109,6 +122,35 @@ class AuthControllerTest {
         SysUser brokenSod = users.save(new SysUser(null, BROKEN_SOD_USERNAME, "越界账号",
                 ENCODER.encode(RAW_PASSWORD), "计算机学院", "南京"));
         users.replaceRoles(brokenSod.id(), Set.of(RoleCode.SYS_ADMIN, RoleCode.TEACHER));
+
+        SysUser pwd = users.save(new SysUser(null, PWD_USERNAME, "改密账号",
+                ENCODER.encode(RAW_PASSWORD), "计算机学院", "南京"));
+        users.replaceRoles(pwd.id(), Set.of(RoleCode.TEACHER));
+    }
+
+    /**
+     * 把改密专用账号的口令与状态复位。
+     *
+     * <p>不复位就会出现「单独跑绿、全类跑红」：上一个用例已经把口令改成新值，
+     * 下一个用例拿 `RAW_PASSWORD` 登录自然 40001。复位必须每个用例都做，
+     * 不能只在建号时做一次。
+     */
+    private void resetPasswordAccount() {
+        SysUser pwd = users.findByUsername(PWD_USERNAME).orElse(null);
+        if (pwd == null) {
+            SysUser created = users.save(new SysUser(null, PWD_USERNAME, "改密账号",
+                    ENCODER.encode(RAW_PASSWORD), "计算机学院", "南京"));
+            users.replaceRoles(created.id(), Set.of(RoleCode.TEACHER));
+            return;
+        }
+        pwd.changePassword(ENCODER.encode(RAW_PASSWORD));
+        if (pwd.status() != com.njuit.ti.common.enums.UserStatus.ENABLED) {
+            pwd.enable();
+        }
+        users.save(pwd);
+        if (users.findRoles(pwd.id()).isEmpty()) {
+            users.replaceRoles(pwd.id(), Set.of(RoleCode.TEACHER));
+        }
     }
 
     @Test
@@ -276,6 +318,113 @@ class AuthControllerTest {
                         .header("X-User-Data-Scope", DataScope.CAMPUS_DETAIL_OUTSIDE_AGGREGATE.name()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    @Test
+    @DisplayName("改密成功：新口令可登录，原口令随即被拒（AC-76）")
+    void changePasswordRotatesCredential() throws Exception {
+        String newPassword = "NewPassw0rd!";
+
+        mockMvc.perform(put("/api/v1/system/auth/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-User-Id", String.valueOf(pwdUserId()))
+                        .header("X-User-Roles", "TEACHER")
+                        .header("X-User-Data-Scope", DataScope.CAMPUS_DETAIL_OUTSIDE_AGGREGATE.name())
+                        .content(changeBody(RAW_PASSWORD, newPassword)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(post("/api/v1/system/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody(PWD_USERNAME, newPassword)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(post("/api/v1/system/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody(PWD_USERNAME, RAW_PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(AuthService.PASSWORD_WRONG));
+    }
+
+    @Test
+    @DisplayName("原口令错：40001 + 「原密码错误」，且原口令仍可登录（AC-77 ①）")
+    void changePasswordWithWrongOldPasswordChangesNothing() throws Exception {
+        mockMvc.perform(put("/api/v1/system/auth/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-User-Id", String.valueOf(pwdUserId()))
+                        .header("X-User-Roles", "TEACHER")
+                        .header("X-User-Data-Scope", DataScope.CAMPUS_DETAIL_OUTSIDE_AGGREGATE.name())
+                        .content(changeBody("not-my-password", "NewPassw0rd!")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(PasswordChangeService.OLD_PASSWORD_WRONG));
+
+        mockMvc.perform(post("/api/v1/system/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody(PWD_USERNAME, RAW_PASSWORD)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("新口令不合规：40001 + 长度区间，不改库（AC-77 ②）")
+    void changePasswordWithShortCredentialIsRejected() throws Exception {
+        mockMvc.perform(put("/api/v1/system/auth/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-User-Id", String.valueOf(pwdUserId()))
+                        .header("X-User-Roles", "TEACHER")
+                        .header("X-User-Data-Scope", DataScope.CAMPUS_DETAIL_OUTSIDE_AGGREGATE.name())
+                        .content(changeBody(RAW_PASSWORD, "1234567")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("8~64")));
+    }
+
+    @Test
+    @DisplayName("缺身份头：403 + 40301，改不了任何人的密码")
+    void changePasswordWithoutIdentityIsForbidden() throws Exception {
+        mockMvc.perform(put("/api/v1/system/auth/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(changeBody(RAW_PASSWORD, "NewPassw0rd!")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    /**
+     * 报文里塞一个**别人的** `userId`：改的仍是自己那行。
+     *
+     * <p>断言「改对了」而不是「报错了」——本接口刻意忽略未知字段（而非校验后拒绝）：
+     * 客户端多带一个字段不该失败，但更不能生效。若实现改成从报文取 id，
+     * 这条用例会红在「另一个账号的口令被改了」上，而不仅是一个 400。
+     */
+    @Test
+    @DisplayName("报文里的 userId 被忽略：改的是令牌身份对应那行（REQ-51）")
+    void userIdInBodyIsIgnored() throws Exception {
+        SysUser teacher = users.findByUsername(TEACHER_USERNAME).orElseThrow();
+        String teacherHashBefore = teacher.passwordHash();
+
+        mockMvc.perform(put("/api/v1/system/auth/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-User-Id", String.valueOf(pwdUserId()))
+                        .header("X-User-Roles", "TEACHER")
+                        .header("X-User-Data-Scope", DataScope.CAMPUS_DETAIL_OUTSIDE_AGGREGATE.name())
+                        .content("{\"userId\":\"" + teacher.id() + "\",\"oldPassword\":\""
+                                + RAW_PASSWORD + "\",\"newPassword\":\"NewPassw0rd!\"}"))
+                .andExpect(status().isOk());
+
+        assertThat(users.findByUsername(TEACHER_USERNAME).orElseThrow().passwordHash())
+                .isEqualTo(teacherHashBefore);
+        assertThat(ENCODER.matches("NewPassw0rd!",
+                users.findByUsername(PWD_USERNAME).orElseThrow().passwordHash())).isTrue();
+    }
+
+    private long pwdUserId() {
+        return users.findByUsername(PWD_USERNAME).orElseThrow().id();
+    }
+
+    private static String changeBody(String oldPassword, String newPassword) {
+        return "{\"oldPassword\":\"" + oldPassword + "\",\"newPassword\":\"" + newPassword + "\"}";
     }
 
     private static String loginBody(String username, String password) {

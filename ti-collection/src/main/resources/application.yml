@@ -12,3 +12,13 @@ spring:
     include: db
 
 # Nacos 注册与配置见 1.4.2（bootstrap.yml）；当前不放，避免 bootstrap 上下文未启用时被静默忽略
+
+# 模型配置源（tasks 4.2.5 / 5.5.9、spec D-39 v3.0、D-42）。
+# 导入字段映射建议（T-05）会真的调模型，因此本服务也读那一份**已有的**配置：
+# 管理员在配置页填一次，analysis 与 collection 同时生效，不存在第二份密钥。
+# 读的是 v_ai_config（`SQL SECURITY DEFINER` 视图，只覆盖 `ai.llm.%` 五行），
+# 本服务对 sys_param 没有任何表权限——视图授权见 V10。
+# 关了它就退回「启动期绑定值」，即 T-05 只剩表头别名匹配、不调模型。
+ti:
+  llm:
+    config-source: db

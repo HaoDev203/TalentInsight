@@ -47,7 +47,7 @@ class ApiIngestServiceTest {
         taskRepository = new InMemoryImportTaskRepository();
         postRepository = new InMemoryJobPostRepository();
         rowRepository = new InMemoryImportRowResultRepository();
-        PostPersistService persistService = new PostPersistService(taskRepository, postRepository, rowRepository);
+        PostPersistService persistService = new PostPersistService(taskRepository, postRepository, rowRepository, tagRows -> 0);
         service = new ApiIngestService(new RowValidator(), persistService);
     }
 

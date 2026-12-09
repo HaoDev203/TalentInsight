@@ -32,6 +32,22 @@ public final class InMemoryFileStorage implements FileStorage {
                 System.currentTimeMillis() / 1000 + ttl.toSeconds());
     }
 
+    /**
+     * 读回落盘内容（5.4.3 下载端点与 T-05 表头读取都要它）。
+     *
+     * <p>不实现会走接口的 {@code default}——那里<b>故意抛异常</b>而不是返回空数组。
+     * 于是「字段映射建议」在测试里只能得到 40001，看不到真正的建议，
+     * 端点等于没有被测过（假绿）。未知路径同样显式失败，不伪造空文件。
+     */
+    @Override
+    public byte[] read(String storagePath) {
+        byte[] content = stored.get(storagePath);
+        if (content == null) {
+            throw new IllegalArgumentException("存储路径不存在：" + storagePath);
+        }
+        return content.clone();
+    }
+
     /** 断言用：已落盘的文件数。 */
     public int size() {
         return stored.size();

@@ -32,6 +32,10 @@ import org.springframework.stereotype.Service;
  * 为准，不看入参 {@link FieldMapping} 自带的必填集合——否则调用方传一个空集合就绕过了
  * 「必填未映射不得进入校验」（plan 5.1 第 1 步的闸门）。
  *
+ * <p><b>确认动作同时是「启动闸门」</b>（plan 6.2、缺口 P-93）：只有第一个把任务从「待校验」
+ * 推进出去的请求会启动解析，后面的重复提交拿到 40901。判据是库里的状态而不是内存里的——
+ * 见 {@code ImportTaskRepository#saveIfState}。
+ *
  * <p>对应 tasks 3.1.4。
  */
 @Service
@@ -113,7 +117,8 @@ public final class FieldMappingService {
      * <p>只收 {@code taskId} 与映射——文件已在任务上（{@code storage_path}），
      * 所以「改映射后重跑」不需要重新上传，也不会生成新任务。
      *
-     * @throws BusinessException 40401 任务不存在；40001 映射含未知系统列、必填列缺失、或映射为空
+     * @throws BusinessException 40401 任务不存在；40001 映射含未知系统列、必填列缺失、或映射为空；
+     *                           40901 任务已被别的请求推进过（重复提交）
      */
     public ImportTask confirm(long taskId, FieldMapping mapping) {
         if (mapping == null) {
@@ -136,8 +141,18 @@ public final class FieldMappingService {
                     "必填列未映射，不能进入校验：%s", missing);
         }
 
-        task.transitTo(ImportTaskState.VALIDATING);
-        return taskRepository.save(task);
+        // 推进成新实例、不改读到的那个：条件回写要判「库里仍是待校验」，
+        // 先改自己就等于把判据改掉了（见 ImportTask#advancedTo）。
+        ImportTask advanced = task.advancedTo(ImportTaskState.VALIDATING);
+        // 条件回写即「启动闸门」：只有第一个请求能把任务从「待校验」推进出去，
+        // 后续的重复提交拿到 40901 —— 它们原本会让同一条管道跑第二遍，
+        // 而第二遍要么写重复的逐行结果（撞 uk_row），要么把正在入库的任务打成「失败」
+        // （2026-12-06 真机复现，缺口 P-93）。
+        if (!taskRepository.saveIfState(advanced, ImportTaskState.PENDING_VALIDATION)) {
+            throw new BusinessException(ErrorCode.STATE_CONFLICT,
+                    "该导入任务已开始解析，请勿重复提交映射；请返回列表查看导入进度");
+        }
+        return advanced;
     }
 
     private static boolean matches(String systemField, List<String> aliases, String header) {

@@ -79,14 +79,18 @@ public class SkillController {
     /**
      * 单技能共现 Top N。
      *
+     * <p><b>`region` 已删除</b>（tasks 6.8.6）：`v_post_for_analysis` 未暴露省/市列（P-84 已裁撤
+     * 该维度），原实现收下 `region` 却不落地——那是「看起来生效、实际被忽略」，比报参数错误更坏。
+     *
      * @param tagId 被分析的技能；非正数 40001，不存在 40401
+     * @param from  起始月，必填（AC-13，缺则 40001）
+     * @param to    结束月，必填（AC-13）
      * @param topN  返回条数，缺省 {@value #DEFAULT_TOP_N}
      */
     @GetMapping("/skills/{tagId}/cooccurrence")
     public ApiResponse<CooccurrenceVO> cooccurrence(
             AuthContext auth,
             @PathVariable long tagId,
-            @RequestParam(value = "region", required = false) String region,
             @RequestParam(value = "positionId", required = false) Long positionId,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
@@ -104,7 +108,7 @@ public class SkillController {
                     "Top N 必须为正：%s（缺省 %d）", limit, DEFAULT_TOP_N);
         }
 
-        MetricFilter filter = AnalysisFilters.filter(from, to, region, positionId, null);
+        MetricFilter filter = AnalysisFilters.filter(from, to, null, positionId, null);
         List<CooccurrenceReader.Cooccurrence> rows =
                 skillAnalysisService.cooccurrence(tagId, filter, limit);
         List<CooccurrenceVO.Item> items = new ArrayList<>(rows.size());

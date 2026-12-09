@@ -35,7 +35,7 @@ public final class ImportTask {
     private final SourceChannel sourceChannel;
     private final String fileName;
     private final String storagePath;
-    private final Integer totalRows;
+    private Integer totalRows;
     private final Long createdBy;
 
     private ImportTaskState state;
@@ -123,6 +123,48 @@ public final class ImportTask {
     }
 
     /**
+     * 返回一个**已推进到 {@code target} 的新实例**，本实例保持不变。
+     *
+     * <p><b>为什么需要「不改自己」的推进方式</b>：并发闸门靠
+     * {@code ImportTaskRepository#saveIfState} 的「当前状态仍等于 X」成立。若先
+     * {@code transitTo} 改自己、再把这个实例交给仓储，那么「当前状态」已经被自己改掉了——
+     * 在真库上侥幸能过（库里那一行还是旧值），在内存替身上必然失败（存的就是同一个对象），
+     * 于是单测红、真机绿，或者反过来。让推进返回新实例，判断依据才与实现无关。
+     *
+     * <p>只在需要「条件回写」的地方用它；顺序推进的单线程路径仍用 {@link #transitTo}。
+     */
+    public ImportTask advancedTo(ImportTaskState target) {
+        ImportTask advanced = reconstitute(id, taskNo, taskType, sourceChannel, fileName, storagePath,
+                totalRows, createdBy, state, successRows, failedRows, errorSummary, startedAt, finishedAt);
+        advanced.transitTo(target);
+        return advanced;
+    }
+
+    /**
+     * 解析完成后确认本批总行数（`待校验` 建任务时未知，传 {@code null}）。
+     *
+     * <p><b>为什么必须有这个方法：</b>受理时传的是 `null`（解析前未知，不用 0 冒充），
+     * 而 AC-01 要求「总行数 = 成功 + 失败」，进度百分比也以它为分母。
+     * 没有写入点时，任务跑到「成功」仍然是 `total = 0`，界面上看着像「什么都没解析出来」。
+     *
+     * <p><b>只允许写一次，且不得小于已记行数：</b>改小会让「成功 + 失败 &gt; 总数」，
+     * 改大则说明文件被重新解析过——两者都会让 AC-01 的等式失效。
+     */
+    public void recordTotal(int total) {
+        if (total < 0) {
+            throw new IllegalArgumentException("总行数不能为负：" + total);
+        }
+        if (totalRows != null && totalRows != total) {
+            throw new IllegalArgumentException("总行数已确定，不得改写：" + totalRows + " → " + total);
+        }
+        if (total < successRows + failedRows) {
+            throw new IllegalArgumentException(
+                    "总行数（" + total + "）小于已记行的成功 + 失败（" + (successRows + failedRows) + "）");
+        }
+        this.totalRows = total;
+    }
+
+    /**
      * 记入本批已完成的行数（覆盖式，不是累加式——每次刷新的是「当前累计」）。
      *
      * <p>回退与超总数都拒：前者说明重复解析，后者说明行号或计数逻辑有错，两者都会让 AC-01 的
@@ -146,7 +188,7 @@ public final class ImportTask {
 
     /** 失败落终态的唯一入口：先记原因，再走转移表（{@code 入库中 → 失败}）。 */
     public void fail(String reason) {
-        this.errorSummary = requireText(reason, "失败原因不能为空");
+        this.errorSummary = fitColumn(requireText(reason, "失败原因不能为空"));
         transitTo(ImportTaskState.FAILED);
     }
 
@@ -160,7 +202,7 @@ public final class ImportTask {
      * <p>plan 5.1 要求「整批拒绝须给出逐行错误说明」——所以原因必填，不能只改状态。
      */
     public void reject(String reason) {
-        this.errorSummary = requireText(reason, "整批拒绝原因不能为空");
+        this.errorSummary = fitColumn(requireText(reason, "整批拒绝原因不能为空"));
         transitTo(ImportTaskState.VALIDATION_FAILED);
     }
 
@@ -248,6 +290,20 @@ public final class ImportTask {
             throw new IllegalArgumentException(message);
         }
         return text;
+    }
+
+    /** {@code error_summary} 的列容量（V1 imp_task DDL）。任务级失败原因同样来自异常消息，长度不可控。 */
+    static final int LENGTH_ERROR_SUMMARY = 1000;
+
+    /** 截断标记（5 字符）：与 {@link ImportRowResult} 同一规则，被截过的原因仍可辨认。 */
+    private static final String TRUNCATION_MARK = "…（截断）";
+
+    /** 按列容量截断：超长原因不再把任务终态的落库本身炸成第二次 Data truncation。 */
+    private static String fitColumn(String value) {
+        if (value.length() <= LENGTH_ERROR_SUMMARY) {
+            return value;
+        }
+        return value.substring(0, LENGTH_ERROR_SUMMARY - TRUNCATION_MARK.length()) + TRUNCATION_MARK;
     }
 
     private static String trimToNull(String value) {

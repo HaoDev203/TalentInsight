@@ -46,13 +46,29 @@ public class DemandTagSourceImpl implements DemandTagSource {
     }
 
     /**
-     * 显式失败：按 tagIds 动态 IN 聚合帖子去重数需要 {@code <script>} SQL，属 5.x 接入范围。
-     * LLM 客户端当前是「不可用」占位，{@code CurriculumGapAnalyzer} 在解析前就返回 UNAVAILABLE，
-     * 本方法不会被调用；真接入 T-06 前必须先补上这里。
+     * 按标签集合聚合支撑岗位数与企业数（tasks 3.11.3；BI-11）。
+     *
+     * <p><b>去重由 SQL 的 {@code COUNT(DISTINCT)} 保证，不是在这里加总</b>：一条帖带两个标签，
+     * JOIN 后是两行；先按标签取数再相加会把同一岗位数两遍，而这种虚高在页面上完全看不出来。
+     *
+     * <p><b>空集合显式拒绝，不返回 0。</b>0 是「该方向在筛选范围内确实没有岗位」的真实值（端口注释），
+     * 传空集合是调用方的错（{@code parseGaps} 已先丢弃 {@code tagIds} 为空的方向）；
+     * 若在此返回 0，一个本该报错的情形会静默变成一条「有方向但零支撑」的结论。
+     *
+     * <p><b>不叠 {@code filter.skillTagId()}</b>：那是「只看某个标签」，与「这个方向整体有多少岗位」
+     * 是两个问题；叠加会退化成交集。时间窗与 {@code enterpriseId / stdPositionId} 照常生效。
      */
     @Override
     public TagSupport supportOf(Collection<Long> tagIds, MetricFilter filter) {
-        throw new UnsupportedOperationException(
-                "课程缺口的岗位数/企业数回填尚未接入（tasks 5.1.3 缺口）：需按 tagIds 动态聚合去重帖数");
+        if (tagIds == null || tagIds.isEmpty()) {
+            throw new IllegalArgumentException("缺口方向至少需要一个标签，空集合不查库");
+        }
+        Map<String, Object> row = mapper.gapSupport(
+                filter.from().text(), filter.to().text(),
+                filter.enterpriseId(), filter.stdPositionId(),
+                tagIds);
+        // 聚合查询恒返回一行；COUNT(DISTINCT) 无匹配时给 0 而不是 NULL，故 0 可直接当真实值用。
+        return new TagSupport(SqlValues.num(row, "post_count"),
+                SqlValues.num(row, "enterprise_count"));
     }
 }

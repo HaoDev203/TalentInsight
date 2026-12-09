@@ -7,6 +7,8 @@ import com.njuit.ti.collection.domain.repository.InMemoryImportRowResultReposito
 import com.njuit.ti.collection.domain.repository.InMemoryImportTaskRepository;
 import com.njuit.ti.collection.domain.repository.InMemoryJobPostRepository;
 import com.njuit.ti.collection.domain.repository.JobPostRepository;
+import com.njuit.ti.collection.infra.mapper.PostSkillTagMapper;
+import com.njuit.ti.collection.infra.mapper.SkillTagQueryMapper;
 import com.njuit.ti.collection.infra.storage.InMemoryFileStorage;
 import com.njuit.ti.common.storage.FileStorage;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -55,6 +57,25 @@ public class CollectionTestFixtures {
     @Bean
     public FileStorage fileStorage() {
         return new InMemoryFileStorage();
+    }
+
+    /**
+     * 打标用的两个 Mapper 替身（v4.91）：测试档包排除了 DataSource 自动配置，
+     * MyBatis 的 Mapper 根本不会注册，而 {@code PostPersistService} / {@code ImportTaggingService}
+     * 是按构造器注入的——缺一个 bean 会让**所有** Controller 测试的上下文都起不来。
+     *
+     * <p>替身的行为刻意选「空候选集 + 不写关联」：打标在这一层不是被测对象（它有自己的
+     * {@code ImportTaggingServiceTest}），Controller 测试只关心接口契约。空候选集会让每行
+     * 明确落到「未打标：候选集为空」，而不是伪造出命中结果——测试数据不该假装 AI 判过。
+     */
+    @Bean
+    public PostSkillTagMapper postSkillTagMapper() {
+        return rows -> 0;
+    }
+
+    @Bean
+    public SkillTagQueryMapper skillTagQueryMapper() {
+        return List::of;
     }
 
     @Bean

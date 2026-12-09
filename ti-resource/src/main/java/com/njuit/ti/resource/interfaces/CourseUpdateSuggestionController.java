@@ -29,10 +29,11 @@ import java.util.Map;
  * 前端能传就能伪造「是谁提的」「是谁批的」，而审批留痕（AC-32）的全部价值就在于这两个值可信。
  * `SuggestionRequest` 里因此只有 `courseId/content/basis/decision/reason` 这类业务字段。
  *
- * <p><b>自批（`proposer == approver`）不在本层判。</b>它是领域不变量（`CK-57`，2.3.9 已落 40301），
- * 接口层再判一次就会出现两处口径，而两处报的码很容易不一致——同一件事两个错误码，
- * 前端分流会随机走错分支。同理，「缺依据 → 40001」「终态改判 → 40901」全部由
- * {@link CourseUpdateSuggestionService} 映射，本层只做绑参与鉴权。
+ * <p><b>自批的判断在领域（`CK-57`），本层只提供「是否允许自批」这个事实</b>：v3.12 起
+ * 超管可审批包括自己提交的建议，专业负责人仍不可。这个区别只有本层知道（`AuthContext`），
+ * 故由本层把 {@code auth.isSuperAdmin()} 传给服务层，领域不引入角色知识。
+ * 两处口径必须一致——若这里传错，领域会拦掉超管或不拦负责人，前者是「接口说能批、实际 40301」，
+ * 后者是「谁都拦不住」。
  *
  * <p>权限按 spec 4.4 两行分开：「课程更新建议提交」教师 ●；「课程更新审批」专业负责人 ●。
  * 两类动作在同一路径下，但角色闸门不同——教师能提不能批，负责人能批不能提。
@@ -99,7 +100,7 @@ public class CourseUpdateSuggestionController {
      * 纯中文码在这里不够用——「已通过」是**状态**不是**动作**，让前端把动作写成状态
      * 会产生「提交一个已通过状态」这种无意义的请求。
      *
-     * @throws BusinessException 40001 decision 未知或缺依据；40301 自批；40901 已结案改判
+     * @throws BusinessException 40001 decision 未知或缺依据；40301 自批（负责人）；40901 已结案改判
      */
     @PostMapping("/{id}/review")
     public ApiResponse<Void> review(AuthContext auth,
@@ -111,10 +112,12 @@ public class CourseUpdateSuggestionController {
                     "decision 必填（approve / reject）");
         }
         String decision = request.decision().trim();
+        // 超管可自批（v3.12 人类裁决）；负责人仍不可，由领域按这个标记决定放不放
+        boolean selfApprovalAllowed = auth.isSuperAdmin();
         if (isApprove(decision)) {
-            service.approve(id, auth.userId());
+            service.approve(id, auth.userId(), selfApprovalAllowed);
         } else if (isReject(decision)) {
-            service.reject(id, auth.userId(), request.reason());
+            service.reject(id, auth.userId(), request.reason(), selfApprovalAllowed);
         } else {
             throw new BusinessException(ErrorCode.PARAM_INVALID,
                     "未知审批动作：%s（可选 approve/通过 或 reject/驳回）", decision);

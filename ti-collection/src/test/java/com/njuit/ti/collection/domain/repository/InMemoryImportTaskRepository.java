@@ -1,6 +1,7 @@
 package com.njuit.ti.collection.domain.repository;
 
 import com.njuit.ti.collection.domain.ImportTask;
+import com.njuit.ti.common.enums.ImportTaskState;
 import com.njuit.ti.common.exception.BusinessException;
 import com.njuit.ti.common.web.ErrorCode;
 
@@ -46,6 +47,26 @@ public final class InMemoryImportTaskRepository implements ImportTaskRepository 
     @Override
     public Optional<ImportTask> findById(long taskId) {
         return Optional.ofNullable(rows.get(taskId));
+    }
+
+    /**
+     * 条件回写：语义与 MySQL 实现的 `UPDATE ... WHERE id=? AND status=?` 一致。
+     *
+     * <p>这里刻意**串行化**（方法级同步）：真库靠唯一键/行锁保证条件更新的原子性，
+     * 内存替身没有事务，若不串行，「先比后写」在并发用例里必然复现不了那类缺陷，
+     * 于是用例看起来是绿的、真机是红的。
+     */
+    @Override
+    public synchronized boolean saveIfState(ImportTask task, ImportTaskState expected) {
+        if (task == null || task.id() == null || expected == null) {
+            throw new IllegalArgumentException("条件回写需要带 id 的聚合与期望状态");
+        }
+        ImportTask current = rows.get(task.id());
+        if (current == null || current.state() != expected) {
+            return false;
+        }
+        rows.put(task.id(), task);
+        return true;
     }
 
     /**

@@ -1,9 +1,11 @@
 package com.njuit.ti.governance.domain.repository;
 
+import com.njuit.ti.common.enums.PositionStatus;
 import com.njuit.ti.governance.domain.StandardPosition;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,15 @@ public final class InMemoryStandardPositionRepository implements StandardPositio
     @Override
     public Optional<StandardPosition> findById(long positionId) {
         return Optional.ofNullable(rows.get(positionId));
+    }
+
+    @Override
+    public List<StandardPosition> findAllEnabled() {
+        return rows.values().stream()
+                .filter(position -> position.status() == PositionStatus.ACTIVE)
+                .sorted(Comparator.comparing((StandardPosition p) -> p.category().code())
+                        .thenComparing(StandardPosition::name))
+                .toList();
     }
 
     @Override

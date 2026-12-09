@@ -10,17 +10,21 @@ import com.njuit.ti.governance.domain.SkillTag;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * {@link SkillTagRepository} 的内存替身（tasks 2.5.2）。
+ * {@link SkillTagRepository} 的内存替身（tasks 2.5.2 / 4.3.10）。
  *
  * <p>唯一键 `uk_tag_name_norm (name_norm, is_deleted)`：同名（归一后）不建第二行，
  * 冲突按 40901 报。归一算法**复用领域类的静态方法**（`SkillTag.normalizeName`），
  * 不在替身里另写一套——两处口径必然漂移，而漂移只表现为「偶尔能建出重复标签」。
+ * 停用行不参与同名判定：唯一键含 `is_deleted`，`(name_norm,1)` 与 `(name_norm,0)`
+ * 是两条不同的键，真实库允许停用后重建同名，替身必须同形。
  *
  * <p>`confirmMapping` 复刻条件更新：已有映射返回 false、不覆盖，保证 AC-55
  * 「未确认等同未映射」与「人工改选优先于建议」两条不会互相打架。
@@ -30,6 +34,7 @@ public final class InMemorySkillTagRepository implements SkillTagRepository {
     private final Map<Long, SkillTag> rows = new LinkedHashMap<>();
     private final Map<Long, Suggestion> suggestions = new LinkedHashMap<>();
     private final Map<Long, Integer> postCounts = new LinkedHashMap<>();
+    private final Set<Long> disabled = new HashSet<>();
     private long sequence = 0;
 
     public SkillTag insert(SkillTag tag) {
@@ -125,7 +130,7 @@ public final class InMemorySkillTagRepository implements SkillTagRepository {
         }
         List<SkillTag> result = new ArrayList<>();
         for (SkillTag tag : rows.values()) {
-            if (tag.tagType() == TagType.COURSE) {
+            if (tag.tagType() == TagType.COURSE && !disabled.contains(tag.id())) {
                 result.add(tag);
                 if (result.size() == limit) {
                     break;
@@ -147,6 +152,9 @@ public final class InMemorySkillTagRepository implements SkillTagRepository {
         if (confidence < 0 || confidence > 1) {
             throw new IllegalArgumentException("置信度必须在 0~1：" + confidence);
         }
+        // 同步写回聚合，TagQueryService 才能从 findUnmappedExternal 的结果里读出建议列；
+        // 真实实现由 SQL 直接写列、toDomain 还原，两条路径读到的必须是同一个事实。
+        tag.applySuggestion(targetTagId, confidence);
         suggestions.put(tagId, new Suggestion(targetTagId, confidence));
     }
 
@@ -173,17 +181,37 @@ public final class InMemorySkillTagRepository implements SkillTagRepository {
         }
     }
 
+    @Override
+    public SkillTag insertCourseTag(SkillTag tag) {
+        if (tag == null || tag.tagType() != TagType.COURSE) {
+            throw new IllegalArgumentException("基线维护只能新建课程技能标签（DC-06）");
+        }
+        return insert(tag);
+    }
+
+    @Override
+    public boolean disableCourseTag(long tagId) {
+        SkillTag tag = rows.get(tagId);
+        if (tag == null || tag.tagType() != TagType.COURSE || disabled.contains(tagId)) {
+            return false;
+        }
+        disabled.add(tagId);
+        return true;
+    }
+
     /** 清空并复位编号：同一 Spring 上下文里多条用例共用这个替身。 */
     public void clear() {
         rows.clear();
         suggestions.clear();
         postCounts.clear();
+        disabled.clear();
         sequence = 0;
     }
 
-    private void assertNameAbsent(long selfId, SkillTag candidate) {        String key = candidate.normalizedName();
+    private void assertNameAbsent(long selfId, SkillTag candidate) {
+        String key = candidate.normalizedName();
         for (SkillTag existing : rows.values()) {
-            if (existing.id() == selfId) {
+            if (existing.id() == selfId || disabled.contains(existing.id())) {
                 continue;
             }
             if (existing.normalizedName().equals(key)) {

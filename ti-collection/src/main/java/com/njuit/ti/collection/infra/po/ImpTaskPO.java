@@ -1,7 +1,6 @@
 package com.njuit.ti.collection.infra.po;
 
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -57,8 +56,4 @@ public class ImpTaskPO {
 
     /** 发起人（FK-27） */
     public Long createdBy;
-
-    /** 逻辑删除（全局配置按属性名找它，故必须叫 isDeleted） */
-    @TableField("is_deleted")
-    public Integer isDeleted;
 }

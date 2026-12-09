@@ -3,6 +3,7 @@ package com.njuit.ti.analysis.domain.metric;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 岗位需求明细排序器（tasks 2.4.12 · REQ-45 · AC-52 · spec MET-09 · D-23）。
@@ -55,14 +56,20 @@ public final class PositionDetailRanker {
      * <p>{@code yoyReason} 不是第五个展示列，而是 {@code yoy} 为 {@code null} 时的解释：
      * 构造期强制「{@code yoy == null} 必须给理由」，否则调用方无法区分「不可计算」与「忘了填」。</p>
      *
+     * <p><b>v3.17 起界面展示「覆盖城市」而非「同比」</b>：系统只有一期数据，同期分母恒为 0，
+     * 每一行都只能是「不可计算」。故 {@code cities} 上界面、{@code yoy} / {@code yoyReason}
+     * 仍随响应返回但不再展示——**口径没废**，将来有跨年数据可原样换回两列。</p>
+     *
      * @param positionName 岗位名称
      * @param demandCount  需求量
      * @param yoy          同比增速（%）；同期为 0 时为 {@code null}
      * @param yoyReason    同比不可计算的原因；{@code yoy} 非空时可为 {@code null}
      * @param coreSkills   核心技能要求
+     * @param cities       覆盖城市（按该岗位内帖数降序）；无城市数据时为空列表，界面显示「—」
      */
     public record PositionDetail(String positionName, long demandCount, Double yoy,
-                                 String yoyReason, List<String> coreSkills) {
+                                 String yoyReason, List<String> coreSkills,
+                                 List<String> cities) {
 
         public PositionDetail {
             if (positionName == null || positionName.isBlank()) {
@@ -73,18 +80,35 @@ public final class PositionDetailRanker {
                         "同比为 null 时必须给出原因：不可计算要显式，禁止以 0% 代填（BI-12）");
             }
             coreSkills = coreSkills == null ? List.of() : List.copyOf(coreSkills);
+            cities = cities == null ? List.of() : List.copyOf(cities);
         }
     }
 
     /**
-     * 生成按需求量降序的明细。
+     * 生成按需求量降序的明细（不带城市）。
      *
      * @param inputs 已归一的岗位需求聚合行；空列表返回空明细
      */
     public List<PositionDetail> rank(List<PositionRankInput> inputs) {
+        return rank(inputs, Map.of());
+    }
+
+    /**
+     * 生成按需求量降序的明细，并把覆盖城市挂到每行。
+     *
+     * <p>{@code citiesByPosition} 用重载而不是并进 {@link PositionRankInput}：城市是**展示属性**，
+     * 不参与同比与排序的计算，塞进输入侧会让「聚合输入」与「展示附加信息」混成一层，
+     * 也会让只关心排序的既有调用方被迫多传一个参数。</p>
+     *
+     * @param inputs           已归一的岗位需求聚合行；空列表返回空明细
+     * @param citiesByPosition 岗位名 → 覆盖城市（已按帖数降序）；缺项时该行为空列表
+     */
+    public List<PositionDetail> rank(List<PositionRankInput> inputs,
+                                     Map<String, List<String>> citiesByPosition) {
         if (inputs == null) {
             throw new IllegalArgumentException("岗位聚合列表不能为空");
         }
+        Map<String, List<String>> cities = citiesByPosition == null ? Map.of() : citiesByPosition;
         List<PositionDetail> details = new ArrayList<>(inputs.size());
         for (PositionRankInput input : inputs) {
             if (input == null) {
@@ -99,7 +123,7 @@ public final class PositionDetailRanker {
                         / input.samePeriodLastYear()) / 100.0;
             }
             details.add(new PositionDetail(input.name(), input.current(), yoy, reason,
-                    input.coreSkills()));
+                    input.coreSkills(), cities.getOrDefault(input.name(), List.of())));
         }
         details.sort(Comparator.comparingLong(PositionDetail::demandCount).reversed()
                 .thenComparing(PositionDetail::positionName));

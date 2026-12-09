@@ -34,7 +34,13 @@ public class ImportTaskRepositoryImpl implements ImportTaskRepository {
         ImpTaskPO po = toPo(task);
         if (task.id() == null) {
             tasks.insert(po);
-            return task;
+            // 自增主键由 MyBatis-Plus 回填到 po.id；聚合是不可变的，故读回一个带 id 的实例。
+            // 原实现直接 return task，调用方拿到 id=null，接口把 "null" 当 taskId 回给前端，
+            // 后续 /import-tasks/null 全部 500（2026-12-06 真机实测）。
+            return ImportTask.reconstitute(po.id, task.taskNo(), task.taskType(), task.sourceChannel(),
+                    task.fileName(), task.storagePath(), task.totalRows(), task.createdBy(),
+                    task.state(), task.successRows(), task.failedRows(), task.errorSummary(),
+                    task.startedAt(), task.finishedAt());
         }
         tasks.updateById(po);
         return task;
@@ -43,6 +49,18 @@ public class ImportTaskRepositoryImpl implements ImportTaskRepository {
     @Override
     public Optional<ImportTask> findById(long taskId) {
         return Optional.ofNullable(tasks.selectById(taskId)).map(ImportTaskRepositoryImpl::toDomain);
+    }
+
+    @Override
+    public boolean saveIfState(ImportTask task, ImportTaskState expected) {
+        if (task == null || task.id() == null || expected == null) {
+            throw new IllegalArgumentException("条件回写需要带 id 的聚合与期望状态");
+        }
+        ImpTaskPO po = toPo(task);
+        // 条件放在 WHERE 里，而不是「先查一次再比」：后者与并发写者之间仍有窗口，
+        // 等于没加锁。受影响行数为 0 就说明库里的状态已经不是我读到的那个了。
+        return tasks.update(po, Wrappers.<ImpTaskPO>update().eq("id", task.id())
+                .eq("status", expected.code())) > 0;
     }
 
     private static ImportTask toDomain(ImpTaskPO po) {

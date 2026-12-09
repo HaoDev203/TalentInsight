@@ -57,17 +57,21 @@ public final class TagQueryService {
         Map<Long, Integer> counts = ids.isEmpty() ? Map.of() : tags.countPosts(ids);
         List<UnmappedTag> items = new ArrayList<>(page.items().size());
         for (SkillTag tag : page.items()) {
-            items.add(new UnmappedTag(tag, counts.getOrDefault(tag.id(), 0)));
+            items.add(new UnmappedTag(tag, counts.getOrDefault(tag.id(), 0),
+                    tag.mapSuggestedId(), tag.mapSuggestedScore()));
         }
         return new PageSlice<>(items, page.total());
     }
 
     /**
-     * 未映射标签 + 频次。
+     * 未映射标签 + 频次 + 已落库建议。
      *
-     * @param postCount 引用该标签的发布帖数；零引用为 0（不是 null——排序时 null 会排到最前）
+     * @param postCount      引用该标签的发布帖数；零引用为 0（不是 null——排序时 null 会排到最前）
+     * @param suggestedId    系统建议的目标课程标签 id；无建议为 null
+     * @param suggestedScore 建议置信度；无建议为 null（**不填 0**：0 是「算了但完全没把握」，
+     *                       与「没算过」不是一回事，AC-55 要求两者可区分）
      */
-    public record UnmappedTag(SkillTag tag, int postCount) {
+    public record UnmappedTag(SkillTag tag, int postCount, Long suggestedId, Double suggestedScore) {
 
         public UnmappedTag {
             if (tag == null) {

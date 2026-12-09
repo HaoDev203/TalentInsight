@@ -16,6 +16,10 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 /**
  * 系统域 Controller 测试的公共装配（tasks 4.7.1~4.7.4）。
@@ -55,6 +59,39 @@ public class SystemTestFixtures {
         return new InMemorySysOpLogRepository();
     }
 
+    /**
+     * 事务管理器替身：**Phase 4 的 Controller 测试不连库**。
+     *
+     * <p>为什么需要它：`PasswordChangeService.change` 带 `@Transactional`（改密与审计留痕要么一起成、
+     * 要么一起不成）。Spring 一看到 `@Transactional` 就要一个 `TransactionManager`，而 Boot 的
+     * 自动配置会给出 `DataSourceTransactionManager`——它一开事务就去拿 JDBC 连接，测试环境没有库，
+     * 表现为 `CannotCreateTransactionException: Could not open JDBC Connection`，**HTTP 500**，
+     * 看起来像接口写坏了。
+     *
+     * <p>这里提供一个「拿到事务就返回空状态、提交回滚都不做事」的实现：自动配置因
+     * `@ConditionalOnMissingBean` 让位，测试因此不碰数据库。**代价显式登记**：本替身不验证
+     * 真实事务语义（回滚是否真的发生），那属 5.8 的集成回归；4.1.5 验的是端点契约。
+     */
+    @Bean
+    public PlatformTransactionManager transactionManager() {
+        return new PlatformTransactionManager() {
+            @Override
+            public TransactionStatus getTransaction(TransactionDefinition definition) {
+                return new SimpleTransactionStatus();
+            }
+
+            @Override
+            public void commit(TransactionStatus status) {
+                // 无资源可提交
+            }
+
+            @Override
+            public void rollback(TransactionStatus status) {
+                // 无资源可回滚
+            }
+        };
+    }
+
     /** 强度 4：测试里要建多个账号，默认 10 会让每个用例多花近 100ms，且与被验证的行为无关。 */
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -69,11 +106,6 @@ public class SystemTestFixtures {
     @Bean
     public SeparationOfDutyValidator separationOfDutyValidator() {
         return new SeparationOfDutyValidator();
-    }
-
-    @Bean
-    public FakeSysParamReader sysParamReader() {
-        return new FakeSysParamReader();
     }
 
     @Bean

@@ -108,6 +108,20 @@ class ImportTaskTest {
     }
 
     @Test
+    @DisplayName("任务级失败原因超长按 error_summary 列宽（1000）截断，带标记")
+    void taskFailureReasonIsCappedToColumnWidth() {
+        ImportTask task = task(10);
+        task.transitTo(ImportTaskState.VALIDATING);
+        task.transitTo(ImportTaskState.PENDING_STORAGE);
+        task.transitTo(ImportTaskState.STORING);
+
+        task.fail("r".repeat(1200));
+        assertThat(task.errorSummary()).hasSize(ImportTask.LENGTH_ERROR_SUMMARY);
+        assertThat(task.errorSummary()).endsWith("…（截断）");
+        assertThat(task.state()).isEqualTo(ImportTaskState.FAILED);
+    }
+
+    @Test
     @DisplayName("文件名与存储路径成对；单给其一被拒")
     void filePairIsAtomic() {
         assertThatThrownBy(() -> new ImportTask(null, "IMP-1", TaskType.TEMPLATE_IMPORT,
@@ -160,6 +174,42 @@ class ImportTaskTest {
             assertThatThrownBy(() -> new ImportRowResult(null, 1L, 0, RowResult.SUCCESS,
                     null, null, null, 900L))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("超长 tag_error 按列宽截断（200 字符 + 标记），不再把整批结果写库炸成 Data truncation")
+        void overlongTagErrorIsCappedToColumnWidth() {
+            // 2026-12-09 线上复现：模型报错原文超过 tag_error 的 VARCHAR(200)，
+            // saveAll 全量行结果失败，20 行全部丢失、任务打到「失败」
+            String modelError = "模型返回解析失败：" + "x".repeat(300);
+            ImportRowResult row = new ImportRowResult(null, 1L, 1, RowResult.SUCCESS,
+                    null, null, null, 900L, null, modelError);
+
+            assertThat(row.tagError()).hasSize(ImportRowResult.LENGTH_TAG_ERROR);
+            assertThat(row.tagError()).endsWith("…（截断）");
+            // 截断不改变成功行语义：打标失败不影响该行的成功判定（AC-73）
+            assertThat(row.postId()).isEqualTo(900L);
+        }
+
+        @Test
+        @DisplayName("error_message / error_field / tag_names 各按 DDL 列宽截断；未超长原样保留")
+        void variableLengthFieldsAreCappedToColumnWidths() {
+            ImportRowResult row = new ImportRowResult(null, 1L, 2, RowResult.FAILURE,
+                    "SOURCE_MISSING", "f".repeat(80), "m".repeat(600), null);
+
+            assertThat(row.errorField()).hasSize(ImportRowResult.LENGTH_ERROR_FIELD);
+            assertThat(row.errorMessage()).hasSize(ImportRowResult.LENGTH_ERROR_MESSAGE);
+            assertThat(row.errorMessage()).endsWith("…（截断）");
+
+            ImportRowResult hit = new ImportRowResult(null, 1L, 3, RowResult.SUCCESS,
+                    null, null, null, 901L, "t".repeat(600), null);
+            assertThat(hit.tagNames()).hasSize(ImportRowResult.LENGTH_TAG_NAMES);
+
+            // 未超长：原样保留（不带标记）
+            ImportRowResult normal = new ImportRowResult(null, 1L, 4, RowResult.FAILURE,
+                    "SOURCE_MISSING", "sourceUrl", "缺少原始出处", null);
+            assertThat(normal.errorMessage()).isEqualTo("缺少原始出处");
+            assertThat(normal.tagError()).isNull();
         }
     }
 

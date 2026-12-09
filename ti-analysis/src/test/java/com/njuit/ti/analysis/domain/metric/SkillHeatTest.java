@@ -293,12 +293,14 @@ class SkillHeatTest {
         }
 
         @Test
-        @DisplayName("明细恰好四列语义：岗位名称、需求量、同比、核心技能（+ 同比不可计算原因）")
+        @DisplayName("明细字段集合固定：展示四列（含覆盖城市）+ 同比两字段保留（v3.17）")
         void exactlyFourDisplayColumns() {
+            // v3.17：界面上「同比 + 同比原因」换成「覆盖城市」，两个同比字段仍在响应里
+            // （口径没废，有跨年数据可换回），故集合是六个 name 而不是五个。
             assertThat(Arrays.stream(PositionDetailRanker.PositionDetail.class.getRecordComponents())
                     .map(RecordComponent::getName))
                     .containsExactlyInAnyOrder(
-                            "positionName", "demandCount", "yoy", "yoyReason", "coreSkills");
+                            "positionName", "demandCount", "yoy", "yoyReason", "coreSkills", "cities");
         }
 
         @Test

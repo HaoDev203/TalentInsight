@@ -39,4 +39,10 @@ public class ImpRowResultPO {
 
     /** 成功时指向入库的发布帖（FK-29） */
     public Long postId;
+
+    /** 导入期打标命中的标签名，逗号分隔（v0.28 / V13）；NULL＝未命中或未打标 */
+    public String tagNames;
+
+    /** 打标失败原因（v0.28 / V13）；非空＝未打标，不是「无标签」 */
+    public String tagError;
 }

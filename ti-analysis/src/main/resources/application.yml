@@ -22,6 +22,12 @@ spring:
 # 线程数与队列刻意小：模型是外网慢调用，并发堆高了只会一起撞对端限流；
 # 队列满了明确回「排队已满」（409），不做无界排队——无界排队在界面上就是「点了没反应」。
 ti:
+  # 模型配置源：db = 读 v_ai_config 热加载（D-42），static = 启动期绑定值。
+  # 本项目只有一份模型配置，`ti-analysis` 与 `ti-collection` 都读它——
+  # 两个服务是这份配置仅有的两个消费者，也是仅有的两个被授 SELECT 的账号（V9 / V10）。
+  # 其余服务不开这个开关：它们不调模型，开了只会每 30 秒一条「SELECT 被拒」的 WARN。
+  llm:
+    config-source: db
   ai-task:
     enabled: true
     pool-size: 2
