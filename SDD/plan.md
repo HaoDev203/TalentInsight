@@ -1,7 +1,7 @@
 # plan.md — 南京工业职业技术大学产业数据库与人才需求预测系统（技术方案）
 
-> **状态：** 草案 v0.69（待评审）
-> **上游依据：** `spec.md` v3.18（唯一需求事实来源）、`constitution.md`、`AGENTS.md`
+> **状态：** 草案 v0.72（待评审）
+> **上游依据：** `spec.md` v3.22（唯一需求事实来源）、`constitution.md`、`AGENTS.md`
 > **优先级链：** `constitution.md` > `AGENTS.md` > `spec.md` > **本文件** > `tasks.md` > 既有代码
 > **本文件不做的事：** 不新增、不修改业务需求。凡本文件与 `spec.md` 冲突，一律以 `spec.md` 为准，并将冲突登记在 12.3。本文件只回答四个问题：**用什么技术、怎么分层、数据怎么落、约束怎么达成**。
 
@@ -28,7 +28,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 系统定位 | 面向全国软件和信息技术服务业的**产业数据库 + 人才需求分析**，服务于专业建设与课程调整决策（v2.0 起不含预测建模，项目名称沿用课题原名） |
-| 使用方 | 六角色（spec 4.4）：系统管理员、安全管理员、审计员、专业负责人、教师、数据分析员；采购人是需求方而非系统角色，只提供数据与验收 |
+| 使用方 | 角色（spec 4.4，**v3.22 起 5 个**）：系统管理员、审计员、专业负责人、教师、数据分析员；采购人是需求方而非系统角色，只提供数据与验收 |
 | 文档链路 | `spec.md`（需求唯一事实源）→ **本文（技术方案）** → `tasks.md`（任务清单）→ 代码 → 验证；`db-design.md` 是本文 4.2 的下钻，不是并列文档 |
 | 技术栈一句话 | Vue 3 + TS + Vite + Pinia + Element Plus；Spring Boot 3.x（Java 17）+ Spring Cloud Alibaba + Gateway；MySQL 8.0 为唯一权威源，Redis 缓存，ES 仅检索，RocketMQ + XXL-Job 异步；Docker + Nginx 部署 |
 | 本文**不**覆盖 | UI 视觉细节、完整 OpenAPI 文件、DDL 全文（→ `db-design.md`）、原子任务拆分（→ `tasks.md`）、测试用例全文（→ `tasks.md` 与代码） |
@@ -573,7 +573,7 @@ prompt 要求的「显式事务边界」在此逐操作给出。原则：**事�
 | 表 | 主键 | 业务唯一键 | 关键约束 |
 | --- | --- | --- | --- |
 | `ent_enterprise` | `id` (BIGINT) | `name_norm`（归一化名称，不区分大小写与全半角） | `credit_code` 若非空则唯一；`city` + `province` 建联合索引供 MET-08 |
-| `std_position` | `id` | `name_norm` | `category` 枚举三值（MET-06）；`is_ai_related` **三态 1/0/NULL**（MET-03、D-35） |
+| `std_position` | `id` | `name_norm` | `category` 枚举四值——三产业类（软件研发 / 数据与 AI / 测试运维）+ `其他`（归一兜底类，不进 MET-06、不计入 MET-10 分子；`V17` 重建 `ck_std_07`）；`is_ai_related` **三态 1/0/NULL**（MET-03、D-35） |
 | `job_title` | `id` | —（不设业务唯一键，同一企业同名职位可多条） | `std_position_id` 为空即未归一（BI-04）；`raw_name` 原样存储不可改写 |
 | `job_post` | `id` | `(source_channel, source_url)` 或 `(source_channel, external_no)` | `snapshot_version` 递增；`original_publish_time` ≤ `collect_time`；`headcount` 允许 NULL 表示未标注 |
 | `mth_demand` | `id` | `(enterprise_id, std_position_id, stat_month)` | 唯一键即 BI-03；`headcount` 允许 NULL 表示不可计算；`valid_post_count ≥ 1` |
@@ -870,7 +870,7 @@ spec 明确：AI 不可用时**数据照常入库、标记「未抽取」、恢�
 | `/api/v1/collection/posts` | POST | [SCN-01] 手工补录单条 | `sourceChannel`、`collectedAt`、`originUrl`、`title`、`jdText` | `{postId, snapshotVersion}` | `400/40001`（缺原始出处）；`403/40301` |
 | `/api/v1/governance/job-titles/pending` | GET | [SCN-01] 待归一队列 | `page`、`size`、`keyword` | `{list[{id, rawName, suggestions[]}], total}` | `403/40301` |
 | `/api/v1/governance/job-titles/{id}/normalize` | POST | [SCN-01] 确认归一（写操作人与时间） | `{stdPositionId, note}` | `{normalizedAt}` | `404/40401`、`409/40901` 状态冲突 |
-| `/api/v1/governance/std-positions` | GET | [SCN-01] 标准岗位下拉（**启用全集**，供归一无建议时人工指定；只读、不分页） | — | `[{id, name, category}]`（`category` 为中文码值，直接作下拉分组） | `403/40301` |
+| `/api/v1/governance/std-positions` | GET | [SCN-01] 标准岗位下拉（**启用全集**，供归一无建议时人工指定；只读、不分页）。**v0.71：`category` 分四组，第四组「其他」下只有一项名为「其他」的兜底项**，供「归不进任何标准岗位」的帖落位；该项由一条 `std_position` 行承载 id——下拉是 `<optgroup>` + `<option value=std_position.id>`，空分组不渲染，故兜底项不能只写在前端选项里。**报文契约与前端零变化**，返回仍是启用全集 | — | `[{id, name, category}]`（`category` 为中文码值，直接作下拉分组） | `403/40301` |
 | `/api/v1/governance/dq-issues` | GET | [SCN-02] 质量问题台账 | `status`、`issueType`、`page` | `{list, total}` | `403/40301` |
 | `/api/v1/governance/dq-issues/{id}/handle` | POST | [SCN-02] 处理并留痕 | `{action, remark}` | `{}` | `404/40401`、`409/40901` |
 | `/api/v1/governance/posts/{id}/trace` | GET | [SCN-02] 逐条溯源 | — | `{source, snapshots[], fixes[]}` | `404/40401` |
@@ -971,11 +971,11 @@ frontend/
 | ~~授权审批~~ | ~~`/system/approvals`~~ | **v2.8 裁撤**：入口与 `ApprovalView.vue` 删除（REQ-34 保留、本期不实现） | — | — |
 | ~~参数与字典~~ | ~~`/system/params`~~ | **v0.62 裁撤**：页面、路由与只读接口一并删除（原 `ParamView.vue` + `GET /api/v1/system/params`，人类裁决「这个页面不需要」） | — | 参数仍存 `sys_param`，唯一界面入口是 AI 模型配置页（`ai.llm.*`）；OI-07/OI-11 自此**无任何界面入口**，要恢复须重建写路径而非加回本页 |
 | 审计日志 | `/system/audit-logs` | `AuditLogView.vue` | `api/system.ts` | 界面无编辑/删除入口；查询与导出本身即为审计对象（REQ-36） |
-| 个人信息 | `/profile` | `ProfileView.vue` | `useAuthStore` | 本人改密（7.4）；**不在 `/system/*` 下**——六角色均可达，菜单可见性 ≠ 安全边界（7.1）。**v0.69 起改密真的可用**：表单只有「原密码 / 新密码 / 确认新密码」三项（确认项在前端比，不入请求体），提交走 `PUT /system/auth/password`；成功后**先清本地会话再跳登录**并提示「请用新密码登录」——旧令牌虽仍在有效期内可用（P-99），但页面不替用户留着它。失败一律按后端原话显示（「原密码错误」「新口令长度需在 8~64 之间」），不改成「保存失败」这类无信息量的话 |
+| 个人信息 | `/profile` | `ProfileView.vue` | `useAuthStore` | 本人改密（7.4）；**不在 `/system/*` 下**——全部角色均可达（v3.22 起 5 个），菜单可见性 ≠ 安全边界（7.1）。**v0.69 起改密真的可用**：表单只有「原密码 / 新密码 / 确认新密码」三项（确认项在前端比，不入请求体），提交走 `PUT /system/auth/password`；成功后**先清本地会话再跳登录**并提示「请用新密码登录」——旧令牌虽仍在有效期内可用（P-99），但页面不替用户留着它。失败一律按后端原话显示（「原密码错误」「新口令长度需在 8~64 之间」），不改成「保存失败」这类无信息量的话 |
 
 **本表 19 行 = 17 个活动页面 + 2 行裁撤登记（年度报告、授权审批）**，活动页与 `frontend/src/views/` 的 17 个文件一一对应（另有不入菜单的 `NoPermissionView.vue` 承载 `/403`）。历史口径「20 个视图 = 20 条路由」来自 v0.28 时点，经 v2.7 撤授权审批、v2.8 撤年度报告、**v0.42 撤查询分析（并入看板）**后已不再同数；1.5.4 的「20 条路由占位」是当时的交付记录，不回改。七处判断需要说明：
 
-1. **`/system/*` 现为 4 行（v0.39），不再用通配。** 通配写法掩盖了各页的权限面差异——账号角色是系统管理员、AI 模型配置是系统管理员（只读）、参数是系统管理员、审计日志是审计员，而个人信息是**全部六角色**（不挂 `/system/*`）。v2.7 撤掉的授权审批原是第 5 行，行已划除但权限面差异的结论不变。各页的菜单与按钮一律由权限点控制**可见性**，但**不作为安全边界**——真正的边界在网关与服务端（7.1）。
+1. **`/system/*` 现为 4 行（v0.39），不再用通配。** 通配写法掩盖了各页的权限面差异——账号角色是系统管理员、AI 模型配置是系统管理员（只读）、参数是系统管理员、审计日志是审计员，而个人信息是**全部角色**（v3.22 起 5 个，不挂 `/system/*`）。v2.7 撤掉的授权审批原是第 5 行，行已划除但权限面差异的结论不变。各页的菜单与按钮一律由权限点控制**可见性**，但**不作为安全边界**——真正的边界在网关与服务端（7.1）。
 2. **「逐行结果」保留路由、不另立视图。** AC-01/AC-02 的验收对象就是这一屏，因此它必须有**独立可分享的 URL**（`/import/:taskId/rows`）；但它是导入四步流程的第 4 步，独立文件会让「同一任务」被拆成两处状态。故同一 `ImportView.vue` 按路由参数渲染结果态，`ImportErrorTable.vue`（6.5.5）承载逐行明细。 **流程终态后不可回退**：`PUT /field-map` 一提交，`ImportJobRunner` 就在后台线程消费，任务几秒落到终态；`ImportTaskState` 只允许 `待校验 → 校验中` 一条边。因此导入页不提供「回到映射步骤再提交」的入口（那条边不存在，点了只会得到 40901）。要改映射重跑，唯一合法路径是**新建任务**——结果页给「用同一份文件重跑」（复用已配映射与省份、重新 `POST /import-tasks`）与「换一份文件」两个出口。不做「把任务重置回待校验」：那要撤销已写入的 `job_post` / `imp_row_result`，而 D-41 明确运行账号零 DELETE（`V11` 也只授 INSERT）。
 3. **「覆盖率」并入项目案例页。** 两者共用 `courseId` 这一个筛选维度、数据同源（`resource/coverage`），单开页面会让同一筛选传两遍、且两处各存一份筛选态；做成 Tab 后切页不重新取整页。
 4. **命名口径统一为两类，不再混用。** 跨页筛选态在 Pinia（`useFilterStore`，即 `tasks.md` 1.5.5 的 `stores/filter.ts`）；页面级取数编排在 `composables/`（`useAsync`，6.2.6）。分页状态归 `DataTable.vue`（6.2.3），不另立 `usePagination`——否则同一件事会存在 store、composable、组件三份实现。
@@ -1031,10 +1031,10 @@ frontend/
 | 角色 | 可做 | 明确不可做 |
 | --- | --- | --- |
 | 系统管理员 | 账号、角色、参数、任务调度、备份；**`admin` 账号为超管，功能权限全量（D-37）** | 不得审批授权（`/system/perm-requests` 端点未实现，超管同此）；**不得修改审计日志**（库层无 UPDATE / DELETE） |
-| 安全管理员 | 安全策略、授权审批（对系统管理员提交的授权申请做二级审批） | 不得创建账号、不得看业务数据 |
+| ~~安全管理员~~（**v3.22 起角色不设**） | ~~安全策略、授权审批（对系统管理员提交的授权申请做二级审批）~~ | 角色已裁撤：`sys_role` 无此码、`RoleCode` 无此值、`sec` 账号已软删；三员分立条款与 `SeparationOfDutyValidator` 的核心权限集保留，以备恢复 |
 | 审计员 | 查日志、导出审计报表 | **全部只读**，无任何写权限 |
 
-实现要点：授权审批做成**两步**——系统管理员提交申请，安全管理员审批后生效（D-02、spec 4.4「● 提出申请 / ● 审批」）。若只让系统管理员一步到位，三员分立就是一句空话。
+实现要点：授权审批做成**两步**——系统管理员提交申请，安全管理员审批后生效（D-02、spec 4.4「● 提出申请 / ● 审批」）。若只让系统管理员一步到位，三员分立就是一句空话。**v3.22 起审批方角色不设**，该流程随 REQ-34 一并挂空（`PermissionApprovalService` 只保留「申请人—目标角色」的校验，`SEC_ADMIN` 分支删除）；恢复时按本节的「两步」原样接回。
 
 **超管豁免的边界（v0.33 补，D-37）**：`admin` 在 `AuthContext.requireAnyRole` 处短路放行，**只豁免功能权限**。两条不变：
 
@@ -1308,7 +1308,7 @@ sudo systemctl isolate multi-user.target       # 本次立即切换（当前图�
 | 1 | 1 万条导入 | NFR-07、AC-01~04 | ≤5 分钟，逐条落库且失败可定位到行号 |
 | 2 | 并发 100 / 统计并发 20 | NFR-07 | P95 ≤3s / ≤5s |
 | 3 | 备份恢复演练 | NFR-05 | 恢复到临时库，行数与关键指标一致，出演练记录 |
-| 4 | 权限矩阵抽检 | 4.4 矩阵、BI-07 | 6 角色 × 抽样功能，●○△— 与矩阵一致；管理员不能碰业务数据 |
+| 4 | 权限矩阵抽检 | 4.4 矩阵、BI-07 | 5 角色 × 抽样功能，●○△— 与矩阵一致；管理员不能碰业务数据 |
 | 5 | 口径核对 | BI-11、MET-01~04、MET-06~10 | 抽 3 个指标，手写 SQL 与接口返回一致；不可计算时返回原因码而非 0 |
 | 6 | 重启后自愈 | NFR-09 相关 | 虚机重启后容器按 `unless-stopped` 自动恢复，数据不丢 |
 
@@ -1424,7 +1424,7 @@ sudo systemctl isolate multi-user.target       # 本次立即切换（当前图�
 | --- | --- | --- |
 | CQRS / 读写分离 | 单库、量级小；读写分离的同步延迟会直接威胁 BI-11 的口径唯一 | 单表千万级再评估 |
 | 领域事件 / Outbox | 无跨聚合最终一致性需求；抽取回写已用幂等接口解决 | 常驻 MQ 后可改为事件回写（6.2） |
-| BFF / 微前端 | 单一前端应用、六角色、页面数不足 20 | 出现多端时再抽 |
+| BFF / 微前端 | 单一前端应用、五角色、页面数不足 20 | 出现多端时再抽 |
 | 独立向量库 | 千级标签，应用层余弦足够（DV-03） | 标签上万再评估 |
 | 配置化采集器 / 定时采集 | D-19 已裁决本期不响应 | 二期 |
 
@@ -1605,3 +1605,6 @@ prompt 规定 6 章输出结构，本文保留 12 章骨架——原因是**章�
 | **v0.67** | **2026-12-08** | **承用户实机反馈（截图：看板筛选栏的企业 / 岗位 / 技能三个下拉都只有「不限」）：6.2 新增 `GET /analysis/filter-options`，把五维筛选缺的那条取数通道补上（零 DDL、零授权变更、零新视图）**。① **根因是通道缺失，不是组件坏了**：`FilterBar` 早就为三个下拉留了 `enterpriseOptions` / `positionOptions` / `tagOptions` 三个 prop，`DashboardView` 一处也没传——`<FilterBar :model-value="draft" ... />` 之后是空的，于是每个 `select` 只剩写死的「不限」；后端 `query/summary` 的 `enterpriseId` / `positionId` / `tagId` 三个参数则一直是通的（`countPostsFiltered` / `positionDemand` / `positionCities` / `positionSkills` 四条 SQL 都带这三个条件）。**「接口能通、界面无入口」的又一例**：只看接口 200 会误判为已实现。② **为什么不复用既有下拉端点**：`/governance/std-positions` 的读白名单只有 `DATA_ANALYST`，教师与专业负责人打开看板会 403 → 下拉照旧是空的；`/governance/tags/course-tags` 是**课程标签**，而 `summary` 的 `tagId` 落在 `post_skill_tag.skill_tag_id`（外部标签）上，接上去不会报错、只会永远 0 行。跨服务复用还会把看板的可用性绑在另一个模块的权限上，故在 analysis 内新开一条只读端点。③ **企业组按数据范围裁剪**：教师的数据范围是「校内明细 + 校外聚合」（spec 4.3），按企业筛等于定位到某校外企业，属明细；`FieldMaskAdvice` 的 `MASKED_FIELDS` 只能事后删字段，删完剩下 `{}` 会渲染成一串空白选项——故在接口层直接不返回企业组，用 `enterpriseReason` 给一句人话（「教师账号仅看聚合，不能按企业筛选」），而不是让前端自己猜。④ **不按时间窗裁剪选项**：那会让下拉在每次查询后换一批值，且同一个岗位在「1 月有、2 月无」时从列表消失，用户会以为岗位被删了；「选了但本窗无数据」由 AC-17 的空态承担。⑤ **不改 `summary` 的报文与过滤逻辑**，也不动 `v_post_for_analysis` 的列集——三个下拉用的都是 `ti_analysis` 已有 SELECT 的对象（`std_position` / `skill_tag` / `v_enterprise_for_analysis`）。⑥ **未改动**：6.3 的页面数与其余视图行、`FilterBar` 的 URL 同步与时间窗必选语义、`stores/filter.ts` 的默认区间、REQ/AC/MET 编号与期望值。（依据：`spec.md` v3.17 的 REQ-10 / AC-13 / BI-08、`tasks.md` v5.08 的 4.4.20~4.4.21 与 6.2.7~6.2.8、`FilterBar.vue` 与 `DashboardView.vue` 现行调用） |
 | **v0.68** | **2026-12-08** | **承用户实机反馈（截图：企业下拉选中「上海森活文化传播有限公司」后出现「不可计算」）：看板筛选真正生效 + 明细空表说实话（零 DDL、零授权变更、零视图）**。① **先分清两件事**：用户看到的「不可计算」不是算不出，而是**空表走了占位分支**——该企业 9 条需求全部 `std_position_id IS NULL`（未归一），排行按标准岗位分组必然 0 行，而 `PositionDetailTable` 在空表时挂 `UncomputableHint` 并把 MET-09 的「列表类指标」占位原因显示成「当前口径下不可计算」。全库 34 家企业里 **23 家**没有一条归一帖（280 帖仅 144 帖归一），故这条路径很容易撞上。② **同一场景暴露的第二处欠账**：`metrics/batch` 不接受 `enterpriseId` / `tagId`，前端也没传，选企业后六张卡仍是全库数字。plan v0.63 的 P-63 ⑨ 曾以「看板卡片不按企业切」为由保留 5 参，那是**在企业下拉没有选项时**成立的取舍；v0.67 补上选项后，这个取舍就变成了界面撒谎，故本轮改口径：卡片接受企业 / 技能筛选。③ **两项全库口径指标的例外**：MET-04「季度新增企业数」按单个企业切片语义不成立（它是全库企业主体增量），MET-10「数据质量」的取数是导入批次（`imp_row_result` 无企业 / 岗位 / 技能列），两者带维度时显式返回 `value=null` + 原因。判定集中在新类 `GlobalOnlyMetrics`（一处口径，两个服务共用），**不在各自的 Controller 里各写一遍**——同一个规则写两处，改的时候只会改一处。④ **`UncomputableHint` 只留给「真算不出」**：明细表的空态改回「无符合条件数据」，「N 条未归一」由既有差额提示承担（BI-04 / P-84 第④条）。⑤ **未改动**：`query/summary` 的报文与 `PositionDetailRanker` 的 `yoy` 口径、`v_post_for_analysis` 等既有两个视图的列集、`MetricsController` 的九项集合与 `MetricVO` 形状、`spec.md`（REQ-40 / REQ-46 的算法与 AC-57 / AC-53 的期望值一字未改，本轮只改「筛选时怎么表现」）。（依据：`spec.md` v3.17 的 REQ-10 / REQ-40 / REQ-46、BI-12、AC-17；`tasks.md` v5.09 的 4.4.22~4.4.23 与 6.2.9~6.2.10；`MetricQueryRepositoryImpl` 与 `MetricController` 现行签名） |
 | **v0.69** | **2026-12-08** | **承用户实机反馈（截图：个人信息页「修改密码不可用」）：6.2 新增 `PUT /system/auth/password`，7.4 的 `/profile` 改密从「禁用 + 说明」变为真可用（零 DDL、零授权变更、零新视图、零新依赖）**。① **根因是需求缺一条，不是实现写漏**：`spec` 自 v1.0 起就没有「账号可自行改密」这一条，而本文件 7.4 的页面表从 v0.28 起就写着「个人信息 · 本人改密」——于是 `AuthController` 只有 login / me，前端只能把按钮禁用并写一句「后端未提供改密端点」，`tasks` 6.11.6 勾成 `[x]` 却从未联调。本轮按「先补文档再改实现」补齐 spec v3.18（REQ-51 / AC-76 / AC-77），再落接口。② **为什么不复用 `PUT /system/users/{id}/password`**：那会把「改自己」与「管理员改他人」合进一个端点，而 REQ-51 明确「管理员不经手他人密码」；且该端点需要 `SYS_ADMIN` 闸门，教师改自己密码会被 40301 挡住。故单开一条挂在 `/system/auth` 下、身份只取 `X-User-Id`——**请求体里的 userId 一律忽略**，否则改密就成了「改别人密码」的接口。③ **顺序固定且失败不落库**：校验原密码 → 校验长度 8~64 → BCrypt 重编码 → 一次 `save` 写回（`password_hash` + `pwd_updated_at`，两列同一条 UPDATE）。任一步失败时库内什么都没发生，`pwd_updated_at` 不变、原密码仍可登录（AC-77 的判据）。④ **审计留痕但不记口令**：写 `sys_op_log`（`biz_type=sys_user`、`biz_id=用户 id`），明细只有「口令已变更」与时间——把散列写进日志等于把口令库搬到审计表里。⑤ **一处诚实的边界**：令牌是无状态 JWT、服务端无吊销表，改密后**旧令牌在其有效期内仍可用**；页面成功后清本地会话并跳登录只是前端动作。要做即时吊销须引入令牌黑名单或 `pwd_updated_at` 版本号校验，那是新的技术方案，登记为 P-99 不在本轮。⑥ **未改动**：`sys_user` 表结构（`pwd_updated_at` 与 `char(60)` 的 `password_hash` 早已存在，零迁移）、登录链路与 `AuthService`、其余端点、口令强度口径（与建号共用同一组常量）  | 用户实机反馈（2026-12-08）；`spec.md` v3.18（REQ-51、AC-76/77）、`tasks.md` v5.10 |
+| **v0.70** | **2026-12-10** | **承用户裁决（归一弹窗「再加一个其他大类」+ 选「全链路做」）：`PositionCategory` 由三值扩为四值，`std_position.category` 值域随之放开（新增迁移 `V17`，零接口契约变更、零授权变更、零新依赖）**。① **这是「字典值域」的变更，不是「下拉选项」的变更**：`GET /governance/std-positions` 的报文 `{id, name, category}` 一字未改，前端本来就按 `category` 分组渲染（`positionGroups`），多一个分组值不需要改任何前端代码——可选项之所以只有三类，是因为库里没有第四类的岗位、`ck_std_07` 也不许写。② **`OTHER("其他")` 与 2.1.4 判据「无 `OTHER`/`UNKNOWN` 兜底值」的关系必须说清**：那条判据禁的是**用枚举兜住「不知道」**（把未判定伪装成已判定）；本值相反，它是**显式分类值**，语义为「已明确判定为不属于前三类的岗」——`of()` 对未知字符串仍返回 `Optional.empty()`，不会静默落到 `OTHER`。故 2.1.4 判据改写为「无 `UNKNOWN` 兜底值；`OTHER` 是显式值、未知输入必须 `empty`」。③ **为什么用枚举而不是自由文本**：趋势口径（MET-06）与质量口径（MET-10）都按 `category` 分组/过滤，自由文本会把拼写差异变成新分类，且这两个指标**出错时不会报错，只会安静给一个错数**。④ **`V17` 只动约束**：`DROP CHECK ck_std_07` + `ADD CHECK`（四值），`V1` 不回改（Flyway checksum），无表/无索引/无授权变化。⑤ **未改动**：6.2 的接口与报文、6.3 的页面行、服务划分、`v_post_for_analysis` 列集、MET-06 只画前三类的既有结论、`is_ai_related` 三态。| 用户裁决（2026-12-10）；`spec.md` v3.19（AS-06/MET-06/MET-10）、`db-design.md` v0.34（`V17`）、`tasks.md` v5.11（1.3.17、2.1.3/2.1.4、2.2.3） |
+| **v0.71** | **2026-12-10** | **承用户二次裁决（「加上一个可以直接选的类，就叫其他，不需要你在其他类下面加具体的」）：6.2 的 `GET /governance/std-positions` 一行补注第四分组形态，**接口契约、报文、权限、服务划分零变化**；数据侧由 `db-design` v0.35 的 `V18` 改一行岗位名**。① **为什么只改注释级说明**：v0.70 已把 `PositionCategory` 扩到四值，前端 `positionGroups` 本就按返回的 `category` 动态分组——**前端一行不用改**；缺的只是「第四组里放什么」这件事没被写下来，于是实现阶段顺手塞了条具体岗位进去。② **兜底项为什么必须是一条岗位行**：下拉是 `<optgroup label=category>` + `<option value=std_position.id>`，可选项的值必须是岗位 id，且空分组不渲染；把「其他」写成前端硬编码选项，会让「选中的值」与归一端点要求的 `stdPositionId` 对不上。③ **未改动**：`NormalizeView.vue` 与 `positionGroups`、`GET /governance/std-positions` 的请求与响应、权限矩阵（仍 `DATA_ANALYST`）、MET-06 只画前三类、MET-10 排除「其他」。（依据：`spec.md` v3.20 的 AS-06、`db-design.md` v0.35 的 `V18`、`tasks.md` v5.12 的 1.3.18） |
+| **v0.72** | **2026-12-10** | **承用户裁决「把这个角色删除吧，不需要了」：`RoleCode` 6 → 5、4.4 矩阵由 6 列收缩为 5 列（**零服务划分、零接口契约、零表结构变更**；数据侧由 `db-design` v0.36 的 `V19` 删角色行与映射、软删 `sec` 账号）**。① **矩阵不是「只删一列」**：`FunctionPermissionMatrix` 的 `row(...)` 由 6 参变 5 参、21 行逐行改写，编译器会在每个漏改的行上报参数个数不符——这是刻意选的形态，比运行时查表更早暴露漏改。**「安全策略配置」一行保留、5 列全 `—`**：`PermissionCode.SECURITY_POLICY_CONFIGURE` 与 `SeparationOfDutyValidator` 的 `SECURITY` 核心权限集不撤（spec 三员分立条款不动），撤的只是「有角色能持有它」。② **`SEC_ADMIN` 在测试里的第二个用途**：8 个接口测试拿它当「有账号但无业务权限」的反例——`SYS_ADMIN` 被 `requireAnyRole` 短路放行，无法用它验证 `40301`，而 `MAJOR_LEADER`/`TEACHER`/`DATA_ANALYST` 在多数端点上有权限，所以删角色后这些反例一律改 `AUDITOR`（唯一「有账号、无业务权限」的角色）。③ **落地页表删一行**：`router/home.ts` 移除 `SEC_ADMIN → /profile`，`FALLBACK_HOME` 仍兜底（无业务权限的账号落到个人信息，不会进「看板↔403」死循环）。④ **未改动**：服务划分、6.2 接口表、6.3 视图与路由、7.3 数据范围、`RoleClass` 四值、24 张表。（依据：`spec.md` v3.22 的 4.1/4.2/4.4/OI-04、`db-design.md` v0.36 的 `V19`、`tasks.md` v5.13 的 1.3.19） |

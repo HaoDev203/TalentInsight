@@ -1,7 +1,7 @@
 # db-design.md — 南京工业职业技术大学产业数据库与人才需求预测系统（数据库设计）
 
-> **状态：** 草案 v0.33（待评审）
-> **上游依据：** `spec.md` v3.12（业务事实唯一来源）、`plan.md` v0.61（技术方案）、`tasks.md` v5.02（数据库基线任务）
+> **状态：** 草案 v0.36（待评审）
+> **上游依据：** `spec.md` v3.22（业务事实唯一来源）、`plan.md` v0.72（技术方案）、`tasks.md` v5.13（数据库基线任务）
 > **优先级链：** `constitution.md` > `AGENTS.md` > `spec.md` > `plan.md` > `tasks.md` > 本文件 > 既有代码
 > **本文件不做的事：** 不新增、不修改业务需求；不选择 ORM、不写代码、不做性能优化实现与运维实施方案。凡与 `spec.md` 冲突，一律以 `spec.md` 为准，冲突登记于 §12.2。
 
@@ -155,7 +155,7 @@ erDiagram
 | ENTITY-30 | 课程更新建议 | `course_update_suggestion` | resource | REQ-25/26 | 归纳 |
 | ~~ENTITY-34~~ | ~~年度报告~~ | ~~`annual_report`~~ | ~~report~~ | **v0.22 裁撤**（spec v2.8；表由 `V8__drop_report_schema.sql` drop，REQ-30~32 空号） | — |
 | ENTITY-36 | 账号 | `sys_user` | system | REQ-33、plan 4.2 | 归纳 |
-| ENTITY-37 | 角色 | `sys_role` | system | spec 4.1 六角色 | 归纳 |
+| ENTITY-37 | 角色 | `sys_role` | system | spec 4.1 角色（v3.22 起 5 个，安全管理员不设） | 归纳 |
 | ENTITY-39 | 账号-角色 | `sys_user_role` | system | REQ-33 | 归纳 |
 | ENTITY-41 | 复核/授权申请 | `sys_approval` | system | REQ-35、spec 4.4 授权审批 | 归纳 |
 | ENTITY-42 | 操作日志 | `sys_op_log` | system | REQ-36、plan 4.2 | 归纳 |
@@ -257,7 +257,7 @@ erDiagram
 | `id` | BIGINT UNSIGNED | 否 | 自增 | PK-03 | |
 | `name` | VARCHAR(120) | 否 | — | — | 跨企业归一后的岗位名 |
 | `name_norm` | VARCHAR(120) | 否 | — | UK-04 | |
-| `category` | VARCHAR(16) | 否 | — | CK-07 | 软件研发 / 数据与 AI / 测试运维（AS-06） |
+| `category` | VARCHAR(16) | 否 | — | CK-07 | 软件研发 / 数据与 AI / 测试运维 / 其他（AS-06；v0.34 起「其他」为归一兜底类，由 `V17` 重建 CHECK） |
 | `is_ai_related` | TINYINT(1) | 是 | NULL | CK-08 | **1=是 / 0=否 / NULL=未判定**。判定粒度为标准岗位（附录 B.2、D-35），输入为该岗位下代表 JD 的聚合结果；NULL **不得**被当作 0：MET-03 分子不含 NULL，占比不可计算时按 BI-12 显式返回 |
 | `status` | VARCHAR(8) | 否 | '启用' | CK-09 | 启用 / 停用；停用不参与排行 |
 | `created_source` | VARCHAR(16) | 否 | — | CK-10 | 系统基线 / 人工新建 |
@@ -593,26 +593,26 @@ spec v2.3 恢复了 SCN-07 的**分析能力**（REQ-27），但**没有恢复�
 | `last_login_at` / `pwd_updated_at` | DATETIME(3) | 是 | NULL | — | |
 | 通用列 | — | — | — | — | 见 §6.0 |
 
-**`sys_role` 角色** ｜ 来源：spec 4.1 六角色、D-02、REQ-34
+**`sys_role` 角色** ｜ 来源：spec 4.1 角色（v3.22 起 5 个）、D-02、REQ-34
 
 | 字段 | 类型 | 空 | 默认 | 约束 | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | BIGINT UNSIGNED | 否 | 自增 | PK-37 | |
-| `code` | VARCHAR(32) | 否 | — | UK-34 | 6 个固定值，见 §8.1 |
-| `name` | VARCHAR(64) | 否 | — | — | 系统管理员 / 安全管理员 / 审计员 / 专业负责人 / 教师 / 数据分析员 |
-| `role_class` | VARCHAR(8) | 否 | — | CK-71 | 系统管理 / 安全管理 / 审计 / 业务（三员分立判定） |
+| `code` | VARCHAR(32) | 否 | — | UK-34 | **5 个固定值**（v3.22 前为 6 个，`SEC_ADMIN` 已随角色撤销删除），见 §8.1 |
+| `name` | VARCHAR(64) | 否 | — | — | 系统管理员 / 审计员 / 专业负责人 / 教师 / 数据分析员 |
+| `role_class` | VARCHAR(8) | 否 | — | CK-71 | 系统管理 / 安全管理 / 审计 / 业务。**「安全管理」类别保留**（`CK-71` 四值不变）——v3.22 起无角色使用该类别，但三员分立条款未撤，保留类别以便角色恢复时不必再改约束 |
 | `data_scope` | VARCHAR(16) | 否 | — | CK-72 | 全部 / 本校及区域 / 校内明细+校外聚合 / 授权范围 / 日志只读 |
 | `created_at` | DATETIME(3) | 否 | CURRENT_TIMESTAMP(3) | — | |
 
 **`sys_perm` 权限点 —— 不建表（v0.15 裁撤，DB-CUT-14）** ｜ 原来源：spec 4.4 矩阵（24 行）
 
-6 个角色的功能权限是**封闭集合**，与「封闭枚举加 CHECK」同理：用 `RoleCode` 枚举 + Spring Security `@PreAuthorize` 注解承载，比「权限点表 + 角色权限表 + 运行时 join」少两张表、少一次查询，且权限边界在编译期就能被 ArchUnit 检查。**代价是改权限要改代码发版**——课程项目没有运营期改权限的需求。
+6 个角色的功能权限是**封闭集合**，与「封闭枚举加 CHECK」同理：用 `RoleCode` 枚举 + Spring Security `@PreAuthorize` 注解承载，比「权限点表 + 角色权限表 + 运行时 join」少两张表、少一次查询，且权限边界在编译期就能被 ArchUnit 检查。**代价是改权限要改代码发版**——课程项目没有运营期改权限的需求。（v3.22 起实际为 5 个角色，见 §6.2.7 `sys_role`。）
 
 **`sys_user_role` 账号-角色** ｜ 来源：REQ-33
 `id`(PK-39)、`user_id`(FK-55)/`role_id`(FK-56)、`created_at`；UK-36(`user_id`,`role_id`)。
 > 原并列的 `sys_role_perm` 已随 `sys_perm` 一并裁撤（DB-CUT-14，PK-40 / FK-57 / FK-58 / UK-37 均为空号）——没有权限点表，角色-权限关联也就没有另一端可指。
 
-**`sys_approval` 复核/授权申请** ｜ 来源：REQ-35、spec 4.4「系统管理员申请 / 安全管理员审批」、plan 7.2
+**`sys_approval` 复核/授权申请** ｜ 来源：REQ-35、spec 4.4「系统管理员申请 / 安全管理员审批」（**v3.22 起安全管理员角色不设，该流程随 REQ-34 一并挂空**，表结构不动）、plan 7.2
 
 | 字段 | 类型 | 空 | 默认 | 约束 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -721,7 +721,7 @@ spec 附录 B.8 列出的枚举**全部封闭**（省份、赛道、岗位分类
 | `ix_cus_status` | `course_update_suggestion` | (`status`,`proposer_id`) | 普通 | 待审批列表（AC-31） | REQ-26 |
 | `uk_report_year` | `annual_report` | (`report_year`) | 唯一 | **D-17 一年一份** | D-17 |
 | `uk_user_name` | `sys_user` | (`username`,`is_deleted`) | 唯一 | 登录名唯一 | REQ-33 |
-| `uk_role_code` | `sys_role` | (`code`) | 唯一 | 六角色固定编码 | spec 4.1 |
+| `uk_role_code` | `sys_role` | (`code`) | 唯一 | 角色固定编码（v3.22 起 5 个） | spec 4.1 |
 | `uk_user_role` | `sys_user_role` | (`user_id`,`role_id`) | 唯一 | 授权去重（UK-36） | REQ-33 |
 | `ix_appr` | `sys_approval` | (`status`,`applied_at`) | 普通 | 待复核列表（安全管理员视角） | REQ-35 |
 | `ix_oplog_time` | `sys_op_log` | (`occurred_at`) | 普通 | 审计按时间范围查询（AC-43） | REQ-36 |
@@ -973,7 +973,7 @@ REQ-27 要在 analysis 侧判断「课程已经覆盖了哪些技能标签」，
 | --- | --- | --- | --- |
 | 省份 | 中国大陆 31 个省级行政区 | `ent_enterprise.province` | 附录 B.1、5.1（v0.21 放宽） |
 | 赛道 | 软件 / 数据 / 智能 / 云计算 / 其他 | `ent_enterprise.track` | 附录 B.1 |
-| 岗位分类 | 软件研发 / 数据与 AI / 测试运维 | `std_position.category` | 附录 B.2、MET-06、AS-06 |
+| 岗位分类 | 软件研发 / 数据与 AI / 测试运维 / 其他（兜底，v0.34） | `std_position.category` | 附录 B.2、MET-06、AS-06 |
 | AI 协同判定 | 1 = 是 / 0 = 否 / NULL = 未判定（`CHECK is_ai_related IN (0,1)`，NULL 自动通过） | `std_position.is_ai_related` | 附录 B.2、B.8、D-35 |
 | 岗位状态 | 启用 / 停用 | `std_position.status` | 附录 B.2 |
 | 岗位来源 | 系统基线 / 人工新建 | `std_position.created_source` | 附录 B.2、D-11 |
@@ -994,8 +994,8 @@ REQ-27 要在 analysis 侧判断「课程已经覆盖了哪些技能标签」，
 | 建议状态（课程） | 待审批 / 已通过 / 已驳回 | `course_update_suggestion.status` | AC-31/32 |
 | 报告状态 | 生成中 / 已生成 / 数据不完整 / 失败 | `annual_report.status` | REQ-30、SCN-08 异常场景 |
 | 报告格式 | docx / pdf / xlsx（**由三列列名承载，不再有 `format` 列**） | `annual_report.docx_path` / `pdf_path` / `xlsx_path` | REQ-31、§12.7 DB-CUT-05/10 |
-| 角色编码 | `SYS_ADMIN` / `SEC_ADMIN` / `AUDITOR` / `MAJOR_LEADER` / `TEACHER` / `DATA_ANALYST` | `sys_role.code` | spec 4.1、D-02 |
-| 角色类别 | 系统管理 / 安全管理 / 审计 / 业务 | `sys_role.role_class` | BI-07 |
+| 角色编码 | `SYS_ADMIN` / `AUDITOR` / `MAJOR_LEADER` / `TEACHER` / `DATA_ANALYST`（**v3.22 起 5 值**；`SEC_ADMIN` 随角色撤销删除，`V19` 清行） | `sys_role.code` | spec 4.1、D-02 |
+| 角色类别 | 系统管理 / 安全管理 / 审计 / 业务（**「安全管理」保留但 v3.22 起无角色使用**，`CK-71` 四值不变） | `sys_role.role_class` | BI-07 |
 | 数据范围 | 全部 / 本校及区域 / 校内明细+校外聚合 / 授权范围 / 日志只读 | `sys_role.data_scope` | spec 4.1 数据范围列 |
 | 复核类型 | 角色授权 / 批量删除 / 数据导出 / 报告导出 / 权限回收 | `sys_approval.biz_type` | REQ-35、spec 4.4 |
 | 复核状态 | 待复核 / 已通过 / 已驳回 / 已过期 | `sys_approval.status` | REQ-35 |
@@ -1291,7 +1291,7 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 
 **合计 17 + 6 + 0 + 1 = 24 张**（S4 那 1 张已被 `V8` drop，V9 段补入 `ai_call_log`）。
 
-**不在分段表里的迁移**：`V5`~`V8`、`V10`~`V16` 均是零建表脚本（纯授权 / 纯视图 / 单列变更），不计入 24 张。其中 **`V16__analysis_metric_sources.sql`（v0.33 / tasks 1.3.16）** 建三个指标数据源视图 `v_enterprise_for_analysis` / `v_post_region_for_analysis` / `v_import_row_for_analysis` 并各授 `ti_analysis` SELECT（列与理由见 §6.4）——**它让 MET-04 / MET-08 / MET-10 从「显式不可计算」变成可算，表结构一字未动**。
+**不在分段表里的迁移**：`V5`~`V8`、`V10`~`V19` 均是零建表脚本（纯授权 / 纯视图 / 单列、单约束或单行数据变更），不计入 24 张。其中 **`V16__analysis_metric_sources.sql`（v0.33 / tasks 1.3.16）** 建三个指标数据源视图 `v_enterprise_for_analysis` / `v_post_region_for_analysis` / `v_import_row_for_analysis` 并各授 `ti_analysis` SELECT（列与理由见 §6.4）——**它让 MET-04 / MET-08 / MET-10 从「显式不可计算」变成可算，表结构一字未动**；**`V17__std_position_other_category.sql`（v0.34 / tasks 2.1.4）** 只重建 `std_position` 的 `ck_std_07`（值域加「其他」），表与索引同样未动；**`V18__std_position_other_placeholder.sql`（v0.35 / tasks 1.3.18）** 只改一行数据的 `name` / `name_norm`（`V17` 补的占位岗 → 兜底项「其他」），**约束、表、索引、授权全部未动**。
 
 
 **`mth_demand` 为什么前移到 `V1`（相对 v0.11 的 5 段方案）。** v0.11 把它放在 M2 段，理由是"写入者是 M2 的月度重算 Job"。但表数收敛到 24 张后，若仍为它单独保留一段，就会出现"为一张表开一个迁移文件"的荒谬结构；而它的两个外键目标（`ent_enterprise`、`std_position`）都在 `V1`，前移不会引入任何跨段 `ALTER`。**代价**：M0 建了一张 M2 才写数据的表——空表不影响 M0 的任何测试，只是 `information_schema` 里多一行。
@@ -1399,7 +1399,7 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | `V1__init_schema.sql`（**1.3.1 / 1.3.6 / 1.3.7**） | **17 张表**（主题库 7 + 采集 2 + 治理 2 + 系统 6，清单见 §12.8）。要点：① `job_post` **不分区**，增 `url_hash` / `job_title_id` / 生成列 `stat_month`，`education`/`experience` 为 **`NOT NULL DEFAULT '未标注'`**（DB-CF-07，`CHECK` 值域含「未标注」），`headcount`/`salary_*` 可空；② `std_position.is_ai_related` 可空三态（`CK-08`，1/0/NULL）；③ **`skill_tag` 增 `category VARCHAR(8) NOT NULL`**（`CK-31`：技能/工具/工程能力），**`post_skill_tag` 不含 `dimension` 列**，`uk_pst` 为 (`post_id`,`skill_tag_id`)；④ `dq_issue` 含 `rule_id`/`before_value`/`after_value`/`detected_at` 四列（原三表合一）；⑤ `imp_task` 用 `file_name` + `storage_path`，**无 `file_id`**；⑥ `sys_op_log` 增 `event_type` / `user_agent`；⑦ **不建** `job_post_history`、`skill_tag_dimension`、`resource_file`、`target_enterprise`、`sys_perm`、`sys_role_perm`、`sys_param_history`、`dq_rule_run`、`dq_fix_log`，也**不建** `course` / `knowledge_point` / `kp_skill_tag` / `project_case` / `case_kp` / `course_update_suggestion`（归 `V3`）与 `annual_report`（归 `V4`） |
 | `V3__teaching_schema.sql`（**1.3.11**） | **6 张**：`course`、`knowledge_point`、`kp_skill_tag`、`project_case`（含 `file_name`/`storage_path`/`content_type`/`size_bytes` 四列，**无 `file_id`**）、`case_kp`、`course_update_suggestion`；含触发器 **`TR-01`**（案例至少 1 技能点）；**自带** `ti_resource` 对本段表的 DML 授权。**M2 验收通过后才执行** |
 | `V4__report_schema.sql`（**1.3.12**） | **1 张**：`annual_report`，含 `docx_path` / `pdf_path` / `xlsx_path` 三列（**无 `*_file_id`**，`resource_file` 已裁撤，DB-CUT-10）；**自带** `ti_report` 授权。**M3 验收通过后才执行** |
-| 1.3.2 `R__seed.sql` | 只增 `sys_param`（含未确认参数置 NULL + `is_confirmed=0`）与 `sys_role`（6 行）；**不再播 `sys_perm` 的 24 行种子**（DB-CUT-14，权限改为 `RoleCode` 枚举 + `@PreAuthorize`），也**不再有** `metric_catalog` 种子与 4 类字典种子（口径走常量类、值域走 `CHECK`） |
+| 1.3.2 `R__seed.sql` | 只增 `sys_param`（含未确认参数置 NULL + `is_confirmed=0`）与 `sys_role`（**v3.22 起 5 行**；`SEC_ADMIN` 行与其账号映射已从种子移除，存量由 `V19` 清理——种子是 `INSERT IGNORE`，删行不会自动消失）；**不再播 `sys_perm` 的 24 行种子**（DB-CUT-14，权限改为 `RoleCode` 枚举 + `@PreAuthorize`），也**不再有** `metric_catalog` 种子与 4 类字典种子（口径走常量类、值域走 `CHECK`） |
 | 1.3.9 / 1.3.10 `V2__grants_and_views.sql` | **只对 `V1` 的 17 张表授权**；**四个**跨服务只读视图（`v_post_for_analysis` 不再需要版本过滤——一帖一行；`v_post_pending_extract` 列与谓词见 §6.4）。**第五个视图 `v_course_skill_coverage`（v0.18 新增）不在此段**——它依赖 `course`/`knowledge_point`/`kp_skill_tag`，随 `V3` 建于 M3。`ti_analysis` 在本段拿到 `post_skill_tag` 与 `mth_demand` 的 DML，`course`/`annual_report` 的 DML 随 `V3`/`V4` 授予——**那两张表此时还不存在，不能提前授**（给空表授权会在 `mysql.tables_priv` 留假记录，`SHOW GRANTS` 显示已授而实际无对象）。**第六个视图 `v_skill_tag_type_for_resource` 随 `V3` 建**（P-69），与本段四个视图合计 6 个 |
 | `V9__ai_config_and_usage.sql`（**1.3.14**） | **1 张表 + 1 视图**：`ai_call_log`（`scene`/`model`/三个 token 列/`latency_ms`/`result`/`reason`/`task_id`/`occurred_at`，**只增不改不删、无 `is_deleted`**，token 列**允许 NULL 且 NULL≠0**，保留 180 天由 `ti_migrator` 清理）；`v_ai_config`（两列，`SQL SECURITY DEFINER`，行过滤写死 `param_key LIKE 'ai.llm.%'`，**不授 `ti_analysis` 对 `sys_param` 的表权限**）；**自带** `ti_analysis` 对 `ai_call_log` 的 `SELECT/INSERT` 与对 `v_ai_config` 的 `SELECT`。**不给运行账号 DELETE**（D-41 白名单不扩）。**无里程碑门禁**，但一经发布即冻结 |
 | `V10__grant_v_ai_config_to_collection.sql`（**v0.25 / tasks 5.5.9**） | **零 DDL、一条授权**：`GRANT SELECT ON v_ai_config TO 'ti_collection'`。T-05（导入字段映射建议）由采集域发起，读的是**同一份**模型配置。**不授** `sys_param` 表权限、**不授** `ai_call_log`（归属未裁，`tasks.md` P-91）、**不改** 视图 `DEFINER`、**不给** 运行账号 `DELETE`。`V9` 正文不回改（迁移只前进），差异在 `V10` 头部说明 |
@@ -1410,6 +1410,9 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | `V15__allow_super_admin_self_approval.sql`（**v0.32 / tasks 1.3.14**） | **一条约束撤销**：`ALTER TABLE course_update_suggestion DROP CHECK ck_cus_57`。**为什么必须动库层**：`CHECK` 只看得见 `approver_id` 与 `proposer_id` 两个 id，看不见「谁是超管」，约束还在就必然拦住超管自批（业务层放不放行都没用）。**为什么不把超管 id 写成约束的一支**：把账号数据焊进 schema，换库或重建账号即失效，而且下一次要放宽只会在这个 `CHECK` 上继续加 `OR`。**为什么不直接改 `V3`**：已执行脚本受 Flyway checksum 保护，改一个空格存量库就启动失败；新库先按 `V3` 建、再按本条撤销，最终状态与存量库一致。**代价**：非超管自批不再有库层兜底，只剩领域层一道（`CK-54/55/56/58` 仍在库里）。 |
 | `V16__analysis_metric_sources.sql`（**v0.33 / tasks 1.3.16**） | **零 DDL、三个视图、三条授权**：`v_enterprise_for_analysis`（六列，`first_seen_at` 为 MET-04 季度新增基准）、`v_post_region_for_analysis`（六列，`work_city` 为 MET-08 城市维度）、`v_import_row_for_analysis`（两列，行过滤写死 `result = '成功'`，为 MET-10 提供分母）；三个均 `SQL SECURITY DEFINER`、均只授 `ti_analysis` SELECT。**为什么不授表权限**：`ent_enterprise` / `job_post` / `imp_row_result` 的表权限一旦给出，analysis 就能读全量 JD 正文与导入原文，而三个指标只需要聚合列——这与会话开头的「跨服务读只授视图」是同一条边界。**难处不在 SQL 而在口径**：`v_import_row_for_analysis` 的行过滤等价于「导入数据 = 成功入库的那批」，失败行不进分母（它属于导入质量，不属于数据覆盖）；这一句已回写 `spec.md` v3.14 的 MET-10 行。 |
 | 1.3.5 `DbPrivilegeTest` | 增断言：`sys_op_log` 无 `UPDATE/DELETE` 权限；全库无 `DELETE` 授权；`ti_analysis` 对 `v_post_pending_extract` SELECT 成功、对 `job_post` SELECT 被拒（§6.4 的边界必须由测试守住，不靠评审记忆）。**断言只使用 `V1` 的 17 张表**，不依赖 `V3`/`V4`，否则 M0 跑不起来 |
+| `V17__std_position_other_category.sql`（**v0.34 / tasks 2.1.4**） | **一条约束重建、零建表、零授权**：`ALTER TABLE std_position DROP CHECK ck_std_07` + `ADD CONSTRAINT ck_std_07 CHECK (category IN ('软件研发','数据与 AI','测试运维','其他'))`。**为什么必须 DROP 再 ADD**：MySQL 不支持直接改 `CHECK` 的值域，只能重建；`V1` 正文不回改——已被 Flyway checksum 锁住，改一个字符存量库就启动失败（与 `V15` 撤销 `ck_cus_57` 同一手法）。**为什么不能让 `category` 变自由文本**：`ck_std_07` 是「值域走 CHECK、不建字典表」这条口径的落点（DB-CUT-14），放开成任意字符串等于把拼写错误、同义写法一起放进趋势口径。**为什么单开一个值而不是新表**：`其他` 只是多一个枚举值，建表会把「1:1 单值分类」的既有结构拆成两张表，而趋势图本来就只画前三类。 |
+| `V18__std_position_other_placeholder.sql`（**v0.35 / tasks 1.3.18**） | **一行数据、零 DDL、零授权**：把 `V17` 插入的占位岗改名为兜底项本身（`UPDATE std_position SET name='其他', name_norm='其他' WHERE name_norm='电力市场营销' AND category='其他' AND is_deleted=0`，子查询套一层 derived table 绕过 MySQL 1093），再以 `NOT EXISTS` 兜底补一条，保证任何库跑完「其他」类下有且仅有一个兜底项。**为什么必须留一行**：归一页下拉是 `<optgroup label=category>` + `<option value=std_position.id>`，可选项的值必须是岗位 id，且空分组不渲染——兜底项必须有一条行来承载 id，不是「前端少写一个 `<option>`」。**为什么改名而不是删了重插**：`id=193` 已被归一接口引用，改名保持 id 不变；物理删违背 D-41（只 `sys_user_role` 可物理 DELETE），软删后再新建会留下一条 `(name_norm, is_deleted=1)` 占位行，并撞 `uk_std_name_norm` 的「同名只容一条已删」语义（`V17` 已踩过这类唯一键）。**为什么 `is_ai_related=0`**：落到「其他」的岗按定义不是前三类岗，判 0 是结论；置 `NULL` 会被 `findPendingAiJudge` 当作待判定，让模型去判一个非岗位。**为什么不能改 `V17` 文件**：它已执行并被 Flyway checksum 锁定。 |
+| `V19__drop_sec_admin_role.sql`（**v0.36 / tasks 1.3.19**） | **零 DDL、删 3 类行**：① `DELETE FROM sys_user_role WHERE role_id = (SELECT id FROM sys_role WHERE code='SEC_ADMIN')`——**必须先删映射**，`fk_ur_56` 是 `ON DELETE RESTRICT`，顺序反了会报 `1451`；② `DELETE FROM sys_role WHERE code='SEC_ADMIN'`；③ `UPDATE sys_user SET is_deleted=1, status='停用' WHERE username='sec'`（账号随角色一并软删，spec v3.22 用户裁决）。**为什么这条是 D-41 的例外**：D-41 白名单只允许物理 `DELETE` `sys_user_role`；`sys_role` 是 `ti_system` 仅拿到 `SELECT/INSERT/UPDATE` 的字典表（`V2` 授权），任何运行期接口都删不掉它——删行必须走 `ti_migrator` 的迁移通道。这不是扩权，而是把「角色字典的一次性收缩」放在唯一有权限且可审计的地方。**角色行物理删、不加 `is_deleted`**：`sys_role` 没有该列，也不该加——角色是封闭枚举，软删会让 `RoleCode.of('SEC_ADMIN')` 读出一个枚举里不存在的值；账号才是软删对象（`sys_user.is_deleted`）。**不改 `R__seed.sql` 不够**：它是 repeatable 迁移，下一次启动会重新执行，种子里的 `SEC_ADMIN` 行必须同步删除，否则本迁移删完又被插回。判据：执行后 `sys_role` = 5 行、`sys_user_role` 无悬挂 `role_id`、`sec` 登录返回 `40001`；`ck_role_71` 四值一字未改 |
 
 ---
 
@@ -1450,3 +1453,6 @@ spec v2.3 恢复 SCN-07（课程体系缺口分析），按「恢复功能就该
 | **v0.31** | **2026-12-08** | **承实机反馈（删「1」被拒，提示「需由管理员归档那条旧记录后再删」）：把 v0.30 的「同一课名只能删一次」改为「软删时腾名」，删除不再可能因唯一键失败（表数仍 24、视图仍 6、`V1`~`V14` 一字不改、零授权变更）**。① **v0.30 记的是实情，但结论是死路**：`uk_course_name (name, is_deleted)` 只容一条已删记录，「删 X → 建 X → 再删 X」第二次必撞 1062，而 `ti_resource` 对 `course` 没有 `DELETE`、界面上也没有归档入口——第一门被卡住的课就永远删不掉，等于要使用者去替唯一键收拾。② **改的是写入值，不是结构**：软删时同一事务内先把 `name` 改成「原名（已删除#id）」（`VARCHAR(120)` 装不下则按码点截断原名、保留后缀），再置 `is_deleted=1`。`(原名（已删除#id）,1)` 与后续活行 `(X,0)` 互不阻塞，同一课名可以反复删；每条已删行的名字都带自己的 id，彼此也不会撞键。③ **为什么不改 DBD-04 的索引**：`(name, is_deleted)` 是 MySQL 下「只约束活行」的标准写法（没有部分索引），换 `is_deleted` 语义要改全库通用列口径；腾名只动一条 UPDATE，`D-41`、授权、索引全部原样。④ **`409/40901` 收窄**：不再表示「同一课名不能重复删除」，只剩「腾名后的课名与另一门**活**课程重名」这一极端边界。⑤ **同步改写两处口径**：§10 的 DBD-04 与 DB-R-02 原文写的是「二次删除需先归档（`ti_migrator`）」，现改为「删除时把业务键腾出」，并注明 `enterprise` / `job_title` / `skill_tag` 仍是老状态、归档仍是那三张表的出路。⑥ **未改动**：`uk_course_name` / `uk_kp_code` 定义、级联范围（`knowledge_point` 同事务置位）、`kp_skill_tag` 不置位、§6.4 视图、§7 外键与 TR-01、D-41 白名单、24 张表 / 6 个视图计数。（依据：`spec.md` v3.9 的 SCN-06 1c 与 AC-75、`plan.md` v0.58 的 6.2 `DELETE` 行） |
 | **v0.32** | **2026-12-08** | **承用户裁决「admin 是超级管理员，拥有最高权限，可以审批所有人的包括自己」：撤销 `course_update_suggestion` 的 `CK-57`（`V15`），自批判断退回领域层（表数仍 24、视图仍 6、零授权变更、零列变更）**。① **这条约束挡在超管前面**：`CK-57` 是 `CHECK (approver_id IS NULL OR approver_id <> proposer_id)`，只看得见两个 id；只要它在，超管审批自己提交的建议就撞库层报错，业务层放不放行都无意义——真机上表现成 500，而不是「不允许」。② **为什么不是「给约束开个口子」**：把 `admin` 的 id 写进 `CHECK` 等于把账号数据当 schema，换库即失效；`V15` 因此整条撤掉，判断回到 `CourseUpdateSuggestion.decide`，由接口层传 `isSuperAdmin()` 决定放不放——这也是领域层第一次引入「是否允许自批」这个入参，领域仍不解析角色。③ **代价要写清**：本表从此只剩 `CK-54/55/56/58` 四条库层约束，自批不再有数据库兜底；一旦有人绕过 Service 直接 `UPDATE` 表，可以写出 `approver_id = proposer_id` 的行。可接受的原因是本表写入路径只有一条（`CourseUpdateSuggestionRepositoryImpl`），且 `sys_op_log` 留痕仍在。④ **不改 `V3`**：已执行脚本受 Flyway checksum 保护；新库按 `V3` 建约束、再按 `V15` 撤，最终状态一致。⑤ **真机验收**：`V15` 执行后 `information_schema.check_constraints` 里 `ck_cus_57` 消失（只剩 `ck_cus_54/55/56`），超管 `POST /course-suggestions/9/review`（自提自批）返回 **200**。⑥ **未改动**：`approver_id` / `approved_at` 两列、`FK-46`、`CK-54/55/56/58`、`sys_approval` 的 `CK-76`（三员分立的双人复核，与本节无关也不得混用）、§6.2 其余表、§7 外键与 TR-01、D-41 白名单、24 张表 / 6 个视图计数。（依据：`spec.md` v3.12 的 4.4 第 4 条与 REQ-26、`plan.md` v0.61 的 7.1、`tasks.md` v5.02 的 1.3.14 与 2.3.9） |
 | **v0.33** | **2026-12-08** | **承用户裁决「先做 MET-09/MET-04/MET-08/MET-10 这四项」：新增 `V16`，三个指标数据源视图 + 三条 `ti_analysis` SELECT，零 DDL（表仍 24、视图 6 → 9、运行账号仍 6）**。① **根因不是算法缺，是通道缺**：`MetricCalculator.calcEnterpriseCount` / `calcRegionRange` / `calcDataQuality` 三个方法连同用例早就存在，缺的是 `ent_enterprise` / `job_post.work_city` / `imp_row_result` 的读通道——`ti_analysis` 对这三张表连 SELECT 都没有，于是三个指标在真机上长期返回 `value=null`。② **三项可选做法里取「一指标一视图」**：授表权限会让 analysis 读到全量 JD 正文（`job_post` 表权限一次给出全部列），给 `v_post_for_analysis` 加列则等于给所有持有它的账号一并扩权、还给四条既有聚合各加一个 `ent_enterprise` 的 join；新视图各自只授 `ti_analysis`，越权面最小。③ **`v_enterprise_for_analysis` 不复活 `v_enterprise_for_report`**：后者已由 `V8` 随报告侧裁撤 drop，读者已不存在；沿用旧名会让「报告侧」这个失效的消费目的留在 schema 里。列里带 `track` 是为 REQ-41 的赛道分布预留（本版不读），同属企业维度，不另开第二次越权评审。④ **MET-10 的口径在本轮才被钉死**：spec 原文只说「软件相关岗位占导入全部数据的占比」，没定义「软件相关」。人类裁决取「已归入三类之一」，已回写 `spec.md` v3.14——**这条不是实现细节，是业务口径**，所以进 spec 而不是只写在代码注释里。随之 `v_import_row_for_analysis` 的行过滤写死 `result = '成功'`：失败行属于导入质量，不属于数据覆盖，放进分母会把被拒收的行算成数据。⑤ **未改动**：`V1`~`V15` 一字不改（迁移只前进）、任何表的列与索引、`D-41` 零 DELETE 白名单、`sys_param` 与 `v_ai_config` 的授权链、§6.4 既有六个视图的列集合。（依据：`spec.md` v3.14 的 MET-10 行、`plan.md` v0.63 的 6.3、`tasks.md` v5.04 的 1.3.16 与 5.1.8） |
+| **v0.34** | **2026-12-10** | **承用户裁决（归一弹窗「再加一个其他大类」+ 选「全链路做」）：新增 `V17` 放开 `std_position.category` 值域，CK-07 三值 → 四值（表仍 24 张、视图仍 9 个、授权零变化）**。① **改的是 CHECK 不是列**：`category` 仍是 `VARCHAR(16) NOT NULL`，索引 `ix_std_cat (category, status)` 不动——多一个枚举值不影响索引结构，MET-06 的 `WHERE category IN (前三类)` 由查询侧收窄，不靠库。② **`V1` 不回改**：`ck_std_07` 在 `V1__init_schema.sql` 第 76 行，Flyway checksum 锁死；`V17` 先 DROP 再 ADD，使存量库与新库最终态一致（同 `V15` 撤销 `ck_cus_57` 的手法）。③ **为什么不开字典表**：「值域走 CHECK、口径走常量类」是 `DB-CUT-14` 的既有口径，为一个值建表会把 1:1 单值分类拆成两张表，还会引出一套维护界面——超出本轮范围（宪法 §4 极简）。④ **授权与视图零变化**：`std_position` 的写权限仍在 governance，`v_post_for_analysis` 等视图不读 `category`，`V17` 不含任何 `GRANT`。⑤ **未改动**：`V1`~`V16` 一字不改、24 张表与 9 个视图计数、`D-41` 零 DELETE 白名单、`ck_std_08/09/10`。（依据：`spec.md` v3.19 的 AS-06 / MET-06 / MET-10、`plan.md` v0.70 的 `PositionCategory`、`tasks.md` v5.11 的 2.1.4） |
+| **v0.35** | **2026-12-10** | **承用户二次裁决（「加上一个可以直接选的类，就叫其他，不需要你在其他类下面加具体的」）：新增 `V18` 把 `V17` 的占位岗改名为兜底项本身（表仍 24 张、视图仍 9 个、约束与授权零变化，只改一行数据的 `name` / `name_norm`）**。① **`V17` 的问题不是放开了值域，而是它顺手插了一条带具体职位名的基线岗位**——为了让界面上的第四分组能被点开，结果「其他」看起来像一个装着具体岗位的第四类产业，与 spec v3.20「兜底项」的语义相反。② **为什么不能只删那行**：下拉的 `<option value=std_position.id>` 需要一条真实行承载 id，且空分组不渲染；「其他」要能选，就必须有一行 `name='其他'`。③ **为什么改名而不是软删重插**：`id=193` 已被归一接口引用；软删后新建会撞 `uk_std_name_norm (name_norm, is_deleted)` 的「同名只容一条已删」语义，还留下垃圾行。④ **`is_ai_related=0`**：落到「其他」的岗不是前三类岗，判 0 是结论；置 `NULL` 会进 `findPendingAiJudge`，让模型去判一个非岗位。⑤ **未改动**：`ck_std_07` 四值、`ix_std_cat`、`ck_std_08/09/10`、`V1`~`V17`、24 张表与 9 个视图、`D-41` 零 DELETE 白名单、任何 `GRANT`。（依据：`spec.md` v3.20 的 AS-06、`plan.md` v0.71、`tasks.md` v5.12 的 1.3.18） |
+| **v0.36** | **2026-12-10** | **承用户裁决「把这个角色删除吧，不需要了」：新增 `V19` 删 `SEC_ADMIN` 角色行与映射、软删 `sec` 账号（表仍 24 张、视图仍 9 个、`ck_role_71` 四值不变、零建表）**。① **删行为什么要迁移而不能走接口**：`V2` 只给 `ti_system` 授了 `sys_role` 的 `SELECT/INSERT/UPDATE`，`V7` 的 `DELETE` 白名单只有 `sys_user_role`（D-41）——没有任何运行期接口能删掉角色字典行，也不该有：角色是封闭枚举，收缩属 DDL 级变更。故 `V19` 以 `ti_migrator` 执行，是 D-41 的一处**有据例外**（一次性字典收缩 + 可审计）。② **顺序不能反**：`fk_ur_56` 是 `ON DELETE RESTRICT`，先删 `sys_user_role` 再删 `sys_role`，否则 `1451`。③ **角色行物理删、账号软删**：`sys_role` 无 `is_deleted` 且不该新增——软删会让 `RoleCode.of('SEC_ADMIN')` 读出枚举里不存在的值；账号走 `sys_user.is_deleted=1`，历史操作日志保留。④ **种子必须同步删**：`R__seed.sql` 是 repeatable 迁移，下次启动会重跑，种子里的 `SEC_ADMIN` 行不删就会被 `INSERT IGNORE` 插回。⑤ **保留「安全管理」类别与 `SECURITY_POLICY_CONFIGURE` 权限点**：三员分立条款未撤（spec v3.22 用户裁决），矩阵中该行改为全列 `—`，将来恢复角色只补一列。⑥ **未改动**：24 张表、9 个视图、`ck_role_71` 四值、其余 `GRANT`、`V1`~`V18`。（依据：`spec.md` v3.22 的 4.1 / 4.2 / 4.4 / OI-04、`plan.md` v0.72、`tasks.md` v5.13 的 1.3.19） |
