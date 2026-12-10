@@ -1,0 +1,141 @@
+# =============================================================================
+# docker-compose.build.yml — **构建用**叠加文件（不参与运行）
+#
+# 它的存在是为了让「构建」与「运行」在物理上分开（plan 9.1 决定 1 的本意：
+# 不在目标机跑 mvn / npm）。做法：
+#
+#   构建机（你的开发机 / CI）：
+#     docker compose -f docker-compose.prod.yml -f docker-compose.build.yml build
+#     → 6 个应用镜像 + 1 个前端镜像，全部 tag 成 talentinsight/*:版本号
+#
+#   目标机（老师 / 服务器）：
+#     docker load -i talentinsight-images.tar
+#     docker compose -f docker-compose.prod.yml up -d
+#     → **永远不带 -f docker-compose.build.yml**。目标机上没有源码、没有
+#       Maven、没有 Node，只有镜像；即使有人手滑写了 build，overlay 不在，
+#       compose 也找不到 build 段，构建无从发生。
+#
+# ★ 为什么每个服务必须显式写 image：
+#   docker-compose.prod.yml 的 x-app 公共段里是 `image: eclipse-temurin:17-jre`。
+#   叠加时若不覆盖 image，`docker compose build` 会把构建结果 tag 成
+#   **eclipse-temurin:17-jre** —— 直接覆盖官方基础镜像的本地标签。
+#   之后所有 `docker run eclipse-temurin:17-jre` 都会拿到你的应用，
+#   而报错现场完全不会指向这里。这是本文件里最危险的一行，不要删 image。
+#
+# ★ 为什么 build context 是 ../..：
+#   compose 的 build.context 相对**本文件所在目录**解析，即 deploy/prod/。
+#   ../.. 就是仓库根 —— 根 Dockerfile 需要根 pom + 全部模块 pom + 各模块源码，
+#   上下文必须是仓库根，不能是 deploy/prod/。
+#
+# ★ 为什么 images 的 tag 是 0.1.0-SNAPSHOT：
+#   与 pom.xml:17 的 <version> 严格一致，镜像与源码可互相追溯。
+#   想打发布版就 TI_IMAGE_TAG=0.1.0 docker compose ... build。
+# =============================================================================
+
+services:
+
+  # ---- 后端 6 个服务：同一份根 Dockerfile，只换 SERVICE 参数 -----------------
+  # ARG 声明在 runtime 阶段（见根 Dockerfile 注释），所以这 6 次构建会复用
+  # 同一份 builder 缓存：第 1 次约 5~10 分钟（下载 Spring Cloud 全套依赖），
+  # 第 2~6 次各约 10~20 秒（只做 COPY + 重新打 runtime 层）。
+  ti-gateway:
+    image: talentinsight/ti-gateway:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        SERVICE: ti-gateway
+
+  ti-collection:
+    image: talentinsight/ti-collection:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        SERVICE: ti-collection
+
+  ti-governance:
+    image: talentinsight/ti-governance:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        SERVICE: ti-governance
+
+  ti-analysis:
+    image: talentinsight/ti-analysis:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        SERVICE: ti-analysis
+
+  ti-resource:
+    image: talentinsight/ti-resource:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        SERVICE: ti-resource
+
+  ti-system:
+    image: talentinsight/ti-system:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        SERVICE: ti-system
+
+  # ---- 前端：独立上下文（frontend/），产物是 dist + nginx ------------------
+  nginx:
+    image: talentinsight/frontend:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+
+# =============================================================================
+# ★ 用完这个 overlay 之后，运行侧还差两步（本文件**刻意不替你做**，因为做了会
+#   立刻让你正在跑的虚机 `up` 失败 —— 那里还没有这些镜像）
+#
+#   第一步：把 docker-compose.prod.yml 的 7 个服务从「挂 jar / 挂 dist」改成「用镜像」。
+#     现状（节选）：
+#       x-app: &app
+#         image: eclipse-temurin:17-jre      # ← 删掉，由各服务自己写 image
+#         ...
+#       ti-gateway:
+#         <<: *app
+#         volumes:
+#           - ${APP_ROOT:-./app}/ti-gateway-exec.jar:/app/app.jar:ro   # ← 删掉
+#           - ${LOG_ROOT:-./logs}:/app/logs
+#     改成：
+#       ti-gateway:
+#         <<: *app
+#         image: talentinsight/ti-gateway:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+#         volumes:
+#           - ${LOG_ROOT:-./logs}:/app/logs
+#     注意：**挂载必须删干净**。留着 jar 挂载会把镜像里的 /app/app.jar 遮住 ——
+#     宿主机文件不存在时 Docker 会建一个同名**空目录**，报
+#     "Invalid or corrupt jarfile /app/app.jar"，看着像镜像坏了。
+#     nginx 同理：${DIST_ROOT}:/usr/share/nginx/html 必须删（否则遮住镜像里的
+#     dist），而 ./nginx.conf:/etc/nginx/nginx.conf:ro **保留** —— 生产要双 server
+#     与网段白名单，镜像内那份只是 fallback。
+#
+#   第二步：日志目录属主（非 root 的配套，见根 Dockerfile 末尾）
+#       sudo chown -R 10001:10001 ./logs
+#
+#   两步做完再 `up -d`。想回退到「挂 jar」的老路，把那几行加回来即可，
+#   两套产物（deploy/dev/app/*.jar 与镜像）互不依赖。
+#
+# ★ 交付给老师时打的包（约 2.3 GB，比挂 jar 的方案多约 1 GB，换来的是
+#   「对方不需要 JDK、不需要 Maven、不需要 Node、不需要你的 target/」）：
+#
+#   docker save -o talentinsight-images.tar \
+#     talentinsight/ti-gateway talentinsight/ti-collection \
+#     talentinsight/ti-governance talentinsight/ti-analysis \
+#     talentinsight/ti-resource talentinsight/ti-system \
+#     talentinsight/frontend mysql:8.0 redis:7-alpine \
+#     nacos/nacos-server:v2.2.3
+#
+#   注：6 个后端镜像共享同一份 eclipse-temurin:17-jre-jammy base layer，
+#   save 时只算一次，所以总量不是 6×(180MB+jar)，而是 base + 6 个 jar 层。
+# =============================================================================

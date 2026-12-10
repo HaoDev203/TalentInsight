@@ -1,0 +1,168 @@
+# =============================================================================
+# docker-compose.deliver.yml — 交付叠加层
+#
+# **必须与 docker-compose.prod.yml 同时使用，不能单独 up：**
+#   docker compose -f docker-compose.prod.yml -f docker-compose.deliver.yml up -d
+#
+# 定位：prod.yml 是「运维自用」形态（本机 mvn 出 jar、卷挂载、全组件、443+证书+
+# hosts）。本文件把它叠成「交付」形态（用镜像、砍掉两个重型中间件、80 直连 IP）。
+# 两份形态各自成立 —— prod.yml 单独用仍然有效，不是被本文件取代。
+#
+# 它做四件事，缺任何一件对方都跑不起来或跑起来不能用：
+#   1. 关掉 Elasticsearch 与 RocketMQ（profiles 未启用即不启动）
+#        · 内存 11.7 GiB → 约 8.6 GiB（16G 笔记本的 Docker 默认只分一半，
+#          原形态会被 OOM kill，容器显示 Exited 137）
+#        · docker.elastic.co / apache/rocketmq 是最难 pull 的两个镜像
+#        · 合法性有代码依据，不是猜测：
+#          · AnalysisConfig 的 mysqlSearchGateway **无条件装配**，@Profile("es")
+#            只是加 @Primary → 去掉 es 走 MySQL 检索
+#          · MqAutoConfiguration 是 @ConditionalOnMissingBean(MessagePublisher)
+#            → 去掉 mq 走进程内事件
+#          也就是说这是**降级**，不是启动失败。真正会起不来的只有
+#          「profile 里写了 es 但 ES 没起」——所以第 2 条必须一起做。
+#   2. ti-analysis 的 SPRING_PROFILES_INCLUDE 从 `db,es,mq` 降到 `db`
+#   3. mysql 挂 initdb 引导脚本，并把脚本要的两个变量传进去
+#        · 这一步对应 V2__grants_and_views.sql:17-18 承诺、但全仓长期不存在的
+#          「部署引导脚本」。缺它 → V2 的 6 条 CREATE USER 报 1227 →
+#          Flyway 卡在 V2 → ti-collection 无限重启。
+#   4. 7 个服务从「挂 jar / 挂 dist」切成「用镜像」
+#   5. 清空 6 个应用服务的 command（`command: !override []`）
+#        · prod.yml 的 `command: ["java","-jar","/app/app.jar"]` 是给**裸 JRE 镜像**
+#          用的 —— eclipse-temurin:17-jre 的默认 CMD 是 jshell，不显式给 command
+#          会「正常退出 exit 0、日志空白、被反复拉起」（prod.yml:54-56 写的就是这件事）
+#        · 但镜像形态下 ENTRYPOINT 已经是 [java, -jar, /app/app.jar]，Docker 会把
+#          compose 的 command 作为**参数追加**到 ENTRYPOINT 之后，实际变成：
+#            java -jar /app/app.jar java -jar /app/app.jar
+#          多出的三个参数不致命（Boot 当非选项参数忽略），但它是「同一件事写了两处」
+#          的典型 —— 将来谁改了镜像 ENTRYPOINT，这里就会静默错位
+#        · `command: []` 的语义已实测确认：容器 Config.Cmd=[]，**不会**回退到镜像 CMD
+#          （对照实验：同镜像不写 command → Cmd=null；两者都只跑 ENTRYPOINT）
+#
+
+# ★ 为什么是 !override 而不是普通追加：
+#   compose 叠加时 `volumes` 是**按容器路径追加合并**的。只写一条 log 挂载，
+#   原 prod.yml 里的 `${APP_ROOT}/ti-xxx-exec.jar:/app/app.jar` 仍然在 ——
+#   它会把镜像里已 COPY 好的 /app/app.jar **遮成空目录**（宿主上那个文件
+#   不存在时 docker 会建同名目录），java 报：
+#     Error: Invalid or corrupt jarfile /app/app.jar
+#   而这个错误看起来像「镜像做坏了」，实际是挂载遮的。
+#   !override 整个替换该键，才能把 jar 挂载真正删掉。
+#   需要 Compose ≥ 2.24（`docker compose version` 核对；虚机是 v5.7.0）。
+#
+# ★ nginx 为什么改成 80 直连 IP：
+#   prod.yml 的 nginx 挂 deploy/prod/nginx.conf —— 那份监听 443、server_name
+#   是 ti.talentinsight.local / admin.talentinsight.local，要求证书 + 改 hosts。
+#   交付对象不一定愿意改 hosts。这里换成镜像内置的 fallback 站点配置
+#   （frontend/nginx/default.conf.template，监听 80、`/api/` 反代到
+#   环境变量 TI_UPSTREAM，默认 http://ti-gateway:8080，正是本 compose 的服务名），
+#   浏览器直接开 http://<机器IP>/ 即可。
+#   **这是演示形态，不是生产形态**：生产仍用 prod.yml 的 443 + 证书 + hosts，
+#   NFR-04「对外只暴露 Web 端口」在两种形态下都成立（都不开 3306/6379/8848/9200）。
+#
+# ★ 未在本文件处理、但必须由 bootstrap.sh 做的两件事（否则「启动成功但日志全丢」）：
+#     chown -R 10001:10001 ./logs
+#     mkdir -p ./logs ./backup ./import ./files
+#   镜像里应用以 UID 10001 运行，宿主机目录属主是部署用户（通常 1000），
+#   写不进去的表现是应用照常启动、接口照常响应、日志一条没有。
+# =============================================================================
+
+services:
+
+  # =========================================================================
+  # 1. 基础层：关掉两个重型中间件
+  # =========================================================================
+  # profiles 里写一个默认不用的名字，"full" 未在命令行启用即不创建该服务。
+  # 想恢复全组件形态：docker compose ... --profile full up -d（并把第 2 条改回去）
+
+  elasticsearch:
+    profiles: ["full"]
+
+  rocketmq-namesrv:
+    profiles: ["full"]
+
+  rocketmq-broker:
+    profiles: ["full"]
+
+  # =========================================================================
+  # 3. mysql：挂 initdb 引导脚本
+  # =========================================================================
+  # environment 是按 key **合并**的：这里只新增 TI_DB_NAME / TI_MIGRATOR_PASSWORD，
+  # prod.yml 里原有的 MYSQL_ROOT_PASSWORD 与 TZ 原样保留。
+  # volumes 这里**故意不用 !override** —— 要的正是追加：保留数据卷与备份卷，
+  # 只多挂一个只读的 initdb 目录。
+  mysql:
+    environment:
+      TI_DB_NAME: ${TI_DB_NAME}
+      # 脚本要读它建 ti_migrator；V2 迁移用它连库（Flyway 的迁移账号）
+      TI_MIGRATOR_PASSWORD: ${TI_MIGRATOR_PASSWORD}
+    volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+
+  # =========================================================================
+  # 4. 应用层：全部切镜像，jar 挂载整个替换掉
+  # =========================================================================
+  # 镜像 tag 用变量，打新版本时只改 .env 的 TI_IMAGE_TAG，不必改 7 处。
+  # 每个服务只保留**非 jar** 的挂载（日志 / 导入目录 / 资源文件目录）。
+
+  ti-gateway:
+    image: talentinsight/ti-gateway:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    # 见文件头第 5 条：镜像已有 ENTRYPOINT，prod.yml 的 command 必须清掉
+    command: !override []
+    volumes: !override
+      - ${LOG_ROOT:-./logs}:/app/logs
+
+  # 2. ti-analysis 降级：去掉 es 与 mq 两个 profile。
+  # 与第 1 条是同一件事的两半 —— 只关容器不改这里，分析服务会因
+  # 「写了 es 但连不上 ES」fail-fast 启动失败，报错指向 Elasticsearch，
+  # 看起来像网络问题。
+  ti-analysis:
+    image: talentinsight/ti-analysis:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    command: !override []
+    environment:
+      SPRING_PROFILES_INCLUDE: db
+    volumes: !override
+      - ${LOG_ROOT:-./logs}:/app/logs
+
+  ti-collection:
+    image: talentinsight/ti-collection:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    command: !override []
+    volumes: !override
+      - ${LOG_ROOT:-./logs}:/app/logs
+      # 原始导入文件落宿主机（NFR-05 要求文件同步进备份）
+      - ${IMPORT_ROOT:-./import}:/app/import
+
+  ti-governance:
+    image: talentinsight/ti-governance:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    command: !override []
+    volumes: !override
+      - ${LOG_ROOT:-./logs}:/app/logs
+
+  ti-resource:
+    image: talentinsight/ti-resource:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    command: !override []
+    volumes: !override
+      - ${LOG_ROOT:-./logs}:/app/logs
+      # 课程资源与项目案例文件落宿主机（NFR-05 文件同步）
+      - ${RESOURCE_FILE_ROOT:-./files}:/app/files
+
+  ti-system:
+    image: talentinsight/ti-system:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    command: !override []
+    volumes: !override
+      - ${LOG_ROOT:-./logs}:/app/logs
+
+  # =========================================================================
+  # 4'. 入口层：换成前端镜像，80 直连 IP
+  # =========================================================================
+  nginx:
+    image: talentinsight/frontend:${TI_IMAGE_TAG:-0.1.0-SNAPSHOT}
+    # 三个挂载全部去掉：dist 已在镜像里（构建时 COPY），nginx.conf 用镜像内置
+    # 的 fallback，certs 不再需要（不监听 443）。
+    volumes: !override []
+    # 只开 80。!override 是为了把 prod.yml 的 "443:443" 顶掉，
+    # 否则 443 会被发布出去但容器内没有监听（fallback 只 listen 80）。
+    ports: !override
+      - "80:80"
+    # depends_on 沿用 prod.yml（ti-gateway service_started）：nginx 先起会首屏 502，
+    # 但 nginx 不会因为上游不可达而退出（proxy_pass 用了变量 + resolver），
+    # 所以这里不需要改。容器内 TI_UPSTREAM 默认 http://ti-gateway:8080。

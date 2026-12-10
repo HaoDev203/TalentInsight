@@ -8,6 +8,18 @@ node_modules/
 # ——产物必须由 build.sh 从 target/ 现产现用。
 deploy/dev/app/
 
+# 交付形态的运行目录与打包产物（deploy/prod 下由 bootstrap.sh / deliver.sh 现产）：
+#   dist/     交付包 tar（1.1 GB）与展开体
+#   import/ files/ backup/   容器挂载点（collection / resource / mysql 备份）
+#   certs/    --with-cert 自签的私钥，绝不能入库
+# 这些都是「本机运行态」，不属于源码；logs/ 已由下面的通用规则覆盖。
+deploy/prod/dist/
+deploy/prod/import/
+deploy/prod/files/
+deploy/prod/backup/
+deploy/prod/certs/
+deploy/prod/.prev-base.tar.gz
+
 # 本地环境与凭据（plan 9.1：.env 不入库，仓库内不得出现明文口令）
 .env
 .env.local

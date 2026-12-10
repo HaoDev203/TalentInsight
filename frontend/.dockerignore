@@ -1,0 +1,38 @@
+# =============================================================================
+# frontend/.dockerignore — 前端构建上下文收敛（配合 frontend/Dockerfile）
+#
+# 上下文是 frontend/ 目录，默认会把 node_modules（几百 MB）和 dist 一起送进去。
+# dist 被送进去更糟：COPY . . 会覆盖 builder 刚构建出来的 dist，
+# 表现为「改了代码但镜像里是旧前端」——与后端 target/ 那类事故同构。
+# =============================================================================
+
+# 依赖与构建产物
+node_modules/
+dist/
+.vite/
+coverage/
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+
+# 本地环境覆盖（*.local 已被 .gitignore 忽略，可能带本机虚机 IP）
+*.local
+.env.development.local
+
+# 工具与私有数据
+.workbuddy/
+.idea/
+.vscode/
+.DS_Store
+
+# 容器化文件本身
+Dockerfile
+.dockerignore
+
+# ★ 绝对不要写 `.env*` 或 `.env`：
+#   那会把 .env.production 一并排除，vite build 读不到 VITE_API_BASE_URL，
+#   产物会 fallback 到 src/api/request.ts 里 `|| '/api/v1'` 的默认值。
+#   **碰巧还能跑**，但那是运气 —— 一旦有人把默认值改掉，镜像就静默变成
+#   「请求打到自己身上」，且构建期毫无提示。目录里入库的只有
+#   .env.production 与 .env.development，前者必须留下。
