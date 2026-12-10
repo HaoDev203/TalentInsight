@@ -89,9 +89,10 @@ class AuditControllerTest {
                         .header("X-User-Data-Scope", "ALL"))
                 .andExpect(status().isOk());
 
-        // 三员分立仍未失效：安全管理员与三个业务角色读审计日志一律 40301
+        // 三员分立仍未失效：三个业务角色读审计日志一律 40301
+        // （v3.22 删 SEC_ADMIN 后，反例不能再拿「安全管理员」——它在角色体系里已不存在；
+        //  也不能用 AUDITOR，那正是本端点的放行方）
         String[][] others = {
-                {"2", "SEC_ADMIN", "ALL"},
                 {"5", "MAJOR_LEADER", "SCHOOL_AND_REGION"},
                 {"9", "TEACHER", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"},
                 {"7", "DATA_ANALYST", "GRANTED"}};

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { homePath } from '@/router/home'
 
 /**
  * 无权限页（6.1.3）：手改 URL 越权访问时的落地页。
@@ -18,8 +19,14 @@ const fromPath = computed(() =>
 )
 const roleText = computed(() => user.roles.join('、') || '未分配角色')
 
-function goDashboard(): void {
-  void router.push('/dashboard')
+/**
+ * 回「这个角色能进的第一页」，而不是写死看板。
+ *
+ * <p>写死 `/dashboard` 会让安全管理员、审计员每点一次「返回」就被守卫再判一次越权、
+ * 再弹回本页——看起来像页面卡死。
+ */
+function goHome(): void {
+  void router.push(homePath(user.roles))
 }
 </script>
 
@@ -35,7 +42,7 @@ function goDashboard(): void {
         菜单按角色过滤只控制可见性，不是安全边界；越权访问由本页给出提示，
         真正的权限裁决仍在服务端。
       </p>
-      <el-button type="primary" @click="goDashboard">返回数据看板</el-button>
+      <el-button type="primary" @click="goHome">返回可访问的首页</el-button>
     </div>
   </div>
 </template>

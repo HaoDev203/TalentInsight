@@ -920,10 +920,10 @@ function onRegionLevel(value: 'province' | 'city'): void {
           </ul>
 
           <div class="pending-extra">
-            <p class="extra-title">另有 2 项能力缺少后端端点</p>
+            <p class="extra-title">另有 2 项能力暂未开放</p>
             <p class="extra-line">{{ SCORE_UNAVAILABLE }}</p>
             <p class="extra-line">{{ DISTRIBUTIONS_UNAVAILABLE }}</p>
-            <p class="extra-note">缺失端点不返回零分或空数组，页面不伪造结果。</p>
+            <p class="extra-note">这两项暂不提供数据，页面如实显示未开放状态，不显示占位分数。</p>
           </div>
         </details>
 

@@ -83,7 +83,7 @@ export { getTrends, getRegionDrilldown } from './metrics'
 export type { TrendParams, RegionDrilldownParams } from './metrics'
 
 /** 后端未提供分布端点（AC-15 分布类取数未进端口，登记于 P-35）。 */
-export const DISTRIBUTIONS_UNAVAILABLE = '后端未提供分布端点（P-35）'
+export const DISTRIBUTIONS_UNAVAILABLE = '分布数据功能暂未开放'
 
 /**
  * 分布类取数：显式不可用。调用即抛原因，**不返回空数组**——空数组会被页面读成

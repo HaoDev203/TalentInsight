@@ -45,9 +45,10 @@ class PermissionMatrixIT {
                 sample(RoleCode.SYS_ADMIN, PermissionCode.DATA_IMPORT, AccessLevel.DENY),
                 sample(RoleCode.SYS_ADMIN, PermissionCode.USER_ROLE_MAINTAIN, AccessLevel.WRITE),
                 sample(RoleCode.SYS_ADMIN, PermissionCode.PARAM_SCHEDULE_BACKUP, AccessLevel.WRITE),
-                sample(RoleCode.SEC_ADMIN, PermissionCode.SECURITY_POLICY_CONFIGURE, AccessLevel.WRITE),
-                sample(RoleCode.SEC_ADMIN, PermissionCode.GRANT_APPROVE, AccessLevel.WRITE),
-                sample(RoleCode.SEC_ADMIN, PermissionCode.AUDIT_LOG_VIEW, AccessLevel.DENY),
+                // v3.22 删「安全管理员」列：GRANT_APPROVE / SECURITY_POLICY_CONFIGURE 仍留行，
+                // 但五列全 DENY（超管的 GRANT_APPROVE 是 PENDING，见读法第 1 条）
+                sample(RoleCode.SYS_ADMIN, PermissionCode.SECURITY_POLICY_CONFIGURE, AccessLevel.DENY),
+                sample(RoleCode.AUDITOR, PermissionCode.SECURITY_POLICY_CONFIGURE, AccessLevel.DENY),
                 sample(RoleCode.AUDITOR, PermissionCode.AUDIT_LOG_VIEW, AccessLevel.WRITE),
                 sample(RoleCode.AUDITOR, PermissionCode.ISSUE_LEDGER_VIEW, AccessLevel.READ),
                 sample(RoleCode.MAJOR_LEADER, PermissionCode.MULTI_DIM_QUERY, AccessLevel.WRITE),
@@ -117,7 +118,9 @@ class PermissionMatrixIT {
     @DisplayName("④ 矩阵逐格覆盖 21 功能 × 6 角色，无空单元格")
     void matrixCoversEveryCell() {
         assertThat(PermissionCode.values()).hasSize(21);
-        assertThat(RoleCode.values()).hasSize(6);
+        // v3.22 删「安全管理员」：6 → 5。权限点仍是 21（安全策略那一行保留、五列全 DENY），
+        // 所以「每格都有值」的覆盖断言不变，变的只是列数。
+        assertThat(RoleCode.values()).hasSize(5);
         for (PermissionCode permission : PermissionCode.values()) {
             for (RoleCode role : RoleCode.values()) {
                 assertThat(matrix.levelOf(role, permission))

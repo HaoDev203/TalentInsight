@@ -58,16 +58,16 @@ vi.mock('@/api/query', () => ({
   getTrends: vi.fn(),
   getRegionDrilldown: vi.fn(),
   getFilterOptions: vi.fn(),
-  DISTRIBUTIONS_UNAVAILABLE: '后端未提供分布端点（P-35）',
+  DISTRIBUTIONS_UNAVAILABLE: '分布数据功能暂未开放',
   getDistributions: vi.fn(() => {
     throw new Error('后端未提供分布端点（P-35）')
   }),
 }))
 
 vi.mock('@/api/governance', () => ({
-  SCORE_UNAVAILABLE: '后端未提供质量评分端点（P-27）',
+  SCORE_UNAVAILABLE: '质量评分功能暂未开放',
   getQualityScore: vi.fn(() => {
-    throw new Error('后端未提供质量评分端点（P-27）')
+    throw new Error('质量评分功能暂未开放')
   }),
   listDqIssues: vi.fn(),
 }))
@@ -942,7 +942,7 @@ describe('6.3/6.4 组件级登记与 D-23', () => {
     expect(getQualityScore).toHaveBeenCalled()
     const text = wrapper.text()
     expect(text).toContain(SCORE_UNAVAILABLE)
-    expect(text).toContain('不显示质量评分')
+    expect(text).toContain('不显示评分')
     expect(text).not.toContain('0.00')
     wrapper.unmount()
   })

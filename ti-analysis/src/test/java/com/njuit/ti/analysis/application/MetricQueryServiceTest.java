@@ -32,7 +32,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *   <li><b>时间窗缺失即拒</b>——{@code 40001}，不默认全年（AC-13）；</li>
  *   <li><b>多维同时筛选取交集</b>——筛选条件原样透传到端口，服务层不得自行丢弃维度；</li>
  *   <li><b>排行类指标不走单值接口</b>——MET-07/MET-09 是列表，塞进 {@link MetricValue}
- *       只能编一个并不存在的「汇总值」，故显式拒绝并给出专用入口。</li>
+ *       只能编一个并不存在的「汇总值」，故显式拒绝并给出专用入口；</li>
+ *   <li><b>取数失败降级而不报错</b>——仓储对「缺口径」的指标（MET-06 产业趋势）显式抛
+ *       {@code UnsupportedOperationException}；单项端点必须与批量端点返回**逐字相同**的
+ *       `value=null + reason`（BI-11）。此前单项少了这层 catch，同一指标在批量端点显示
+ *       「不可计算」、在单项端点回 `50000 系统错误`（MET-06 实测，2026-12-10）。</li>
  * </ol>
  */
 class MetricQueryServiceTest {
@@ -149,6 +153,43 @@ class MetricQueryServiceTest {
             assertThat(value.value()).isEqualTo(160.0);
             // (160 − 140) / 140 × 100 = 14.2857… → 14.29
             assertThat(value.delta()).isEqualTo(14.29);
+        }
+    }
+
+    @Nested
+    @DisplayName("取数失败降级，不抛 500")
+    class FailureDegradesToUncomputable {
+
+        @Test
+        @DisplayName("MET-06 取数未接入：单项回 value=null + reason，而不是 50000 系统错误")
+        void industryGapDegradesInsteadOfThrowing() {
+            repository.withFailure(MetricCode.MET_06);
+
+            MetricValue value = service.query(MetricCode.MET_06, MetricFilter.within(FROM, TO));
+
+            assertThat(value.value()).isNull();
+            assertThat(value.reason()).startsWith("MET-06 不可计算：");
+        }
+
+        @Test
+        @DisplayName("同一指标两条入口的 reason 逐字相等（BI-11）")
+        void singleAndBatchShareTheSameReason() {
+            repository.withFailure(MetricCode.MET_06);
+            MetricFilter filter = MetricFilter.within(FROM, TO);
+
+            MetricValue single = service.query(MetricCode.MET_06, filter);
+            MetricValue batched = new MetricBatchService(repository)
+                    .batch(List.of(MetricCode.MET_06), filter)
+                    .metrics().get(MetricCode.MET_06);
+
+            assertThat(single.reason()).isEqualTo(batched.reason());
+        }
+
+        @Test
+        @DisplayName("排行类指标仍抛 40001：那是调错端点，不是「算不出来」")
+        void rankingStillRejectedWith40001() {
+            assertThatThrownBy(() -> service.query(MetricCode.MET_07, MetricFilter.within(FROM, TO)))
+                    .isInstanceOf(BusinessException.class);
         }
     }
 

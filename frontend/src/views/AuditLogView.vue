@@ -133,11 +133,9 @@ async function onExport(): Promise<void> {
           <button type="button" class="btn" :disabled="!limitValid || state.loading" @click="load">查询</button>
         </div>
       </div>
-      <p class="hint">
-        留空由服务端取最近 200 条，上限 1000（超出按上限夹取）；0 / 负数由服务端按 40001 拒绝。
-        出参是纯数组，没有分页字段，故不显示分页控件。
-      </p>
-      <p v-if="!limitValid" class="state state--error">limit 必须是正整数，不预填「全部」。</p>
+      <p class="hint">留空时默认取最近 200 条，最多 1000 条；条数需为正整数。</p>
+
+      <p v-if="!limitValid" class="state state--error">条数必须是正整数。</p>
 
       <p v-if="state.loading" class="state">正在读取审计日志…</p>
       <p v-else-if="state.error" class="state state--error">
@@ -170,11 +168,10 @@ async function onExport(): Promise<void> {
     </section>
 
     <section class="notice">
-      <p class="notice-title">只读边界</p>
+      <p class="notice-title">使用说明</p>
       <ul class="notice-list">
-        <li>工具栏只含「导出 CSV」：无编辑、删除、新增按钮（D 类操作不可见，不只是禁用）。</li>
-        <li>后端 <code>/system/op-logs</code> 只有 GET，导出为只读流；PUT / DELETE 由路由层返回 405/404。</li>
-        <li>仅审计员可查询与导出，其余角色由服务端返回 40301，前端菜单可见性不作安全边界（plan 7.1）。</li>
+        <li>本页仅提供查询与导出，不提供编辑、删除、新增操作。</li>
+        <li>仅审计员可查询与导出审计日志，其他角色的访问将被拒绝。</li>
       </ul>
     </section>
   </section>

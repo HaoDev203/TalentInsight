@@ -193,15 +193,14 @@ onMounted(() => {
       <p class="subtitle">问题台账待处理优先；处理后仍可逐条溯源，筛选条件在下钻时保持不变。</p>
     </header>
 
-    <!-- 评分卡：后端未提供端点，显式登记原因，不渲染任何评分数值 -->
+    <!-- 评分卡：功能未开放时显式说明，不渲染任何评分数值 -->
     <section class="score-card" aria-label="质量评分卡">
       <h3 class="card-title">质量评分卡</h3>
       <p class="score-notice" role="status">{{ scoreNotice }}</p>
       <p class="score-reason">
-        原因：plan 6.2 未定义 <code>/governance/score</code>，tasks 6.6.1 登记的 score
-        无对应后端实现。本页不渲染任何评分数值，也不以零值占位；质量结论请以问题台账与逐条溯源为准。
+        质量评分功能暂未开放。本页不显示评分数值，也不以零值占位；
+        质量结论请以问题台账与逐条溯源为准。
       </p>
-      <p class="score-ref">登记偏差：P-27，后端未提供质量评分端点</p>
     </section>
 
     <section class="ledger">
@@ -319,8 +318,7 @@ onMounted(() => {
 
 .subtitle,
 .hint,
-.score-reason,
-.score-ref {
+.score-reason {
   margin: var(--ti-space-2) 0 0;
   font-size: var(--ti-font-sm);
   line-height: var(--ti-line-normal);
@@ -353,10 +351,6 @@ onMounted(() => {
   color: var(--ti-color-warning-text);
   font-size: var(--ti-font-md);
   font-weight: 600;
-}
-
-.score-ref {
-  color: var(--ti-color-text-disabled);
 }
 
 .ledger-head {

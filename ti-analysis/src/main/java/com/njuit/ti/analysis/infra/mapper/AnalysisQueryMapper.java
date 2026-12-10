@@ -210,12 +210,15 @@ public interface AnalysisQueryMapper {
                                               @Param("skillTagId") Long skillTagId);
 
     /**
-     * MET-10 数据质量：导入成功行数（分母）与其中已归入三类的岗位数（分子）。
+     * MET-10 数据质量：导入成功行数（分母）与其中已归入三类产业的岗位数（分子）。
      *
-     * <p><b>分子＝已归入三类之一</b>（spec v3.14 的人类裁决）：{@code std_position_id}
-     * 非空即该帖已落到一个标准岗位上，而 {@code std_position.category} 只有三类
-     * （AS-06「不设其他类」），故二者等价。未归一的帖不进分子——与 MET-09「未归一
-     * 不进岗位维度」同口径，两处不同源会让「明细里没有这个岗位、质量里却算它软件相关」。
+     * <p><b>分子＝已归入三类产业之一</b>（spec v3.14 的人类裁决；v3.19 补「其他」的处理）：
+     * {@code std_position_id} 非空即该帖已落到一个标准岗位上——但 <b>v3.19 起
+     * 「非空」不再等价于「软件相关」</b>：{@code std_position.category} 多了「其他」这个
+     * 归一兜底类，落到「其他」的岗按定义就是投放不进前三类的岗，计入分子会让
+     * 「软件相关占比」失去判别力。故本查询显式排除 {@code std_position_category = '其他'}
+     * （读 {@code v_title_for_analysis}，analysis 没有 {@code std_position} 表权限）。
+     * 未归一的帖同样不进分子——与 MET-09「未归一不进岗位维度」同口径。
      *
      * <p><b>分母只数成功行</b>（{@code v_import_row_for_analysis} 已在视图里过滤
      * {@code result = '成功'}）：失败行属于导入质量，不属于数据覆盖。
@@ -226,12 +229,15 @@ public interface AnalysisQueryMapper {
      * 这是刻意不接，不是漏接。
      *
      * <p>LEFT JOIN 而不是 JOIN：帖子被软删（{@code is_deleted=1}）时它仍在分母里
-     * （它确实被导入了），但不进分子。
+     * （它确实被导入了），但不进分子——此时 {@code v.std_position_id} 为 NULL，自然被排除。
      */
     @Select("SELECT COUNT(*) AS imported_total, "
-            + "COALESCE(SUM(CASE WHEN v.std_position_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS software_related "
+            + "COALESCE(SUM(CASE WHEN v.std_position_id IS NOT NULL "
+            + "  AND (t.std_position_category IS NULL OR t.std_position_category <> '其他') "
+            + "  THEN 1 ELSE 0 END), 0) AS software_related "
             + "FROM v_import_row_for_analysis r "
             + "LEFT JOIN v_post_for_analysis v ON v.post_id = r.post_id "
+            + "LEFT JOIN v_title_for_analysis t ON t.job_title_id = v.job_title_id "
             + "WHERE r.created_at >= #{from} AND r.created_at < #{to}")
     Map<String, Object> importQualityCounts(@Param("from") String from, @Param("to") String to);
 

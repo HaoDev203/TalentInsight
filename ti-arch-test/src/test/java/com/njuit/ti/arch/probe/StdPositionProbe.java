@@ -34,7 +34,7 @@ public class StdPositionProbe {
     private String name;
     private String nameNorm;
 
-    /** 三值：软件研发 / 数据与 AI / 测试运维（ck_std_07）。 */
+    /** 四值：软件研发 / 数据与 AI / 测试运维 + 其他（归一兜底类；ck_std_07，V17 起四值）。 */
     private String category;
 
     private String status;

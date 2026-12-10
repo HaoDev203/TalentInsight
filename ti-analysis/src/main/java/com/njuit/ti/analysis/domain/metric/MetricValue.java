@@ -48,4 +48,26 @@ public record MetricValue(
     public static MetricValue uncomputable(String reason) {
         return new MetricValue(null, null, null, reason, MetricCalculator.CALCULATOR_VERSION);
     }
+
+    /**
+     * 「取数失败降级」的构造入口：比 {@link #uncomputable(String)} 多一层指标编码前缀。
+     *
+     * <p><b>为什么参数是异常而不是文案</b>：批量端点（{@code MetricBatchService}）与单项端点
+     * （{@code MetricQueryService}）遇到同一处「未接入」时，必须返回**逐字相同**的 reason
+     * （BI-11「两个入口逐字段相等」）。若各自拼 {@code code + " 不可计算：" + message}，
+     * 两处文案迟早会漂移，而漂移的表现是「同一个指标在两张页面上写着不同的原因」。
+     * 故拼接只在这里做一次，两个入口都调它。
+     *
+     * <p><b>不传给 40001 用</b>：排行类指标（MET-07 / MET-09）是需求决定的「没有单一汇总值」，
+     * 属参数用法错误，仍应抛 {@code BusinessException}，不能降级成 {@code value=null}——
+     * 否则界面会显示「无法计算」，而真相是「你调错了端点」。
+     *
+     * @param code  指标编码，用作原因前缀
+     * @param cause 取数或计算抛出的异常；其 message 为空时退化为异常类名
+     */
+    public static MetricValue uncomputable(MetricCode code, RuntimeException cause) {
+        String message = cause.getMessage();
+        String detail = message == null || message.isBlank() ? cause.getClass().getSimpleName() : message;
+        return uncomputable(code.code() + " 不可计算：" + detail);
+    }
 }

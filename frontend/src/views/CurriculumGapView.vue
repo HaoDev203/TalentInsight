@@ -57,6 +57,10 @@ function monthOf(value: string | null): string {
   return value ? value.slice(0, 7) : ''
 }
 
+/**
+ * 区域筛选已从界面隐藏（2026-12-10 用户裁决：无输入入口即始终走服务端默认口径）；
+ * `region` 参数分支保留在 currentParams 里，恢复入口时只需把输入框加回模板。
+ */
 const filters = reactive({
   region: '',
   from: monthOf(filter.state.startDate),
@@ -161,6 +165,23 @@ function courseText(courses: string[]): string {
   return courses.length > 0 ? courses.join('、') : '没有部分覆盖的课程'
 }
 
+/**
+ * tagId → 标签名：基线（courseTags）加载后，卡片 chip 与下钻标题直接显示名字，
+ * 不再让人对着 46 / 80 这样的数字 ID 猜含义。
+ *
+ * <p>找不到时回退 `#id` 显式呈现原始依据——基线加载失败、标签已停用、
+ * 或后端下发了基线之外的 id 时，宁可见到「#102」也不能编一个名字（BI-12）。
+ */
+const tagNameMap = computed(() => {
+  const map = new Map<string, string>()
+  for (const tag of courseTags.value) map.set(tag.id, tag.name)
+  return map
+})
+
+function tagLabel(tagId: string): string {
+  return tagNameMap.value.get(tagId) ?? `#${tagId}`
+}
+
 function openDrill(index: number, tagId: string): void {
   activeGapIndex.value = index
   activeTagId.value = tagId
@@ -258,7 +279,7 @@ function closeSuggest(): void {
 async function submitSuggest(): Promise<void> {
   if (submitting.value) return
   if (!suggestForm.courseId.trim() || !suggestForm.content.trim() || basisMissing.value) {
-    suggestError.value = '课程、建议内容与依据均为必填，依据为空不得提交'
+    suggestError.value = '课程、建议内容与依据均为必填'
     return
   }
   submitting.value = true
@@ -324,7 +345,15 @@ onMounted(() => {
     return
   }
   void gap.analyze(currentParams())
-  void loadCourses()
+  // **课程列表只为「提交课程更新建议」的表单而取，不能提交的角色不请求它。**
+  // `GET /resource/courses` 的 `CourseController.READERS` 是「专业负责人 + 教师」，
+  // 而本页在 spec 4.4「课程缺口分析（查看结论）」里数据分析员是 **○（仅聚合）**：
+  // 无条件加载会让该角色一进页面就收到 40301，顶部挂一条与「看结论」毫无关系的红条
+  // （2026-12-10 用户实测截图）。提交权由 `canSubmit()` 判定，与按钮的 `v-if` 同源。
+  //
+  // `loadCourseTags()` 不在此列：课程技能标签对数据分析员可读（TagController.courseTags
+  // 含 DATA_ANALYST），下钻标题与卡片 chip 都要用它把 tagId 翻成名字。
+  if (canSubmit()) void loadCourses()
   void loadCourseTags()
 })
 
@@ -339,18 +368,14 @@ onBeforeUnmount(() => {
     <header class="head">
       <h2 class="title">课程缺口分析</h2>
       <p class="subtitle">
-        筛选（区域 / 时间 / Top N）→ 缺口方向卡片 → 点依据标签下钻。结论是可反复重算的派生结果，
-        缺口卡片上可直接提交课程更新建议（教师与超管可见）。
+        选择时间范围与数量上限，分析课程缺口方向；点依据标签可查看明细，
+        并可在缺口卡片上直接提交课程更新建议。
       </p>
     </header>
 
     <p v-if="suggestNotice" class="notice" role="status">{{ suggestNotice }}</p>
 
     <section class="panel filters" aria-label="缺口筛选">
-      <label class="field">
-        区域
-        <input v-model="filters.region" class="control" type="text" placeholder="留空 = 服务端默认口径" />
-      </label>
       <label class="field">
         起始月份
         <input v-model="filters.from" class="control" type="text" placeholder="YYYY-MM" />
@@ -365,9 +390,8 @@ onBeforeUnmount(() => {
       </label>
       <button type="button" class="btn-primary" :disabled="!hasWindow" @click="analyze">分析</button>
       <p class="hint" data-window-note>
-        时间窗默认跟随顶栏全局筛选（{{ DEFAULT_RANGE_LABEL }}），也可在此改成具体月份。后端要求起止月份
-        <strong>必填</strong>（AC-13）：留空不是「查全部」，而是直接报参数错误。
-        结论只在内存里按筛选条件记忆，不写 localStorage。
+        时间范围默认跟随顶栏的全局筛选（{{ DEFAULT_RANGE_LABEL }}），也可在此改成具体月份；
+        起止月份必填，留空无法发起分析。
       </p>
     </section>
 
@@ -404,8 +428,8 @@ onBeforeUnmount(() => {
       <h3 class="card-title">任务已失效</h3>
       <p class="reason-text" data-reason>{{ storeError }}</p>
       <p class="hint">
-        服务重启或任务超过保留时长（10 分钟）会丢失任务。这只说明这一次的结果取不回来了，
-        <strong>不代表本校没有缺口</strong>；重新发起即可。
+        分析任务超过保留时限（约 10 分钟）后本次结果无法查看；
+        这不代表本校没有缺口，重新发起分析即可。
       </p>
       <button type="button" class="btn-retry" @click="retry">重新发起</button>
     </section>
@@ -454,9 +478,10 @@ onBeforeUnmount(() => {
               :key="tagId"
               type="button"
               class="tag-drill"
+              :title="`标签 ID：${tagId}`"
               @click="openDrill(index, tagId)"
             >
-              {{ tagId }}
+              {{ tagLabel(tagId) }}
             </button>
           </div>
 
@@ -473,7 +498,7 @@ onBeforeUnmount(() => {
       </div>
 
       <section v-if="activeTagId" class="drill" aria-label="标签下钻明细">
-        <h3 class="card-title">下钻：标签 {{ activeTagId }}</h3>
+        <h3 class="card-title">下钻：{{ tagLabel(activeTagId) }}</h3>
         <ul class="detail">
           <li v-for="[key, value] in visibleDetail(detailEntries)" :key="key">
             <span class="detail-key">{{ detailLabel(key) }}</span>
@@ -481,14 +506,10 @@ onBeforeUnmount(() => {
           </li>
         </ul>
         <p class="boundary">
-          教师视图：缺口卡只展示聚合计数（岗位数 / 企业数 / 标签数），不展示企业名称、企业标识、
-          原文链接 / 帖子链接等可唯一定位校外企业或发布帖的字段。此为界面可见性控制，
-          <strong>不是安全边界</strong>；真正的裁决在网关鉴权与服务端数据范围校验（plan 7.1 / BI-08）。
+          教师视图仅显示岗位数、企业数、标签数等汇总数据，不显示企业名称、企业标识、
+          原文链接等可定位到具体企业的信息。
         </p>
-        <p class="hint">
-          登记偏差：<code>curriculum-gap</code> 是单端点，未下发逐条岗位明细；下钻只复用本次结论的
-          聚合依据，不构造原文直链。
-        </p>
+        <p class="hint">下钻明细来自本次分析的汇总依据，不提供逐条岗位链接。</p>
       </section>
     </template>
 
@@ -502,8 +523,8 @@ onBeforeUnmount(() => {
       <h3 class="card-title">{{ GAP_STATUS_LABEL.insufficient }}</h3>
       <p class="reason-text" data-reason>{{ result?.reason }}</p>
       <p class="hint">
-        本次未输出缺口清单，不能据此得出本校不缺课的结论。请补齐课程技能标签基线（OI-13）
-        或放宽筛选范围后再分析。
+        本次未输出缺口清单，不能据此得出本校不缺课的结论。
+        请先补齐课程技能标签基线，或放宽筛选范围后再分析。
       </p>
       <p class="hint" data-basis-summary>
         三侧计数：热度标签 {{ basis?.hotTagCount ?? 0 }} / 紧缺标签 {{ basis?.shortageTagCount ?? 0 }} /
@@ -522,7 +543,7 @@ onBeforeUnmount(() => {
       <h3 class="card-title">{{ GAP_STATUS_LABEL.unavailable }}</h3>
       <p class="reason-text" data-reason>{{ result?.reason }}</p>
       <p class="hint">
-        本次未得出结论；热度与紧缺结果仍可正常查看，既有课程更新建议不受影响（BI-09）。
+        本次未得出结论；热度与紧缺结果仍可正常查看，既有课程更新建议不受影响。
       </p>
       <button type="button" class="btn-retry" @click="retry">重试</button>
     </section>
@@ -543,7 +564,7 @@ onBeforeUnmount(() => {
             ×
           </button>
         </header>
-        <p class="hint">提交须附依据（AC-31）；审批权在专业负责人，提交后到「课程审批」页查看进度。</p>
+        <p class="hint">提交须附依据；建议将由专业负责人审批，提交后可在「课程审批」页查看进度。</p>
         <div class="dialog-grid">
           <label class="field">
             课程
@@ -800,9 +821,14 @@ onBeforeUnmount(() => {
   margin-top: var(--ti-space-2);
 }
 
+/* chip 显示标签名后长度不可控（如「Elasticsearch 搜索与倒排」）：超长省略，
+   原始 ID 放在 title 提示里，不挤爆卡片 */
 .tag-drill {
   color: var(--ti-color-primary);
-  padding: var(--ti-space-1) var(--ti-space-2);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .btn-suggest {

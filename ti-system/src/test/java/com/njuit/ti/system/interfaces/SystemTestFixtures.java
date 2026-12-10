@@ -38,7 +38,6 @@ public class SystemTestFixtures {
     public InMemorySysRoleRepository sysRoleRepository() {
         InMemorySysRoleRepository roles = new InMemorySysRoleRepository();
         roles.insert(new SysRole(null, RoleCode.SYS_ADMIN, "系统管理员", RoleClass.SYSTEM, DataScope.ALL));
-        roles.insert(new SysRole(null, RoleCode.SEC_ADMIN, "安全管理员", RoleClass.SECURITY, DataScope.ALL));
         roles.insert(new SysRole(null, RoleCode.AUDITOR, "审计员", RoleClass.AUDIT, DataScope.LOG_READONLY));
         roles.insert(new SysRole(null, RoleCode.MAJOR_LEADER, "专业负责人", RoleClass.BUSINESS,
                 DataScope.SCHOOL_AND_REGION));

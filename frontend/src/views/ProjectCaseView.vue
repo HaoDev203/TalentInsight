@@ -280,7 +280,6 @@ onMounted(() => {
       >
         覆盖率
       </button>
-      <span class="tab-note">覆盖率是页内 Tab，不单开路由（plan 6.3 第 3 条）</span>
     </div>
 
     <section class="panel">
@@ -432,7 +431,7 @@ onMounted(() => {
               >
                 下载（两步令牌）
               </button>
-              <span v-if="!item.downloadable" class="hint">无可下载文件，服务端返回 40901</span>
+              <span v-if="!item.downloadable" class="hint">无可下载文件</span>
               <span v-else-if="downloadNotice[item.id]" class="notice">{{ downloadNotice[item.id] }}</span>
             </div>
           </li>
@@ -505,7 +504,6 @@ onMounted(() => {
 .hint,
 .state-note,
 .meta,
-.tab-note,
 .metric-label {
   margin: var(--ti-space-2) 0 0;
   font-size: var(--ti-font-sm);
@@ -540,10 +538,6 @@ onMounted(() => {
   color: var(--ti-color-primary);
   border-bottom-color: var(--ti-color-primary);
   font-weight: 600;
-}
-
-.tab-note {
-  margin: 0 0 0 auto;
 }
 
 .panel {

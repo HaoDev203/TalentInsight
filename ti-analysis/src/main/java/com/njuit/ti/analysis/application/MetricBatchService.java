@@ -114,8 +114,7 @@ public final class MetricBatchService {
                 // MET-07 也落这一支：热度算不出来时**必须留下真实原因**（薪资列未接入 /
                 // 三项权重未定）。留空会让接口层用「列表类指标：走明细接口取」把它盖掉，
                 // 而热度榜根本没有入口——那时「去明细表取」就是一句假指路。
-                metrics.put(code, MetricValue.uncomputable(
-                        code.code() + " 不可计算：" + messageOf(e)));
+                metrics.put(code, MetricValue.uncomputable(code, e));
             }
         }
         return new MetricBatch(metrics, heat, ranking);
@@ -151,12 +150,12 @@ public final class MetricBatchService {
         };
     }
 
-    /** MET-06 总量 = 三类之和（AS-06 不设其他类）；逐类取数，三类不串。 */
+    /** MET-06 总量 = 三类产业之和（AS-06；「其他」是归一兜底类，不进趋势）；逐类取数，三类不串。 */
     private MetricCalculator.MonthlyIndustryCounts industryTotal(MetricFilter filter,
                                                                  Map<String, Object> cache) {
         long current = 0;
         long previous = 0;
-        for (PositionCategory category : PositionCategory.values()) {
+        for (PositionCategory category : PositionCategory.industryValues()) {
             MetricCalculator.MonthlyIndustryCounts counts = load("industry:" + category.name(),
                     () -> repository.countIndustryMonth(filter, category), cache);
             current += counts.current();
@@ -201,10 +200,5 @@ public final class MetricBatchService {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "指标编码不能全为空");
         }
         return requested;
-    }
-
-    private static String messageOf(RuntimeException e) {
-        String message = e.getMessage();
-        return message == null || message.isBlank() ? e.getClass().getSimpleName() : message;
     }
 }

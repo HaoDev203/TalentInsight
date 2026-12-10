@@ -9,7 +9,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 功能权限矩阵：spec 4.4 的 21 行 × 6 角色，逐格转录（REQ-33/34、AC-40、plan 7.2）。
+ * 功能权限矩阵：spec 4.4 的 21 行 × 5 角色，逐格转录（REQ-33/34、AC-40、plan 7.2）。
+ *
+ * <p><b>v3.22 起「安全管理员」列已删除</b>（spec 4.1 用户裁决 2026-12-10）：矩阵由 21×6 收缩为
+ * 21×5，{@code row(...)} 随之由 6 参变 5 参——留成 6 参会让每次调用都要补一个无意义的占位值，
+ * 也留不住「那一列曾属于谁」。{@code SECURITY_POLICY_CONFIGURE} 一行<b>保留、五列全 DENY</b>：
+ * 权限点与 {@link SeparationOfDutyValidator} 的 SECURITY 核心权限集不撤（三员分立条款未撤），
+ * 撤的只是「有角色能持有它」。将来恢复角色只补一列，不必重新引入权限点。
  *
  * <p><b>事实来自 spec，不来自代码发明</b>：本类只是把 spec 4.4 表格从「●/○/△/—」翻译成
  * {@link AccessLevel}，单元格里的注脚（仅聚合 / +下载 / 需复核 / 申请 / 审批 / 只读）不改变基础
@@ -36,28 +42,30 @@ public final class FunctionPermissionMatrix {
 
     public FunctionPermissionMatrix() {
         Map<PermissionCode, Map<RoleCode, AccessLevel>> table = new EnumMap<>(PermissionCode.class);
-        // 每行顺序与 spec 4.4 表格逐格一致：sys / sec / audit / leader / teacher / analyst
-        table.put(PermissionCode.DATA_IMPORT, row(DENY, DENY, DENY, DENY, DENY, WRITE));
-        table.put(PermissionCode.MANUAL_ENTRY, row(DENY, DENY, DENY, DENY, DENY, WRITE));
-        table.put(PermissionCode.QUALITY_CONTROL, row(DENY, DENY, DENY, DENY, DENY, WRITE));
-        table.put(PermissionCode.ISSUE_LEDGER_VIEW, row(READ, DENY, READ, READ, DENY, WRITE));
-        table.put(PermissionCode.POSITION_NORMALIZE, row(DENY, DENY, DENY, DENY, DENY, WRITE));
-        table.put(PermissionCode.TAG_MAPPING_CONFIRM, row(DENY, DENY, DENY, DENY, DENY, WRITE));
-        table.put(PermissionCode.MULTI_DIM_QUERY, row(DENY, DENY, DENY, WRITE, READ, WRITE));
-        table.put(PermissionCode.INDUSTRY_DASHBOARD, row(DENY, DENY, DENY, WRITE, READ, WRITE));
-        table.put(PermissionCode.SHORTAGE_VIEW, row(DENY, DENY, DENY, WRITE, PENDING, WRITE));
-        table.put(PermissionCode.COURSE_MAINTAIN, row(DENY, DENY, DENY, WRITE, PENDING, DENY));
-        table.put(PermissionCode.PROJECT_RESOURCE_MANAGE, row(DENY, DENY, DENY, WRITE, READ, DENY));
-        table.put(PermissionCode.SUGGESTION_SUBMIT, row(DENY, DENY, DENY, DENY, WRITE, DENY));
-        table.put(PermissionCode.SUGGESTION_APPROVE, row(DENY, DENY, DENY, WRITE, DENY, DENY));
-        table.put(PermissionCode.GAP_ANALYSIS_VIEW, row(DENY, DENY, DENY, WRITE, READ, READ));
-        table.put(PermissionCode.REPORT_GENERATE, row(DENY, DENY, DENY, READ, DENY, WRITE));
-        table.put(PermissionCode.REPORT_EXPORT, row(DENY, DENY, DENY, WRITE, DENY, WRITE));
-        table.put(PermissionCode.USER_ROLE_MAINTAIN, row(WRITE, DENY, DENY, DENY, DENY, DENY));
-        table.put(PermissionCode.GRANT_APPROVE, row(PENDING, WRITE, DENY, DENY, DENY, DENY));
-        table.put(PermissionCode.SECURITY_POLICY_CONFIGURE, row(DENY, WRITE, DENY, DENY, DENY, DENY));
-        table.put(PermissionCode.PARAM_SCHEDULE_BACKUP, row(WRITE, DENY, DENY, DENY, DENY, DENY));
-        table.put(PermissionCode.AUDIT_LOG_VIEW, row(DENY, DENY, WRITE, DENY, DENY, DENY));
+        // 每行顺序与 spec 4.4 表格逐格一致：sys / audit / leader / teacher / analyst（v3.22 删 sec 列）
+        table.put(PermissionCode.DATA_IMPORT, row(DENY, DENY, DENY, DENY, WRITE));
+        table.put(PermissionCode.MANUAL_ENTRY, row(DENY, DENY, DENY, DENY, WRITE));
+        table.put(PermissionCode.QUALITY_CONTROL, row(DENY, DENY, DENY, DENY, WRITE));
+        table.put(PermissionCode.ISSUE_LEDGER_VIEW, row(READ, READ, READ, DENY, WRITE));
+        table.put(PermissionCode.POSITION_NORMALIZE, row(DENY, DENY, DENY, DENY, WRITE));
+        table.put(PermissionCode.TAG_MAPPING_CONFIRM, row(DENY, DENY, DENY, DENY, WRITE));
+        table.put(PermissionCode.MULTI_DIM_QUERY, row(DENY, DENY, WRITE, READ, WRITE));
+        table.put(PermissionCode.INDUSTRY_DASHBOARD, row(DENY, DENY, WRITE, READ, WRITE));
+        table.put(PermissionCode.SHORTAGE_VIEW, row(DENY, DENY, WRITE, PENDING, WRITE));
+        table.put(PermissionCode.COURSE_MAINTAIN, row(DENY, DENY, WRITE, PENDING, DENY));
+        table.put(PermissionCode.PROJECT_RESOURCE_MANAGE, row(DENY, DENY, WRITE, READ, DENY));
+        table.put(PermissionCode.SUGGESTION_SUBMIT, row(DENY, DENY, DENY, WRITE, DENY));
+        table.put(PermissionCode.SUGGESTION_APPROVE, row(DENY, DENY, WRITE, DENY, DENY));
+        table.put(PermissionCode.GAP_ANALYSIS_VIEW, row(DENY, DENY, WRITE, READ, READ));
+        table.put(PermissionCode.REPORT_GENERATE, row(DENY, DENY, READ, DENY, WRITE));
+        table.put(PermissionCode.REPORT_EXPORT, row(DENY, DENY, WRITE, DENY, WRITE));
+        table.put(PermissionCode.USER_ROLE_MAINTAIN, row(WRITE, DENY, DENY, DENY, DENY));
+        // GRANT_APPROVE 与 SECURITY_POLICY_CONFIGURE 本期无持有者（v3.22 撤「安全管理员」列）。
+        // 仍保留行：PermissionCode 是三员分立的定义来源，删行等于让 CoreDuty.SECURITY 失去落点。
+        table.put(PermissionCode.GRANT_APPROVE, row(PENDING, DENY, DENY, DENY, DENY));
+        table.put(PermissionCode.SECURITY_POLICY_CONFIGURE, row(DENY, DENY, DENY, DENY, DENY));
+        table.put(PermissionCode.PARAM_SCHEDULE_BACKUP, row(WRITE, DENY, DENY, DENY, DENY));
+        table.put(PermissionCode.AUDIT_LOG_VIEW, row(DENY, WRITE, DENY, DENY, DENY));
 
         if (table.size() != PermissionCode.values().length) {
             throw new IllegalStateException("权限矩阵行数与 PermissionCode 不一致：矩阵必须逐行覆盖 spec 4.4");
@@ -71,11 +79,10 @@ public final class FunctionPermissionMatrix {
     private static final AccessLevel WRITE = AccessLevel.WRITE;
     private static final AccessLevel PENDING = AccessLevel.PENDING;
 
-    private static Map<RoleCode, AccessLevel> row(AccessLevel sys, AccessLevel sec, AccessLevel audit,
+    private static Map<RoleCode, AccessLevel> row(AccessLevel sys, AccessLevel audit,
                                                   AccessLevel leader, AccessLevel teacher, AccessLevel analyst) {
         Map<RoleCode, AccessLevel> cells = new EnumMap<>(RoleCode.class);
         cells.put(RoleCode.SYS_ADMIN, sys);
-        cells.put(RoleCode.SEC_ADMIN, sec);
         cells.put(RoleCode.AUDITOR, audit);
         cells.put(RoleCode.MAJOR_LEADER, leader);
         cells.put(RoleCode.TEACHER, teacher);

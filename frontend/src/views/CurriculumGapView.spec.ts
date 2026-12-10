@@ -194,7 +194,10 @@ describe('6.9.10 CurriculumGapView 异步任务与三态', () => {
     await wrapper.findAll('.tag-drill')[0].trigger('click')
     await flushPromises()
     expect(wrapper.find('.drill').exists()).toBe(true)
-    expect(wrapper.text()).toContain('下钻：标签 101')
+    // chip 与下钻标题显示标签名（来自课程技能标签基线）；基线里没有的 id 回退 #id 显式呈现
+    expect(wrapper.findAll('.tag-drill')[0].text()).toBe('Spring 框架')
+    expect(wrapper.findAll('.tag-drill')[1].text()).toBe('#102')
+    expect(wrapper.text()).toContain('下钻：Spring 框架')
 
     // 提交入口是页内弹窗，不再跳转到审批页（审批页不是所有角色都进得去）
     await wrapper.findAll('.btn-suggest')[0].trigger('click')
@@ -206,6 +209,30 @@ describe('6.9.10 CurriculumGapView 异步任务与三态', () => {
     expect(mocks.push).not.toHaveBeenCalledWith(
       expect.objectContaining({ path: '/resource/course-suggestions' }),
     )
+    wrapper.unmount()
+  })
+
+  it('数据分析员（spec 4.4 仅聚合 ○）：不请求课程列表，页面不挂 40301 红条', async () => {
+    useUserStore().setSession(
+      { token: 'analyst-token', roles: ['DATA_ANALYST'], dataScope: 'ALL', userId: 'U-3' },
+      'analyst',
+    )
+    // 该角色真实会撞到的边界：`CourseController.READERS` 只有「专业负责人 + 教师」
+    vi.mocked(listCourses).mockRejectedValue(new Error('无权限（40301）'))
+
+    const wrapper = mountView()
+    await tick()
+
+    // 课程列表只服务「提交建议」表单（只有教师/超管能提交），非提交角色一次都不该发这个请求。
+    // 若哪天改回无条件加载，这条断言会当场转红——它钉的正是 2026-12-10 用户截图里的那条红条。
+    expect(vi.mocked(listCourses)).not.toHaveBeenCalled()
+    // 课程技能标签仍要取：下钻标题要把 tagId 翻成名字（该端点对数据分析员可读）
+    expect(vi.mocked(listCourseTags)).toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('课程列表加载失败')
+    // 也不该出现提交入口（提交权是教师 + 超管）。断言按钮而不是文案：
+    // 页头副标题里就有「提交课程更新建议」这句话（描述页面能做什么），用文本断言会误判。
+    expect(wrapper.find('.btn-suggest').exists()).toBe(false)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -401,7 +428,7 @@ describe('6.9.10 CurriculumGapView 异步任务与三态', () => {
     wrapper.unmount()
   })
 
-  it('教师视图：下钻明细不渲染可唯一定位校外企业的字段，并说明非安全边界', async () => {
+  it('教师视图：下钻明细不渲染可唯一定位校外企业的字段，并说明仅显示汇总数据', async () => {
     useUserStore().setSession(
       { token: 'teacher-token', roles: ['TEACHER'], dataScope: '校内明细+校外聚合', userId: 'U-2' },
       'teacher',
@@ -421,8 +448,8 @@ describe('6.9.10 CurriculumGapView 异步任务与三态', () => {
 
     expect(wrapper.text()).not.toContain('校外某企业有限公司')
     expect(wrapper.text()).not.toContain('https://external.example.com/post/9527')
-    expect(wrapper.text()).toContain('不是安全边界')
-    expect(wrapper.text()).toContain('聚合计数')
+    // 界面文案面向用户（v4.93 裁决）：说明「只看到什么」，安全实现的裁决说明不进 UI
+    expect(wrapper.text()).toContain('汇总数据')
     expect(wrapper.find('[data-basis-tags]').text()).toContain('3 个')
     wrapper.unmount()
   })

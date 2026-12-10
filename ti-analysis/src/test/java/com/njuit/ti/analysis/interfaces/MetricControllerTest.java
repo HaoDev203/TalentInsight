@@ -175,7 +175,7 @@ class MetricControllerTest {
     }
 
     @Test
-    @DisplayName("权限：教师可读（仅聚合），安全管理员不可读业务数据，超管放行（D-37）")
+    @DisplayName("权限：教师可读（仅聚合），审计员不可读业务数据，超管放行（D-37）")
     void enforcesMatrixRoles() throws Exception {
         mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?" + WINDOW)
                         .header("X-User-Id", "9")
@@ -183,12 +183,13 @@ class MetricControllerTest {
                         .header("X-User-Data-Scope", "CAMPUS_DETAIL_OUTSIDE_AGGREGATE"))
                 .andExpect(status().isOk());
 
-        // 「非分析角色被拒」改用 SEC_ADMIN 证明。原用 SYS_ADMIN 是在 D-37 之前的口径：
-        // 超管一律放行后，再拿它当反例，这条断言就只能靠删掉才绿——那样门到底还灵不灵就没人验了。
+        // 「非分析角色被拒」改用 AUDITOR 证明。原用 SYS_ADMIN 是在 D-37 之前的口径：
+        // 超管一律放行后，再拿它当反例，这条断言就只能靠删掉才绿。
+        // v3.22 删 SEC_ADMIN 后，唯一「有账号、无业务权限」的角色就是审计员。
         mockMvc.perform(get("/api/v1/analysis/metrics/MET-01?" + WINDOW)
-                        .header("X-User-Id", "2")
-                        .header("X-User-Roles", "SEC_ADMIN")
-                        .header("X-User-Data-Scope", "ALL"))
+                        .header("X-User-Id", "8")
+                        .header("X-User-Roles", "AUDITOR")
+                        .header("X-User-Data-Scope", "LOG_READONLY"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
 

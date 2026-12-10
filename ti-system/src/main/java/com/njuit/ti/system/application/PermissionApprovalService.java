@@ -78,7 +78,16 @@ public final class PermissionApprovalService {
         return new ApprovalOutcome(saved.id(), saved.status(), saved.approverId(), saved.approvedAt());
     }
 
-    /** roles 是权限点的近似：三员分立按角色所代表的核心权限集判定。 */
+    /**
+     * roles 是权限点的近似：三员分立按角色所代表的核心权限集判定。
+     *
+     * <p><b>v3.22 起没有 {@code SEC_ADMIN} 分支</b>：角色已从 {@link RoleCode} 删除（spec 4.1 用户裁决），
+     * 于是<b>任何角色都不再产生 {@code GRANT_APPROVE}</b>——本服务的「审批并生效」路径在本期不可达。
+     * 这是刻意的结果，不是遗漏：授权审批（REQ-34）从 v2.8 起就不在范围内，端点从未实现，本类本就是
+     * 留待恢复的死代码；<b>不要为了让 {@code approve()} 能跑通而给 {@code SYS_ADMIN} 补
+     * {@code GRANT_APPROVE}</b>，那会让超管自己批自己的授权，正是 plan 7.2 说超管不该有的提权路径。
+     * 恢复顺序：先在 {@code RoleCode} 加回角色，再在这里加回分支。
+     */
     private Set<com.njuit.ti.common.enums.PermissionCode> permissionSetOf(Set<RoleCode> roles) {
         Set<com.njuit.ti.common.enums.PermissionCode> permissions = EnumSet.noneOf(com.njuit.ti.common.enums.PermissionCode.class);
         for (RoleCode role : roles) {
@@ -86,10 +95,6 @@ public final class PermissionApprovalService {
                 case SYS_ADMIN -> {
                     permissions.add(com.njuit.ti.common.enums.PermissionCode.USER_ROLE_MAINTAIN);
                     permissions.add(com.njuit.ti.common.enums.PermissionCode.PARAM_SCHEDULE_BACKUP);
-                }
-                case SEC_ADMIN -> {
-                    permissions.add(com.njuit.ti.common.enums.PermissionCode.GRANT_APPROVE);
-                    permissions.add(com.njuit.ti.common.enums.PermissionCode.SECURITY_POLICY_CONFIGURE);
                 }
                 case AUDITOR -> permissions.add(com.njuit.ti.common.enums.PermissionCode.AUDIT_LOG_VIEW);
                 default -> { /* 业务角色不参与三员分立 */ }

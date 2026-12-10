@@ -35,17 +35,20 @@ class UserRoleServiceTest {
     private final UserRoleService service = new UserRoleService(users, roles, new FunctionPermissionMatrix());
 
     @Test
-    @DisplayName("六角色逐一：各自代表功能点的级别与 spec 4.4 一致（AC-40）")
+    @DisplayName("五角色逐一：各自代表功能点的级别与 spec 4.4 一致（AC-40）")
     void sixRolesAccessMatrix() {
         // 系统管理员：可维护用户角色，不可看业务数据（处理台账仅 ○ 只读）
         assertThat(service.levelOf(RoleCode.SYS_ADMIN, PermissionCode.USER_ROLE_MAINTAIN)).isEqualTo(AccessLevel.WRITE);
         assertThat(service.levelOf(RoleCode.SYS_ADMIN, PermissionCode.QUALITY_CONTROL)).isEqualTo(AccessLevel.DENY);
-        // 安全管理员：授权审批 + 安全策略
-        assertThat(service.levelOf(RoleCode.SEC_ADMIN, PermissionCode.GRANT_APPROVE)).isEqualTo(AccessLevel.WRITE);
-        assertThat(service.levelOf(RoleCode.SEC_ADMIN, PermissionCode.AUDIT_LOG_VIEW)).isEqualTo(AccessLevel.DENY);
         // 审计员：仅审计日志只读，无任何 ●
         assertThat(service.levelOf(RoleCode.AUDITOR, PermissionCode.AUDIT_LOG_VIEW)).isEqualTo(AccessLevel.WRITE);
         assertThat(service.levelOf(RoleCode.AUDITOR, PermissionCode.ISSUE_LEDGER_VIEW)).isEqualTo(AccessLevel.READ);
+        // v3.22 起「安全管理员」角色已删：GRANT_APPROVE / SECURITY_POLICY_CONFIGURE 在矩阵中仍留行，
+        // 但五列全 DENY（权限点不撤、只是无持有者）。拿审计员与超管各断一次，防止有人「顺手
+        // 把安全策略权限补给现有角色」——那正是删角色时要避免的提权路径。
+        assertThat(service.levelOf(RoleCode.AUDITOR, PermissionCode.SECURITY_POLICY_CONFIGURE)).isEqualTo(AccessLevel.DENY);
+        assertThat(service.levelOf(RoleCode.SYS_ADMIN, PermissionCode.SECURITY_POLICY_CONFIGURE)).isEqualTo(AccessLevel.DENY);
+        assertThat(service.levelOf(RoleCode.SYS_ADMIN, PermissionCode.GRANT_APPROVE)).isEqualTo(AccessLevel.PENDING);
         // 专业负责人：课程审批、建议审批可写
         assertThat(service.levelOf(RoleCode.MAJOR_LEADER, PermissionCode.SUGGESTION_APPROVE)).isEqualTo(AccessLevel.WRITE);
         // 教师：可提交建议，不可生成报告

@@ -86,12 +86,10 @@ onBeforeUnmount(() => issues.cancel())
       <span class="caliber">口径版本：{{ metric?.calculatorVersion || '未提供' }}</span>
     </header>
 
-    <!-- 缺失端点：只有原因，没有评分、没有 0 -->
+    <!-- 功能未开放：只有原因，没有评分、没有 0 -->
     <div class="unavailable" role="status">
       <p class="unavailable-title">{{ scoreReason }}</p>
-      <p class="unavailable-detail">
-        plan 6.2 未提供 /governance/score；本卡片不显示质量评分，也不以零分或空对象冒充评估结果。
-      </p>
+      <p class="unavailable-detail">质量评分功能暂未开放；本卡片不显示评分，也不以零分占位。</p>
     </div>
 
     <UncomputableHint v-if="uncomputable" :reason="metric?.reason" />

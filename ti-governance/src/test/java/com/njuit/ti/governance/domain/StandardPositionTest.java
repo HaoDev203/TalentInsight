@@ -29,10 +29,10 @@ class StandardPositionTest {
     }
 
     @Test
-    @DisplayName("岗位分类恰 3 值（ck_std_07）")
-    void categoryHasThreeValues() {
+    @DisplayName("岗位分类恰 4 值（ck_std_07，v3.19 起含「其他」兜底类）")
+    void categoryHasFourValues() {
         assertThat(Arrays.stream(PositionCategory.values()).map(PositionCategory::code).toList())
-                .containsExactly("软件研发", "数据与 AI", "测试运维");
+                .containsExactly("软件研发", "数据与 AI", "测试运维", "其他");
     }
 
     @Test

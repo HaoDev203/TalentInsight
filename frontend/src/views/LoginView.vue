@@ -41,9 +41,10 @@ const submitting = ref(false)
 /**
  * 角色 → 首屏。未登记角色一律回看板，不猜、不挑一个权限更大的页面。
  *
- * <p><b>SEC_ADMIN 不再单列</b>：它原先唯一的入口 `/system/approvals` 已随授权审批
- * 整块裁撤（后端无 Controller、前端无页面，spec v2.7）。此时若仍指向该路径，
- * 安全管理员一登录就落到 404→看板，白屏一闪；直接走兜底更诚实。
+ * <p><b>没有「安全管理员」这一项</b>：该角色自 v3.22 起已裁撤（spec 4.1 用户裁决），
+ * 枚举里不再有 `SEC_ADMIN`。即便旧令牌里带着这个字符串，也会落到本表的兜底
+ * （`role → 未知 → '/dashboard'`），由路由守卫按 `meta.roles` 判越权后转 `/403`，
+ * 不会凭一个已删的角色码进到任何业务页。
  */
 const FIRST_SCREEN: Record<string, string> = {
   SYS_ADMIN: '/system/users',

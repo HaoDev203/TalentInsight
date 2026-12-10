@@ -228,11 +228,12 @@ class ImportTaskControllerTest {
     @Test
     @DisplayName("非数据分析员调导入接口 → 403 + 40301；超管放行（D-37）")
     void nonAnalystIsForbidden() throws Exception {
-        // 反例改用 SEC_ADMIN：D-37 之后 SYS_ADMIN 一律放行，继续拿它当反例验不到闸门
+        // 反例改用 AUDITOR：D-37 之后 SYS_ADMIN 一律放行，继续拿它当反例验不到闸门；
+        // v3.22 删 SEC_ADMIN 后，唯一「有账号、无业务权限」的角色就是审计员
         mockMvc.perform(get("/api/v1/collection/import-tasks/1")
-                        .header("X-User-Id", "2")
-                        .header("X-User-Roles", "SEC_ADMIN")
-                        .header("X-User-Data-Scope", "ALL"))
+                        .header("X-User-Id", "8")
+                        .header("X-User-Roles", "AUDITOR")
+                        .header("X-User-Data-Scope", "LOG_READONLY"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
 

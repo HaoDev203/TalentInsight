@@ -73,12 +73,15 @@ class PermissionApprovalServiceTest {
     void conflictRejectedWithConstraintCode() {
         long target = user("target03").id();
         long applicant = user("applicant03").id();
-        // 让目标账号已有系统管理员核心权限，再申请安全管理员核心权限 → 持有冲突
+        // 让目标账号已有系统管理员核心权限，再申请审计员核心权限 → 持有冲突
+        // （v3.22 删「安全管理员」后，SYS × SECURITY 的 SOF-HOLD-01 已无法构造；
+        //  剩下可构造的两两组合只有 SYS × AUDIT = SOF-HOLD-02 与 SECURITY × AUDIT = SOF-HOLD-03，
+        //  后者同样不可达。断言改 02。）
         users.replaceRoles(target, EnumSet.of(RoleCode.SYS_ADMIN));
 
-        assertThatThrownBy(() -> service.apply(applicant, target, EnumSet.of(RoleCode.SEC_ADMIN), "越权申请"))
+        assertThatThrownBy(() -> service.apply(applicant, target, EnumSet.of(RoleCode.AUDITOR), "越权申请"))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("SOF-HOLD-01");
+                .hasMessageContaining("SOF-HOLD-02");
     }
 
     @Test

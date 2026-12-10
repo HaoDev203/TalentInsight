@@ -185,11 +185,34 @@ export class BusinessError extends Error {
  * 不该被弹窗打断；5xxxx 用弹窗：系统故障用户无能为力，必须挡住并要求报障，
  * 且必须带上 traceId——没有它，排障只能靠时间点去猜。
  */
+/** 同一文案的 Toast 合并窗口（毫秒）。 */
+const TOAST_MERGE_WINDOW_MS = 1500
+
+/** 上一次业务错提示：同文案在窗口内只弹一次。 */
+let lastToast = { text: '', at: 0 }
+
+/**
+ * 4xxxx 统一走 Toast，但**同文案要合并**。
+ *
+ * <p>一次页面加载会并发多个请求（看板 5 个 `useAsync`：`batch` / `trends` / `drill` /
+ * `summary` / `filterOptions`）。同一角色越权时它们会同时拿到同一个 40301，
+ * 逐个弹就是 5 条一模一样的红字——用户会以为系统出了 5 个问题，实际是同一件。
+ * 窗口内的重复文案直接丢弃；页面内的错误横幅仍照常显示，信息不丢。
+ */
+function toastOnce(text: string): void {
+  const now = Date.now()
+  if (lastToast.text === text && now - lastToast.at < TOAST_MERGE_WINDOW_MS) {
+    return
+  }
+  lastToast = { text, at: now }
+  ElMessage.error(text)
+}
+
 function notifyBusinessError(body: ApiResponse<unknown>): void {
   const message = body.message || '请求失败'
 
   if (body.code === CODE.NO_PERMISSION) {
-    ElMessage.error(`无权限：${message}`)
+    toastOnce(`无权限：${message}`)
     return
   }
 
@@ -201,7 +224,7 @@ function notifyBusinessError(body: ApiResponse<unknown>): void {
     return
   }
 
-  ElMessage.error(message)
+  toastOnce(message)
 }
 
 /**

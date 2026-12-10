@@ -135,7 +135,6 @@ function roleLabel(code: string): string {
 
 function roleTone(code: string): string {
   if (code === 'SYS_ADMIN') return 'primary'
-  if (code === 'SEC_ADMIN') return 'danger'
   if (code === 'AUDITOR') return 'warning'
   if (code === 'TEACHER') return 'success'
   return 'info'
@@ -588,13 +587,13 @@ function onSizeChange(value: number): void {
                 <Lock class="panel-head-icon" />
               </div>
               <div class="boundary-copy">
-                <p>角色只是达成权限点的路径。三员分立按权限点全集校验，不按角色名本地预判。</p>
-                <p>角色分配采用全量替换语义；空集合或冲突由服务端返回 40001 / 40901，不留下半个授权。</p>
+                <p>角色只是获得权限的途径；职责分离在保存时统一校验，不由页面自行判断。</p>
+                <p>角色分配保存时整体生效；选择为空或有冲突时无法保存，不会留下不完整的授权。</p>
               </div>
             </section>
             <section class="panel">
               <div class="panel-head panel-head--compact">
-                <div><h2>约束码</h2><p>40901 响应中逐条点名</p></div>
+                <div><h2>职责分离约束</h2><p>保存时冲突的角色会逐条列出</p></div>
                 <Warning class="panel-head-icon panel-head-icon--warning" />
               </div>
               <ul class="constraint-list">
@@ -655,11 +654,11 @@ function onSizeChange(value: number): void {
             <p v-else class="side-empty">角色清单未加载，暂不可提交。</p>
           </fieldset>
 
-          <p class="field-hint">口令长度 8~64 由服务端定义并再次校验；前端只拦截明显不合法输入。</p>
+          <p class="field-hint">口令长度为 8~64 位。</p>
           <p v-if="createMissing.length" class="validation-hint">还需填写：{{ createMissing.join('、') }}</p>
 
           <div v-if="conflict" class="inline-alert inline-alert--danger" role="alert">
-            <strong>角色冲突（40901）</strong>
+            <strong>角色冲突</strong>
             <p>{{ conflict.note }}</p>
             <ul v-if="conflict.constraints.length" class="constraint-list">
               <li v-for="item in conflict.constraints" :key="item.code"><code>{{ item.code }}</code>{{ item.detail }}</li>
@@ -706,11 +705,11 @@ function onSizeChange(value: number): void {
             </div>
             <p v-else class="side-empty">角色清单未加载，暂不可提交。</p>
           </fieldset>
-          <p class="field-hint">空集合会被服务端按 40001 拒绝；提交后按权限点校验三员分立，冲突返回 40901。</p>
+          <p class="field-hint">至少选择一个角色；保存时系统会校验职责分离，冲突的角色无法同时授予。</p>
           <p v-if="assignMissing.length" class="validation-hint">还需：{{ assignMissing.join('、') }}</p>
 
           <div v-if="conflict" class="inline-alert inline-alert--danger" role="alert">
-            <strong>角色冲突（40901）</strong>
+            <strong>角色冲突</strong>
             <p>{{ conflict.note }}</p>
             <ul v-if="conflict.constraints.length" class="constraint-list">
               <li v-for="item in conflict.constraints" :key="item.code"><code>{{ item.code }}</code>{{ item.detail }}</li>

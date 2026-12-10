@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import type { RoleCode } from '@/types'
 import { useUserStore } from '@/stores/user'
+import { homePath } from './home'
 
 /**
  * 路由骨架（tasks 1.5.4，依据 plan 6.3 的 20 行页面表）。
@@ -16,12 +17,17 @@ import { useUserStore } from '@/stores/user'
  * <p><b>`meta.roles` 只控制菜单可见性，不作安全边界</b>（plan 7.1）。
  * 真正的边界在网关鉴权与服务端的数据范围校验；前端隐藏只是为了不让用户点到必然失败的按钮。
  * 未登录访问受保护路由由全局守卫拦截。
+ *
+ * <p><b>写宽就是缺陷</b>：`roles` 必须**不多于**该页首屏实际调用的那个接口的角色集——
+ * 多写一个角色，那人就在侧栏看到入口，点进去只能看到一条 40301 红条
+ * （2026-12-10 实测：教师看到「紧缺分析」、数据分析员看到「课程缺口分析」）。
+ * 定这条约束的不是回忆，是 `src/router/menu-roles.spec.ts`：新增或收紧可见性时它会红。
  */
 export interface RouteMeta {
   title: string
   /** 侧栏分组；`login` 与 `profile` 不入侧栏 */
   group?: '分析' | '治理' | '课程' | '系统' | '个人'
-  /** 可访问角色；不写表示六角色均可 */
+  /** 可访问角色；不写表示五角色均可 */
   roles?: RoleCode[]
   /** 是否在侧栏显示 */
   inMenu?: boolean
@@ -66,7 +72,17 @@ const routes: RouteRecordRaw[] = [
         path: 'dashboard',
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
-        meta: { title: '数据看板', group: '分析', inMenu: true, icon: 'DataBoard', order: 10 } satisfies RouteMeta,
+        // spec 4.4「产业看板与趋势」：专业负责人 ●、教师 ○、数据分析员 ●；安全管理员、审计员为 —。
+        // 此前这一行漏写 roles，菜单把入口发给了所有角色，点进去必然 40301
+        // （与 import / governance / resource / system 各页的写法不一致，属遗漏而非设计）。
+        meta: {
+          title: '数据看板',
+          group: '分析',
+          inMenu: true,
+          icon: 'DataBoard',
+          order: 10,
+          roles: ['MAJOR_LEADER', 'TEACHER', 'DATA_ANALYST', 'SYS_ADMIN'],
+        } satisfies RouteMeta,
       },
       {
         path: 'import',
@@ -111,13 +127,40 @@ const routes: RouteRecordRaw[] = [
         path: 'analysis/skills',
         name: 'analysis-skills',
         component: () => import('@/views/SkillAnalysisView.vue'),
-        meta: { title: '技能分析', group: '分析', inMenu: false, icon: 'TrendCharts', order: 30 } satisfies RouteMeta,
+        // 仍不进侧栏（inMenu:false），但 URL 可直达，故必须写 roles：
+        // 该页读 `GET /analysis/skills/**`（`SkillController.VIEWERS` 同看板三角色），
+        // 不写 roles 会让安全管理员、审计员手输 URL 进到一个只报 40301 的空页。
+        meta: {
+          title: '技能分析',
+          group: '分析',
+          inMenu: false,
+          icon: 'TrendCharts',
+          order: 30,
+          roles: ['MAJOR_LEADER', 'TEACHER', 'DATA_ANALYST', 'SYS_ADMIN'],
+        } satisfies RouteMeta,
       },
       {
         path: 'analysis/shortage',
         name: 'analysis-shortage',
         component: () => import('@/views/ShortageView.vue'),
-        meta: { title: '紧缺分析', group: '分析', inMenu: true, icon: 'Aim', order: 40 } satisfies RouteMeta,
+        // spec 4.4「紧缺结果查看」：专业负责人 ●、数据分析员 ●、**教师 △**（依据不足、默认拒绝，
+        // 见矩阵读法第 2 条与 OI-18「教师能否查看紧缺结果」待裁定）。
+        //
+        // **不发给教师**：本页首屏就要 `GET /governance/tags/unmapped`（紧缺标签即未映射外部标签，
+        // 见 api/skills.ts 的「复用治理侧同一端点」），而 `TagController.unmapped` 只放
+        // DATA_ANALYST + MAJOR_LEADER → 教师进来必定 40301，页面只剩一条红条。
+        // 此前这里含 TEACHER，依据是「`SkillController.VIEWERS` 含教师、共现端点放行」——
+        // 但共现只是**点标签之后**的动作，标签列表本身取不到，放行等于没用。
+        // 顺序是「先改后端再改这里」：若 OI-18 裁定教师可看，先给 `TagController.unmapped`
+        // 加上 TEACHER，再把这一行补回来。
+        meta: {
+          title: '紧缺分析',
+          group: '分析',
+          inMenu: true,
+          icon: 'Aim',
+          order: 40,
+          roles: ['MAJOR_LEADER', 'DATA_ANALYST', 'SYS_ADMIN'],
+        } satisfies RouteMeta,
       },
       {
         path: 'governance/normalize',
@@ -166,7 +209,16 @@ const routes: RouteRecordRaw[] = [
         path: 'resource/courses',
         name: 'resource-courses',
         component: () => import('@/views/CourseView.vue'),
-        meta: { title: '课程与知识点', group: '课程', inMenu: true, icon: 'Reading', order: 10 } satisfies RouteMeta,
+        // 该页读 `CourseController` / `KnowledgePointController`（两者 READERS 均为
+        // 专业负责人 + 教师），故不发给数据分析员、安全管理员、审计员。
+        meta: {
+          title: '课程与知识点',
+          group: '课程',
+          inMenu: true,
+          icon: 'Reading',
+          order: 10,
+          roles: ['MAJOR_LEADER', 'TEACHER', 'SYS_ADMIN'],
+        } satisfies RouteMeta,
       },
       {
         // 覆盖率做成页内 Tab，不单开路由（plan 6.3 第 3 条）
@@ -179,7 +231,10 @@ const routes: RouteRecordRaw[] = [
           inMenu: true,
           icon: 'Folder',
           order: 20,
-          roles: ['MAJOR_LEADER', 'TEACHER', 'DATA_ANALYST', 'SYS_ADMIN'],
+          // spec 4.4「项目案例与实践资源管理」：专业负责人 ●、教师 ○+下载、数据分析员 —；
+          // 后端 `ProjectCaseController.READERS` 也只有前两者。原先把 DATA_ANALYST 一并写进来，
+          // 是比后端更宽的可见性（点进去必然 40301）。
+          roles: ['MAJOR_LEADER', 'TEACHER', 'SYS_ADMIN'],
         } satisfies RouteMeta,
       },
       {
@@ -287,11 +342,16 @@ router.beforeEach((to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   if (to.path === '/login' && user.isLoggedIn) {
-    return { path: '/dashboard' }
+    return { path: homePath(user.roles) }
   }
 
   const roles = (to.meta as Partial<RouteMeta>).roles
   if (roles && roles.length > 0 && user.roles.length > 0 && !user.hasRole(...roles)) {
+    // 默认落地页本身被拒（`/` 的 redirect 指向看板，而安全管理员 / 审计员没有看板权限）：
+    // 回自己角色的首页，不丢到 `/403` —— 403 页的「返回」会回到同一个无权限页面，形成死循环。
+    if (to.path === '/dashboard') {
+      return { path: homePath(user.roles) }
+    }
     return { path: '/403', query: { from: to.fullPath } }
   }
   return true

@@ -224,15 +224,8 @@ class AiTaskControllerTest {
     }
 
     @Test
-    @DisplayName("权限：安全管理员与审计员 40301，超管放行（D-37）")
+    @DisplayName("权限：审计员 40301，超管放行（D-37；v3.22 删 SEC_ADMIN 后反例只剩审计员）")
     void rejectsNonBusinessRoles() throws Exception {
-        mockMvc.perform(get(TASKS + "/probe")
-                        .header("X-User-Id", "2")
-                        .header("X-User-Roles", "SEC_ADMIN")
-                        .header("X-User-Data-Scope", "ALL"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(40301));
-
         mockMvc.perform(get(TASKS + "/probe")
                         .header("X-User-Id", "8")
                         .header("X-User-Roles", "AUDITOR")

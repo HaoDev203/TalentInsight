@@ -88,10 +88,9 @@ class AiConfigWriteControllerTest {
     }
 
     @Test
-    @DisplayName("五个非管理员角色逐一 40301（只测一个等于只关一扇门）")
+    @DisplayName("四个非管理员角色逐一 40301（只测一个等于只关一扇门）")
     void rejectsEveryNonAdminRole() throws Exception {
         String[][] others = {
-                {"2", "SEC_ADMIN", "ALL"},
                 {"8", "AUDITOR", "LOG_READONLY"},
                 {"3", "MAJOR_LEADER", "ALL"},
                 {"4", "TEACHER", "GRANTED"},

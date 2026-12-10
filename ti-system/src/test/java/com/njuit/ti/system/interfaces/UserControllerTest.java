@@ -166,20 +166,21 @@ class UserControllerTest {
     }
 
     @Test
-    @DisplayName("冲突授权：三员核心权限跨类持有 40901，且响应含违反的约束名")
+    @DisplayName("冲突授权：系统管理员与审计员跨类持有 40901，且响应含违反的约束名")
     void rejectsConflictGrant() throws Exception {
         long userId = createUser("teacher01", "TEACHER");
 
         mockMvc.perform(put("/api/v1/system/users/" + userId + "/roles")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"roles\":[\"SYS_ADMIN\",\"SEC_ADMIN\",\"AUDITOR\"]}")
+                        // v3.22 删「安全管理员」后，可构造的两两组合只剩 SYS × AUDIT = SOF-HOLD-02
+                        .content("{\"roles\":[\"SYS_ADMIN\",\"AUDITOR\"]}")
                         .header("X-User-Id", ADMIN_ID)
                         .header("X-User-Roles", ADMIN_ROLES)
                         .header("X-User-Data-Scope", ADMIN_SCOPE))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(40901))
                 // 约束码进文案：管理员据此知道踩了哪条分立规则（AC-41）
-                .andExpect(jsonPath("$.message").value(containsString("SOF-HOLD-01")));
+                .andExpect(jsonPath("$.message").value(containsString("SOF-HOLD-02")));
 
         // 被拒时不留半个授权：角色仍是原来那一个
         mockMvc.perform(get("/api/v1/system/users")
@@ -213,12 +214,12 @@ class UserControllerTest {
                         .header("X-User-Roles", ADMIN_ROLES)
                         .header("X-User-Data-Scope", ADMIN_SCOPE))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(6))
-                // EnumMap 按枚举声明顺序：SYS_ADMIN / SEC_ADMIN / AUDITOR / …
+                .andExpect(jsonPath("$.data.length()").value(5))
+                // 插入顺序即枚举声明顺序（v3.22 删 SEC_ADMIN）：SYS_ADMIN / AUDITOR / …
                 .andExpect(jsonPath("$.data[0].code").value("SYS_ADMIN"))
                 .andExpect(jsonPath("$.data[0].dataScope").value("全部"))
-                .andExpect(jsonPath("$.data[2].code").value("AUDITOR"))
-                .andExpect(jsonPath("$.data[2].roleClass").value("审计"));
+                .andExpect(jsonPath("$.data[1].code").value("AUDITOR"))
+                .andExpect(jsonPath("$.data[1].roleClass").value("审计"));
     }
 
     @Test

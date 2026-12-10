@@ -87,9 +87,11 @@ class SysUserTest {
     }
 
     @Test
-    @DisplayName("六角色 + 角色类别 + 数据范围三值域齐备（spec 4.1）")
+    @DisplayName("五角色（v3.22 删 SEC_ADMIN）+ 角色类别四值 + 数据范围三值域齐备（spec 4.1）")
     void rolesAndScopes() {
-        assertThat(RoleCode.values()).hasSize(6);
+        assertThat(RoleCode.values()).hasSize(5);
+        // RoleClass 仍是四值：三员分立条款未撤，「安全管理」类别保留但本期无角色使用
+        assertThat(RoleClass.values()).hasSize(4);
         assertThat(Arrays.stream(RoleClass.values()).filter(RoleClass::isSeparationOfDuties))
                 .hasSize(3);
 

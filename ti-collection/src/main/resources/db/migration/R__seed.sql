@@ -16,12 +16,15 @@
 SET NAMES utf8mb4;
 
 -- -----------------------------------------------------------------------------
--- 1. 六个角色（spec 4.1、D-02）
+-- 1. 五个角色（spec 4.1 v3.22、D-02）
 -- role_class 是三员分立（BI-07）的判定依据；data_scope 取 spec 4.1「数据范围」列。
+-- **v3.22 起不播 SEC_ADMIN**：该角色已裁撤（spec 4.1 用户裁决 2026-12-10），
+--   存量行与 sec 账号由 V19 清理。这里删掉而不是留着「反正枚举里没有」——
+--   本文件是 repeatable 迁移，每次启动都会重跑，留着就会被 INSERT 插回一个已删的角色。
+--   「安全管理」这个 role_class 仍保留在 ck_role_71 的值域里（三员分立条款未撤）。
 -- -----------------------------------------------------------------------------
 INSERT INTO sys_role (code, name, role_class, data_scope) VALUES
     ('SYS_ADMIN',     '系统管理员', '系统管理', '全部'),
-    ('SEC_ADMIN',     '安全管理员', '安全管理', '授权范围'),
     ('AUDITOR',       '审计员',     '审计',     '日志只读'),
     ('MAJOR_LEADER',  '专业负责人', '业务',     '本校及区域'),
     ('TEACHER',       '教师',       '业务',     '校内明细+校外聚合'),
@@ -39,13 +42,13 @@ AS new ON DUPLICATE KEY UPDATE
 --   而 sys_op_log 里还留着「改密成功」的记录——这类问题事后极难定位。
 --   所以口径是「不存在则建，存在则一动不动」。
 --
--- 开发环境基线口令（首次登录后应改）：admin/admin123、sec/sec123、auditor/audit123、
+-- 开发环境基线口令（首次登录后应改）：admin/admin123、auditor/audit123、
 --   leader/leader123、teacher/teacher123、analyst/analyst123。
+-- **v3.22 起不再播 sec**：该账号已随角色软删（V19 置 is_deleted=1）。
 -- 哈希由 BCryptPasswordEncoder（默认强度 10）生成，定长 60（CK-69）。
 -- -----------------------------------------------------------------------------
 INSERT IGNORE INTO sys_user (username, display_name, password_hash, dept, city, status) VALUES
     ('admin', '系统管理员', '$2a$10$ejPQNWVbx59BvS3eUu1Fkev3s5mqz7xiRFISzR7gBfhM4o3pzb93q', '信息中心', '南京', '启用'),
-    ('sec', '安全管理员', '$2a$10$tmGyxluJoz3POtluI9dz2OO3ITATlcecysDcFHz8zxwS0zYznbAtS', '信息中心', '南京', '启用'),
     ('auditor', '审计员', '$2a$10$ROwD5T1cZ/Tjcmow7AMceOlrIfbRKPlKdz6Ww1UeDRzW4bAfAnJ/K', '审计处', '南京', '启用'),
     ('leader', '专业负责人', '$2a$10$n209X0MQ1pcRycF6oTG2GekCYfrD44eDSJBauxKuGPcpmKeVHKiUW', '软件工程系', '南京', '启用'),
     ('teacher', '教师', '$2a$10$O.XDo357cGJUuncLtBUGiOdInaCRQQBKiQkljxPoHzIhUr/b0p2Xm', '软件工程系', '南京', '启用'),
@@ -56,9 +59,7 @@ INSERT IGNORE INTO sys_user (username, display_name, password_hash, dept, city, 
 INSERT IGNORE INTO sys_user_role (user_id, role_id)
     SELECT u.id, r.id FROM sys_user u JOIN sys_role r ON r.code = 'SYS_ADMIN'
     WHERE u.username = 'admin';
-INSERT IGNORE INTO sys_user_role (user_id, role_id)
-    SELECT u.id, r.id FROM sys_user u JOIN sys_role r ON r.code = 'SEC_ADMIN'
-    WHERE u.username = 'sec';
+-- v3.22 起不绑 sec → SEC_ADMIN：角色与账号都已撤（见 V19）
 INSERT IGNORE INTO sys_user_role (user_id, role_id)
     SELECT u.id, r.id FROM sys_user u JOIN sys_role r ON r.code = 'AUDITOR'
     WHERE u.username = 'auditor';

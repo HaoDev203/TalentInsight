@@ -14,10 +14,9 @@
 
 import type { LoginResponse } from './api.generated'
 
-/** 六角色编码（spec 4.1 / db-design 角色编码）。 */
+/** 五角色编码（spec 4.1 v3.22 / db-design 角色编码）。v3.22 删 `SEC_ADMIN`（安全管理员）。 */
 export type RoleCode =
   | 'SYS_ADMIN'
-  | 'SEC_ADMIN'
   | 'AUDITOR'
   | 'MAJOR_LEADER'
   | 'TEACHER'
@@ -32,7 +31,6 @@ export type RoleCode =
  */
 export const ROLE_LABELS: Record<string, string> = {
   SYS_ADMIN: '系统管理员',
-  SEC_ADMIN: '安全管理员',
   AUDITOR: '审计员',
   MAJOR_LEADER: '专业负责人',
   TEACHER: '教师',

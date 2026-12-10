@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p><b>四条判据各自的失败模式</b>：
  * <ol>
- *   <li>五个非管理员角色逐一 40301——只测一个等于只关一扇门，其余四扇仍开着；</li>
+ *   <li>四个非管理员角色逐一 40301（v3.22 删 SEC_ADMIN 后为四角色）——只测一个等于只关一扇门，其余三扇仍开着；</li>
  *   <li>响应体<b>不含</b>密钥原值——只断言「掩码字段存在」挡不住有人顺手多带一个明文字段；</li>
  *   <li>未配置时 {@code configured}/{@code usable} 双 false 且 {@code model}/{@code baseUrl}
  *       原样为空——补一个「大概能用」的默认模型名，故障会以 404 或答非所问的形式出现在业务侧；</li>
@@ -109,10 +109,9 @@ class AiConfigControllerTest {
     }
 
     @Test
-    @DisplayName("权限：五个非管理员角色逐一 40301（矩阵该行只有系统管理员）")
+    @DisplayName("权限：四个非管理员角色逐一 40301（矩阵该行只有系统管理员；v3.22 删 SEC_ADMIN 后为四角色）")
     void rejectsEveryNonAdminRole() throws Exception {
         String[][] others = {
-                {"2", "SEC_ADMIN", "ALL"},
                 {"8", "AUDITOR", "LOG_READONLY"},
                 {"3", "MAJOR_LEADER", "ALL"},
                 {"4", "TEACHER", "GRANTED"},
@@ -169,10 +168,9 @@ class AiConfigControllerTest {
     }
 
     @Test
-    @DisplayName("用量端点：五个非管理员角色逐一 40301")
+    @DisplayName("用量端点：四个非管理员角色逐一 40301（v3.22 起四角色）")
     void usageRejectsEveryNonAdminRole() throws Exception {
         String[][] others = {
-                {"2", "SEC_ADMIN", "ALL"},
                 {"8", "AUDITOR", "LOG_READONLY"},
                 {"3", "MAJOR_LEADER", "ALL"},
                 {"4", "TEACHER", "GRANTED"},

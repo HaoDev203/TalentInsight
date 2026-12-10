@@ -167,7 +167,7 @@ export function suggestTagMappings(
 }
 
 /** 后端未提供质量评分端点（P-27：plan 6.2 整条缺 `/governance/score`）。 */
-export const SCORE_UNAVAILABLE = '后端未提供质量评分端点（P-27）'
+export const SCORE_UNAVAILABLE = '质量评分功能暂未开放'
 
 /** 质量评分：显式不可用，不返回 0 / 空对象冒充「算过了」。 */
 export function getQualityScore(): never {

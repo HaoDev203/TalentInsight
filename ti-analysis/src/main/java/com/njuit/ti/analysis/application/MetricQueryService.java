@@ -70,17 +70,29 @@ public final class MetricQueryService {
         if (globalOnly != null) {
             return MetricValue.uncomputable(globalOnly);
         }
-        return switch (code) {
-            case MET_01 -> calculator.calcPositionCount(repository.countPositions(filter));
-            case MET_02 -> calculator.calcSkillTagCount(repository.countSkillTags(filter));
-            case MET_03 -> calculator.calcAiPositionRatio(repository.countAiRatios(filter));
-            case MET_04 -> calculator.calcEnterpriseCount(repository.countEnterprises(filter));
-            case MET_06 -> calculator.calcIndustryMonthlyCount(industryTotal(filter));
-            case MET_07, MET_09 -> throw new BusinessException(ErrorCode.PARAM_INVALID,
-                    code.code() + " 是排行类指标，请使用热度/明细接口（无单一汇总值）");
-            case MET_08 -> calculator.calcRegionRange(repository.countByCity(filter));
-            case MET_10 -> calculator.calcDataQuality(repository.countDataQuality(filter));
-        };
+        try {
+            return switch (code) {
+                case MET_01 -> calculator.calcPositionCount(repository.countPositions(filter));
+                case MET_02 -> calculator.calcSkillTagCount(repository.countSkillTags(filter));
+                case MET_03 -> calculator.calcAiPositionRatio(repository.countAiRatios(filter));
+                case MET_04 -> calculator.calcEnterpriseCount(repository.countEnterprises(filter));
+                case MET_06 -> calculator.calcIndustryMonthlyCount(industryTotal(filter));
+                case MET_07, MET_09 -> throw new BusinessException(ErrorCode.PARAM_INVALID,
+                        code.code() + " 是排行类指标，请使用热度/明细接口（无单一汇总值）");
+                case MET_08 -> calculator.calcRegionRange(repository.countByCity(filter));
+                case MET_10 -> calculator.calcDataQuality(repository.countDataQuality(filter));
+            };
+        } catch (BusinessException e) {
+            // 「调用方式不对」（排行类指标）仍走 40001：降级成 value=null 会让界面显示
+            // 「无法计算」，而真相是调错了端点，见 MetricValue#uncomputable(MetricCode, RuntimeException)。
+            throw e;
+        } catch (RuntimeException e) {
+            // **与批量端点同一句原因**（BI-11）。仓储对「缺口径」的指标（MET-06 产业趋势）
+            // 显式抛 UnsupportedOperationException；批量端点把它降级为 value=null + reason，
+            // 单项端点此前没有这层 catch，同一个指标于是拿到「500 系统错误」而批量拿到
+            // 「不可计算：…」（MET-06 实测复现，2026-12-10）。拼前缀只在 MetricValue 里做一次。
+            return MetricValue.uncomputable(code, e);
+        }
     }
 
     /**
@@ -109,14 +121,14 @@ public final class MetricQueryService {
     }
 
     /**
-     * MET-06 的当月总量与上月总量：三类逐类取数后相加。
+     * MET-06 的当月总量与上月总量：三类产业逐类取数后相加（不含「其他」，spec v3.19）。
      *
      * <p>逐类取数而不是一次 `GROUP BY`：三类互不串是 2.4.9 的判据，混在一个结果里就得靠调用方再拆。
      */
     private MetricCalculator.MonthlyIndustryCounts industryTotal(MetricFilter filter) {
         long current = 0;
         long previous = 0;
-        for (PositionCategory category : PositionCategory.values()) {
+        for (PositionCategory category : PositionCategory.industryValues()) {
             MetricCalculator.MonthlyIndustryCounts counts =
                     repository.countIndustryMonth(filter, category);
             current += counts.current();
