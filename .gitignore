@@ -32,8 +32,7 @@ deploy/prod/.prev-base.tar.gz
 # 前端调试缓存与 AI 工具会话文件，均非交付物
 frontend/.workbuddy/
 .impeccable.md
-# 内部过程文档（前后端联调清单等），不上传；正式文档一律走 SDD/
-/docs/
+# docs/（会话导出记录、前后端联调清单等过程文档）已按用户裁决入库（2026-12-11）；规范性文档仍以 SDD/ 为准
 导出/
 
 # 日志与临时文件
